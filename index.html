@@ -11,6 +11,11 @@
 <meta property="og:description" content="KCP-over-UDP teamserver, ChaCha20-Poly1305, static Linux + Windows beacons, and a native Blood operator UI.">
 <meta property="og:image" content="media/poster.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@syndrowm">
+<meta name="twitter:creator" content="@syndrowm">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
 @font-face { font-family:'Creepster'; src:url('media/fonts/Creepster-Regular.ttf') format('truetype'); }
 @font-face { font-family:'Nosifer'; src:url('media/fonts/Nosifer-Regular.ttf') format('truetype'); }
@@ -23,6 +28,9 @@ header { padding:56px 0 28px; text-align:center; }
 h1 { font-size:72px; letter-spacing:1px; margin:0 0 10px; color:var(--accent); font-family:'Creepster','Nosifer',cursive; font-weight:400; }
 h1 span { color:var(--fg); }
 .tag { color:var(--muted); font-size:18px; margin:0 auto 20px; max-width:720px; }
+.links { color:var(--muted); font-size:14px; margin:10px 0 0; }
+.links a { text-decoration:none; }
+.links a:hover { text-decoration:underline; }
 .badges { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
 .pill { border:1px solid var(--border); background:var(--panel); border-radius:999px; padding:4px 12px; font-size:13px; color:var(--muted); }
 .pill b { color:var(--fg); font-weight:600; }
@@ -57,6 +65,7 @@ footer { color:var(--muted); font-size:13px; border-top:1px solid var(--border);
       <span class="pill"><b>676 KB</b> ELF · <b>763 KB</b> PE</span>
       <span class="pill"><b>Blood 0.0.28</b></span>
     </div>
+    <p class="links"><a href="https://github.com/syndrowm/slopC2">GitHub</a> · <a href="https://x.com/syndrowm">@syndrowm on X</a></p>
   </header>
 
   <div class="video-card">
@@ -135,7 +144,7 @@ arch: x86_64
 id: uid=0(root) gid=0(root) groups=0(root)</pre>
   </section>
 
-  <footer>SLOP C2 · built with Blood 0.0.28 · <a href="README.md">README</a> · for authorized red-team use only</footer>
+  <footer>SLOP C2 · built with Blood 0.0.28 · <a href="https://github.com/syndrowm/slopC2#readme">README</a> · <a href="https://x.com/syndrowm">@syndrowm</a> · for authorized red-team use only</footer>
 </div>
 </body>
 </html>

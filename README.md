@@ -6,6 +6,9 @@
 ![Linux + Windows](https://img.shields.io/badge/beacons-Linux%20%2B%20Windows-ff4d4d)
 ![Transport](https://img.shields.io/badge/transport-KCP%2FUDP-ff4d4d)
 ![License: Unlicense](https://img.shields.io/badge/license-Unlicense-ff4d4d)
+[![X @syndrowm](https://img.shields.io/badge/X-@syndrowm-000000?logo=x&logoColor=white)](https://x.com/syndrowm)
+
+[GitHub Pages](https://syndrowm.github.io/slopC2/) · [X / Twitter @syndrowm](https://x.com/syndrowm)
 
 > **For authorized red-team engagements, CTFs, and isolated lab use only.** The default PSK and demo accounts are lab defaults; rebuild and rotate them before real use.
 
@@ -15,7 +18,7 @@
 
 - [`media/demo.mp4`](media/demo.mp4) — 21.6s, 1920×1080, H.264/AAC: opening disclaimer, spooky SLOP C2 logo, snap zooms onto live Windows beacons and results, Linux `exec`, and the pixel hacker mascot. Heavy-bass dubstep soundtrack, no voiceover.
 - [`media/demo-twitter.mp4`](media/demo-twitter.mp4) — 20s, 1080×1080 social cut.
-- [`index.html`](index.html) — landing page, ready for GitHub Pages from the repository root.
+- [Landing page](https://syndrowm.github.io/slopC2/) — hosted on GitHub Pages ([source `index.html`](index.html)).
 - [`media/poster.png`](media/poster.png), [`media/intro.png`](media/intro.png), [`media/outro.png`](media/outro.png) — poster and title cards.
 
 ## Features
@@ -173,12 +176,15 @@ Cross-compiled from Linux with `x86_64-pc-windows-msvc`:
 - `make_dubstep.py` — synthesizes the heavy-bass dubstep soundtrack.
 - `make_cards.py` — renders `media/intro.png` and `media/outro.png` with the spooky logo fonts.
 - `make_sprite.py`, `sprite_anim.py` — pixel mascot poses and animation timing.
+- `make_favicon.py` — renders the pixel mascot into `favicon.ico`, `favicon.png`, and `apple-touch-icon.png`.
 - `make_disclaimer.py`, `disclaimer_card.py` — opening disclaimer animation and audio impact.
 - `launch-post.md` — launch post draft.
 
 ## GitHub Pages
 
-The repository root is the static site: `index.html` loads `media/demo.mp4`, `media/poster.png`, and `media/fonts/` via relative paths. `.nojekyll` is included so GitHub Pages serves the files as-is. Enable **Settings → Pages → Deploy from a branch → `main` / `/ (root)`**.
+Live at **https://syndrowm.github.io/slopC2/**.
+
+The repository root is the static site: `index.html` loads `media/demo.mp4`, `media/poster.png`, and `media/fonts/` via relative paths, with the pixel hacker mascot as `favicon.ico` / `favicon.png` / `apple-touch-icon.png`. `.nojekyll` is included so GitHub Pages serves the files as-is. Enable **Settings → Pages → Deploy from a branch → `main` / `/ (root)`**.
 
 ## Limitations
 
