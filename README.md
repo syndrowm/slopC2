@@ -99,17 +99,17 @@ scripts/build-windows.sh
 # teamserver (web UI on :8080 by default; --web PORT to change)
 ./bin/server --udp 4000 --tcp 4001 --web 8080 --psk 'blood-c2-lab-psk-2026' --users ops.txt
 
-# beacon (defaults: --server 10.77.0.3:4000 --psk blood-c2-lab-psk-2026 --sleep 5000 --jitter 20)
+# beacon (defaults: --server 127.0.0.1:4000 --psk blood-c2-lab-psk-2026 --sleep 5000 --jitter 20)
 ./bin/beacon
 
-# web UI: open http://10.77.0.3:8080/ and log in with an ops.txt account
+# web UI: open http://127.0.0.1:8080/ and log in with an ops.txt account
 
 # operator (interactive)
-./bin/operator --server 10.77.0.3:4001 --user alpha --pass alphapass
+./bin/operator --server 127.0.0.1:4001 --user alpha --pass alphapass
 # one-shot (machine-readable)
-./bin/operator --server 10.77.0.3:4001 --user alpha --pass alphapass --exec "list"
+./bin/operator --server 127.0.0.1:4001 --user alpha --pass alphapass --exec "list"
 # one-shot with colors/framing
-./bin/operator --server 10.77.0.3:4001 --user alpha --pass alphapass --pretty --exec "sysinfo <beacon_id>"
+./bin/operator --server 127.0.0.1:4001 --user alpha --pass alphapass --pretty --exec "sysinfo <beacon_id>"
 ```
 
 Operator commands: `list`, `events`, `tasks <beacon_id>`, `exec <id> <cmd...>`, `ls <id> [path]`, `clear`,
