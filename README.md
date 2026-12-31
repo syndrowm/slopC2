@@ -5,7 +5,7 @@
 ![Blood 0.0.28](https://img.shields.io/badge/Blood-0.0.28-ff4d4d)
 ![Linux + Windows](https://img.shields.io/badge/beacons-Linux%20%2B%20Windows-ff4d4d)
 ![Transport](https://img.shields.io/badge/transport-KCP%2FUDP-ff4d4d)
-![License](https://img.shields.io/badge/use-authorized%20red--team%20only-8b1e24)
+![License: Unlicense](https://img.shields.io/badge/license-Unlicense-ff4d4d)
 
 > **For authorized red-team engagements, CTFs, and isolated lab use only.** The default PSK and demo accounts are lab defaults; rebuild and rotate them before real use.
 
@@ -187,6 +187,8 @@ The repository root is the static site: `index.html` loads `media/demo.mp4`, `me
 - KCP `frg` is 8-bit, so single messages are capped at ~350 KB; `download` caps at 300 KB and `exec` output truncates at 250 KB.
 - `std.crypto` is marked unaudited/pre-alpha by Blood; acceptable for lab use, evaluate before production.
 
-## Legal
+## License
+
+Released into the public domain under the [Unlicense](LICENSE). See [`LICENSE`](LICENSE).
 
 SLOP C2 is provided for authorized security testing, red-team engagements, and isolated lab environments only. Do not use it against systems you do not own or have explicit written permission to test.
