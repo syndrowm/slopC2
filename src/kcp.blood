@@ -1,0 +1,347 @@
+// Minimal KCP-compatible reliable ordered message transport over UDP.
+// Header: conv u32, cmd u8, frg u8, wnd u16, ts u32, sn u32, una u32, len u32 (all LE).
+namespace c2.kcp
+
+pub const CMD_PUSH: u8 = 81
+pub const CMD_ACK: u8 = 82
+pub const CMD_WASK: u8 = 83
+pub const CMD_WINS: u8 = 84
+pub const HDR_LEN: u64 = 24
+
+pub const MTU: u64 = 1400
+pub const MSS: u64 = 1376
+pub const WND: u32 = 128
+pub const INTERVAL: u32 = 10
+pub const RTO_MIN: i64 = 30
+pub const RTO_MAX: i64 = 60000
+pub const DEAD_LINK: u32 = 20
+pub const FAST_RESEND: u32 = 2
+
+pub struct Pending { frg: u8, data: Vec<u8> }
+pub struct SentSeg { sn: u32, frg: u8, data: Vec<u8>, ts: u32, resendts: u32, rto: i64, fastack: u32, xmit: u32 }
+pub struct RecvSeg { sn: u32, frg: u8, data: Vec<u8> }
+pub struct AckItem { sn: u32, ts: u32 }
+
+pub struct Kcp {
+    pub conv: u32,
+    mss: u64,
+    snd_una: u32,
+    snd_nxt: u32,
+    rcv_nxt: u32,
+    snd_wnd: u32,
+    rmt_wnd: u32,
+    snd_queue: Vec<Pending>,
+    snd_buf: Vec<SentSeg>,
+    rcv_buf: Vec<RecvSeg>,
+    rcv_queue: Vec<RecvSeg>,
+    recv_accum: std.bytes.Bytes,
+    acklist: Vec<AckItem>,
+    rto: i64,
+    srtt: i64,
+    rttvar: i64,
+    wnd: u32,
+    current: u32,
+    updated: u32,
+    xmit: u64,
+    dead: bool,
+    want_wins: bool,
+}
+
+pub fn Kcp.new(conv: u32) -> Kcp {
+    Kcp {
+        conv,
+        mss: MSS,
+        snd_una: 0,
+        snd_nxt: 0,
+        rcv_nxt: 0,
+        snd_wnd: WND,
+        rmt_wnd: WND,
+        snd_queue: Vec.new<Pending>(),
+        snd_buf: Vec.new<SentSeg>(),
+        rcv_buf: Vec.new<RecvSeg>(),
+        rcv_queue: Vec.new<RecvSeg>(),
+        recv_accum: std.bytes.Bytes.new(),
+        acklist: Vec.new<AckItem>(),
+        rto: 200,
+        srtt: 0,
+        rttvar: 0,
+        wnd: WND,
+        current: 0,
+        updated: 0,
+        xmit: 0,
+        dead: false,
+        want_wins: false,
+    }
+}
+
+pub fn now_ms() -> u32 needs { std.sys.Clock } {
+    (std.sys.Clock.now() / 1_000_000u64).to_u32()
+}
+
+fn clamp_i64(v: i64, lo: i64, hi: i64) -> i64 {
+    if v < lo { lo } else if v > hi { hi } else { v }
+}
+
+fn update_ack(mut k: Kcp, rtt: i64) {
+    let r = if rtt < 0 { 0 } else { rtt }
+    if k.srtt == 0 {
+        k.srtt = r
+        k.rttvar = r / 2
+    } else {
+        let delta = r - k.srtt
+        let d = if delta < 0 { -delta } else { delta }
+        k.rttvar = (3 * k.rttvar + d) / 4
+        k.srtt = (7 * k.srtt + r) / 8
+    }
+    k.rto = clamp_i64(k.srtt + 4 * k.rttvar, RTO_MIN, RTO_MAX)
+}
+
+fn encode_seg(conv: u32, cmd: u8, frg: u8, wnd: u16, ts: u32, sn: u32, una: u32, payload: [u8]) -> Vec<u8> {
+    let b = std.bytes.Bytes.with_capacity(HDR_LEN + payload.len())
+    b.push_u32_le(conv)
+    b.push_byte(cmd)
+    b.push_byte(frg)
+    b.push_u16_le(wnd)
+    b.push_u32_le(ts)
+    b.push_u32_le(sn)
+    b.push_u32_le(una)
+    b.push_u32_le(payload.len().to_u32())
+    b.push_bytes(payload)
+    b.into_vec()
+}
+
+pub fn send(mut k: Kcp, payload: [u8]) -> bool {
+    if payload.len() == 0 || payload.len() > 255 * MSS {
+        return false
+    }
+    let count = (payload.len() + k.mss - 1) / k.mss
+    let i: u64 = 0
+    while i < count {
+        let start = i * k.mss
+        let cand = start + k.mss
+        let end = if cand < payload.len() { cand } else { payload.len() }
+        let data = Vec.with_capacity(end - start)
+        for j in start..end {
+            data.push(payload[j])
+        }
+        k.snd_queue.push(Pending { frg: (count - 1 - i).to_u8(), data })
+        i += 1
+    }
+    true
+}
+
+fn find_recv_idx(k: Kcp, sn: u32) -> Option<u64> {
+    for i in 0..k.rcv_buf.len() {
+        if k.rcv_buf[i].sn == sn { return .Some(i) }
+    }
+    .None
+}
+
+fn drain_recv(mut k: Kcp) {
+    loop {
+        let found = find_recv_idx(k, k.rcv_nxt)
+        if found is .Some(idx) {
+            let seg_opt: Option<RecvSeg> = try { .Some(k.rcv_buf.remove(idx)?) } catch { _ => .None }
+            if seg_opt is .Some(seg) {
+                k.rcv_queue.push(seg)
+                k.rcv_nxt += 1
+            } else {
+                break
+            }
+        } else {
+            break
+        }
+    }
+}
+
+fn insert_recv(mut k: Kcp, sn: u32, frg: u8, move data: Vec<u8>) {
+    if sn < k.rcv_nxt {
+        return
+    }
+    if find_recv_idx(k, sn).is_some() {
+        return
+    }
+    // insert sorted by sn
+    let at = k.rcv_buf.len()
+    for i in 0..k.rcv_buf.len() {
+        if k.rcv_buf[i].sn > sn {
+            at = i
+            break
+        }
+    }
+    k.rcv_buf.insert(at, RecvSeg { sn, frg, data }) catch { _ => () }
+    drain_recv(mut k)
+}
+
+pub fn recv(mut k: Kcp) -> Option<Vec<u8>> {
+    loop {
+        if k.rcv_queue.is_empty() {
+            return .None
+        }
+        let seg_opt: Option<RecvSeg> = try { .Some(k.rcv_queue.remove(0)?) } catch { _ => .None }
+        let seg = match seg_opt {
+            .Some(x) => x,
+            .None => return .None,
+        }
+        k.recv_accum.push_bytes(seg.data.view_of())
+        if seg.frg == 0 {
+            let msg = std.bytes.Bytes.new()
+            // swap accum
+            let out = k.recv_accum.into_vec()
+            k.recv_accum = msg
+            return .Some(out)
+        }
+    }
+}
+
+pub fn input(mut k: Kcp, data: [u8], now: u32) {
+    let off: u64 = 0
+    while off + HDR_LEN <= data.len() {
+        let conv = data[off].to_u32()
+            | (data[off + 1].to_u32() << 8)
+            | (data[off + 2].to_u32() << 16)
+            | (data[off + 3].to_u32() << 24)
+        let cmd = data[off + 4]
+        let frg = data[off + 5]
+        let wnd = data[off + 6].to_u16() | (data[off + 7].to_u16() << 8)
+        let ts = data[off + 8].to_u32()
+            | (data[off + 9].to_u32() << 8)
+            | (data[off + 10].to_u32() << 16)
+            | (data[off + 11].to_u32() << 24)
+        let sn = data[off + 12].to_u32()
+            | (data[off + 13].to_u32() << 8)
+            | (data[off + 14].to_u32() << 16)
+            | (data[off + 15].to_u32() << 24)
+        let una = data[off + 16].to_u32()
+            | (data[off + 17].to_u32() << 8)
+            | (data[off + 18].to_u32() << 16)
+            | (data[off + 19].to_u32() << 24)
+        let len = data[off + 20].to_u32()
+            | (data[off + 21].to_u32() << 8)
+            | (data[off + 22].to_u32() << 16)
+            | (data[off + 23].to_u32() << 24)
+        let len64 = len.to_u64()
+        if off + HDR_LEN + len64 > data.len() { break }
+        let payload = data[off + HDR_LEN..off + HDR_LEN + len64].to_vec()
+        off += HDR_LEN + len64
+        if conv != k.conv { continue }
+        k.rmt_wnd = wnd.to_u32()
+        if wnd > 0 { k.snd_wnd = wnd.to_u32() }
+        match cmd {
+            CMD_PUSH => {
+                // ACK every received segment
+                k.acklist.push(AckItem { sn, ts })
+                let dup = false
+                if sn < k.rcv_nxt { dup = true }
+                if find_recv_idx(k, sn).is_some() { dup = true }
+                for i in 0..k.rcv_queue.len() {
+                    if k.rcv_queue[i].sn == sn { dup = true }
+                }
+                if !dup {
+                    insert_recv(mut k, sn, frg, move payload)
+                }
+            },
+            CMD_ACK => {
+                // remove all below una
+                k.snd_buf.retain { s => s.sn >= una }
+                // find exact sn ack for RTT
+                let ack_i: Option<u64> = .None
+                for i in 0..k.snd_buf.len() {
+                    if k.snd_buf[i].sn == sn { ack_i = .Some(i) }
+                }
+                if ack_i is .Some(ai) {
+                    let seg_ts = k.snd_buf[ai].ts
+                    let rtt = now.to_i64() - seg_ts.to_i64()
+                    update_ack(mut k, rtt)
+                    let _removed: Option<SentSeg> = try { .Some(k.snd_buf.remove(ai)?) } catch { _ => .None }
+                }
+                // fast retransmit for segments older than acked sn
+                for i in 0..k.snd_buf.len() {
+                    if k.snd_buf[i].sn < sn {
+                        k.snd_buf[i].fastack += 1
+                        if k.snd_buf[i].fastack >= FAST_RESEND {
+                            k.snd_buf[i].resendts = now
+                        }
+                    }
+                }
+                if k.snd_buf.len() == 0 {
+                    k.snd_una = k.snd_nxt
+                } else {
+                    k.snd_una = k.snd_buf[0].sn
+                }
+            },
+            CMD_WASK => {
+                k.want_wins = true
+            },
+            CMD_WINS => {
+                if wnd > 0 { k.snd_wnd = wnd.to_u32() }
+            },
+            _ => { },
+        }
+    }
+}
+
+pub fn update(mut k: Kcp, now: u32) -> Vec<Vec<u8>> {
+    let out = Vec.new<Vec<u8>>()
+    if k.dead { return out }
+    k.current = now
+    // move pending into snd_buf
+    while k.snd_queue.len() > 0 && k.snd_buf.len() < k.snd_wnd {
+        let p_opt: Option<Pending> = try { .Some(k.snd_queue.remove(0)?) } catch { _ => .None }
+        let p = match p_opt {
+            .Some(x) => x,
+            .None => break,
+        }
+        let sn = k.snd_nxt
+        k.snd_nxt += 1
+        k.snd_buf.push(SentSeg {
+            sn,
+            frg: p.frg,
+            data: p.data,
+            ts: now,
+            resendts: now + k.rto.to_u32(),
+            rto: k.rto,
+            fastack: 0,
+            xmit: 0,
+        })
+    }
+    // ACK list
+    if k.acklist.len() > 0 {
+        for a in k.acklist {
+            let seg = encode_seg(k.conv, CMD_ACK, 0, k.wnd.to_u16(), a.ts, a.sn, k.rcv_nxt, [])
+            out.push(seg)
+        }
+        k.acklist.clear()
+    }
+    if k.want_wins {
+        k.want_wins = false
+        let seg = encode_seg(k.conv, CMD_WINS, 0, k.wnd.to_u16(), now, k.rcv_nxt, k.rcv_nxt, [])
+        out.push(seg)
+    }
+    // PUSH new and due retransmits
+    for i in 0..k.snd_buf.len() {
+        let due = k.snd_buf[i].xmit == 0 || now >= k.snd_buf[i].resendts
+        if due {
+            let sn = k.snd_buf[i].sn
+            let frg = k.snd_buf[i].frg
+            let xmit = k.snd_buf[i].xmit
+            let data = k.snd_buf[i].data.clone()
+            let seg = encode_seg(k.conv, CMD_PUSH, frg, k.wnd.to_u16(), now, sn, k.rcv_nxt, data.view_of())
+            out.push(seg)
+            k.snd_buf[i].xmit += 1
+            k.snd_buf[i].ts = now
+            if xmit > 0 {
+                k.snd_buf[i].rto = clamp_i64(k.snd_buf[i].rto * 2, RTO_MIN, RTO_MAX)
+            }
+            k.snd_buf[i].resendts = now + k.snd_buf[i].rto.to_u32()
+            k.xmit += 1
+            if k.snd_buf[i].xmit >= DEAD_LINK {
+                k.dead = true
+            }
+        }
+    }
+    k.updated = now
+    out
+}
+
+pub fn is_dead(k: Kcp) -> bool { k.dead }

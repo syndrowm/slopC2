@@ -1,0 +1,14 @@
+# Build outputs
+bin/
+*.o
+*.log
+
+# Python helpers
+__pycache__/
+*.pyc
+
+# Local media intermediates
+*.wav
+
+# OS metadata
+.DS_Store

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SLOP C2 — multiplayer command &amp; control in Blood</title>
+<meta name="description" content="SLOP C2: multiplayer command &amp; control written in Blood. KCP/UDP transport, ChaCha20-Poly1305, Linux and Windows beacons, operator CLI, web UI, and native GPU console.">
+<meta name="theme-color" content="#0d0a0b">
+<meta property="og:type" content="website">
+<meta property="og:title" content="SLOP C2 — multiplayer command &amp; control in Blood">
+<meta property="og:description" content="KCP-over-UDP teamserver, ChaCha20-Poly1305, static Linux + Windows beacons, and a native Blood operator UI.">
+<meta property="og:image" content="media/poster.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+@font-face { font-family:'Creepster'; src:url('media/fonts/Creepster-Regular.ttf') format('truetype'); }
+@font-face { font-family:'Nosifer'; src:url('media/fonts/Nosifer-Regular.ttf') format('truetype'); }
+:root { --bg:#0d0a0b; --panel:#151012; --panel2:#1e1417; --border:#3a2429; --fg:#f0dde0; --muted:#a0858c; --accent:#ff4d4d; --ok:#38d39f; --warn:#f5b942; --err:#ff5c72; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif; }
+a { color:var(--accent); }
+.wrap { max-width:1080px; margin:0 auto; padding:0 24px; }
+header { padding:56px 0 28px; text-align:center; }
+h1 { font-size:72px; letter-spacing:1px; margin:0 0 10px; color:var(--accent); font-family:'Creepster','Nosifer',cursive; font-weight:400; }
+h1 span { color:var(--fg); }
+.tag { color:var(--muted); font-size:18px; margin:0 auto 20px; max-width:720px; }
+.badges { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+.pill { border:1px solid var(--border); background:var(--panel); border-radius:999px; padding:4px 12px; font-size:13px; color:var(--muted); }
+.pill b { color:var(--fg); font-weight:600; }
+.video-card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:10px; box-shadow:0 24px 80px rgba(0,0,0,.45); }
+video { width:100%; display:block; border-radius:8px; background:#000; }
+section { padding:34px 0; }
+h2 { font-size:13px; letter-spacing:2px; text-transform:uppercase; color:var(--muted); margin:0 0 16px; }
+.grid { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+.card { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:16px; }
+.card h3 { margin:0 0 6px; font-size:16px; }
+.card p { margin:0; color:var(--muted); font-size:14px; }
+.arch { display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; align-items:stretch; }
+.box { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:16px; }
+.box h3 { margin:0 0 8px; font-size:15px; color:var(--accent); }
+.box ul { margin:0; padding-left:18px; color:var(--muted); font-size:13px; }
+pre { background:#120c0d; border:1px solid var(--border); border-radius:10px; padding:14px; overflow:auto; font:13px/1.5 var(--mono); color:#f0dde0; }
+pre .c { color:var(--muted); } pre .g { color:var(--ok); } pre .b { color:var(--accent); }
+.cols { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+footer { color:var(--muted); font-size:13px; border-top:1px solid var(--border); padding:24px 0 40px; text-align:center; }
+@media (max-width:820px){ .grid,.arch,.cols{grid-template-columns:1fr;} h1{font-size:38px;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>SLOP <span>C2</span></h1>
+    <p class="tag">Multiplayer command &amp; control written in Blood. KCP over UDP, ChaCha20-Poly1305, Linux + Windows beacons, native GPU operator UI.</p>
+    <div class="badges">
+      <span class="pill"><b>Linux + Windows</b> beacons</span>
+      <span class="pill"><b>KCP/UDP</b> transport</span>
+      <span class="pill"><b>ChaCha20-Poly1305</b> wire crypto</span>
+      <span class="pill"><b>676 KB</b> ELF · <b>763 KB</b> PE</span>
+      <span class="pill"><b>Blood 0.0.28</b></span>
+    </div>
+  </header>
+
+  <div class="video-card">
+    <video src="media/demo.mp4" poster="media/poster.png" controls autoplay muted loop playsinline preload="metadata"></video>
+  </div>
+
+  <section>
+    <h2>What it does</h2>
+    <div class="grid">
+      <div class="card"><h3>Multi-operator teamserver</h3><p>Authenticated operators share live beacon state, task queue, and event feed. Every task is attributed to the operator who ran it.</p></div>
+      <div class="card"><h3>KCP/UDP beacon protocol</h3><p>Reliable ordered UDP with retransmit, fast resend, windowing, and fragmentation. Encrypted per-session envelopes with random nonces.</p></div>
+      <div class="card"><h3>Cross-platform beacons</h3><p>676 KB static stripped musl ELF for Linux and 763 KB PE32+ for Windows. Same KCP/wire protocol; <code>cmd.exe</code>, <code>tasklist</code>, HKCU Run persistence on Windows.</p></div>
+      <div class="card"><h3>Native Blood UI</h3><p>GPU-rendered operator console built with <code>pkg/ui</code>: beacon sidebar, session actions, framed output, live events.</p></div>
+      <div class="card"><h3>Web UI + API</h3><p>Browser console served by the teamserver on <code>:8080</code> for remote operators over the tunnel.</p></div>
+      <div class="card"><h3>Styled operator CLI</h3><p>Colored tables, event icons, framed results, pretty prompt, plus machine-readable one-shot <code>--exec</code> mode.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Architecture</h2>
+    <div class="arch">
+      <div class="box"><h3>Beacon (Linux + Windows)</h3><ul><li>KCP session over UDP/4000</li><li>ChaCha20-Poly1305 envelopes</li><li>exec / ls / cat / upload / download</li><li>sysinfo / ps / netstat / env</li><li>sleep + jitter / persist / exit</li><li>static ELF + PE32+ builds</li></ul></div>
+      <div class="box"><h3>Teamserver</h3><ul><li>UDP 4000 — KCP beacons</li><li>TCP 4001 — operator line API</li><li>HTTP 8080 — web UI + JSON API</li><li>Task queue, events, operator auth</li><li>Beacon recovery after restart</li></ul></div>
+      <div class="box"><h3>Operators</h3><ul><li>Native <code>bin/c2ui</code> (pkg/ui)</li><li>Browser UI at <code>:8080</code></li><li>CLI <code>bin/operator</code></li><li>Multiple concurrent sessions</li><li>Shared live event feed</li></ul></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Quick start</h2>
+    <div class="cols">
+      <div>
+<pre><span class="c"># teamserver (UDP 4000, TCP 4001, web 8080)</span>
+./bin/server --udp 4000 --tcp 4001 --web 8080 \
+  --psk 'blood-c2-lab-psk-2026' --users ops.txt
+
+<span class="c"># native operator UI (Blood pkg/ui)</span>
+./bin/c2ui --server 127.0.0.1:8080 \
+  --user alpha --pass alphapass
+
+<span class="c"># operator CLI</span>
+./bin/operator --server 127.0.0.1:4001 \
+  --user alpha --pass alphapass</pre>
+      </div>
+      <div>
+<pre><span class="c"># beacon (single static binary)</span>
+./bin/beacon          <span class="c"># Linux musl ELF</span>
+./bin/beacon.exe      <span class="c"># Windows PE32+</span>
+
+<span class="c"># build everything from source</span>
+blood test
+blood build c2.server.main   -o bin/server   --release
+blood build c2.operator.main -o bin/operator --release
+blood build c2.beacon.main   -o bin/beacon   --release \
+  --target x86_64-unknown-linux-musl
+scripts/build-windows.sh   <span class="c"># -> bin/beacon.exe</span>
+cd native-ui &amp;&amp; BLOOD_CC=$HOME/.local/bin/wgpu-clang \
+  blood build c2ui.main -o ../bin/c2ui --release</pre>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Operator session</h2>
+<pre><span class="b">alpha ❯</span> list
+  BEACONS (6)
+  <span class="c">ID                    STATE      HOST                  USER     OS/ARCH        ADDR                   SLEEP   PEND</span>
+  <span class="g">● ONLINE</span>  gemini.oscorpi.com    root    Linux/x86_64   10.100.100.6:54752     5000ms  0
+  <span class="g">● ONLINE</span>  triton                root    Linux/x86_64   10.100.100.12:34255    5000ms  0
+
+<span class="b">alpha ❯</span> sysinfo 6515953632351790436
+  <span class="c">┌─ result #11 · status 0 · 149 B</span>
+hostname: gemini.oscorpi.com
+user: root
+os: Linux
+arch: x86_64
+id: uid=0(root) gid=0(root) groups=0(root)</pre>
+  </section>
+
+  <footer>SLOP C2 · built with Blood 0.0.28 · <a href="README.md">README</a> · for authorized red-team use only</footer>
+</div>
+</body>
+</html>

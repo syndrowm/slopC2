@@ -1,0 +1,25 @@
+namespace c2.web_tests
+
+test "http parse and json escape" {
+    let req = "GET /api/beacons?token=abc HTTP/1.1\r\nHost: x\r\n\r\n"
+    let raw = std.bytes.of_str(req)
+    assert c2.web.request_complete(raw)
+    let p = c2.web.parse_request(raw)
+    assert p.is_some()
+    match p.unwrap_or(c2.web.Request { method: "", path: "", query: "", body: Vec.new<u8>() }) {
+        r => {
+            assert r.method == "GET"
+            assert r.path == "/api/beacons"
+            assert r.query == "token=abc"
+        },
+    }
+    assert c2.web.query_param("token=abc&x=1", "token") == .Some("abc")
+    assert c2.web.json_escape("a\"b\nc") == "a\\\"b\\nc"
+}
+
+test "json login body decode" {
+    let body = "{\"user\":\"alpha\",\"pass\":\"alphapass\"}"
+    let l = std.json.decode<c2.web.LoginBody>(body)?
+    assert l.user == "alpha"
+    assert l.pass == "alphapass"
+}

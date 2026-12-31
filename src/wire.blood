@@ -1,0 +1,81 @@
+// Wire envelope: encrypted UDP datagram carrying KCP segments.
+// [u64 session_id LE][12-byte nonce][ChaCha20-Poly1305 ciphertext+tag]
+// key = SHA256(psk || session_id LE); AAD = session_id LE.
+namespace c2.wire
+
+pub const NONCE_LEN: u64 = 12
+pub const TAG_LEN: u64 = 16
+pub const HEADER_LEN: u64 = 8 + 12
+
+pub fn derive_key(psk: str, session_id: u64) -> [u8; 32] {
+    let b = std.bytes.Bytes.with_capacity(64)
+    b.push_str(psk)
+    b.push_u64_le(session_id)
+    std.crypto.sha256(b.view_of())
+}
+
+pub fn session_from(psk: str, seed: str) -> u64 {
+    let b = std.bytes.Bytes.with_capacity(64)
+    b.push_str(psk)
+    b.push_str(seed)
+    let h = std.crypto.sha256(b.view_of())
+    let v: u64 = 0
+    for i in 0..8 {
+        v = v | (h[7 - i].to_u64() << (i * 8))
+    }
+    v
+}
+
+pub fn random_nonce() -> [u8; 12] needs { std.sys.Random } fails { std.os.Errno } {
+    let r = std.sys.Random.bytes(12)?
+    let n: [u8; 12] = [0u8; 12]
+    for i in 0..12 {
+        n[i] = r[i]
+    }
+    n
+}
+
+pub fn pack(psk: str, session_id: u64, plain: [u8]) -> Vec<u8> needs { std.sys.Random } fails { std.os.Errno } {
+    let key = derive_key(psk, session_id)
+    let nonce = random_nonce()?
+    let aad: [u8; 8] = [0u8; 8]
+    for i in 0..8 {
+        aad[i] = ((session_id >> (i * 8)) & 0xFF).to_u8()
+    }
+    let out = std.bytes.Bytes.with_capacity(HEADER_LEN + plain.len() + TAG_LEN)
+    out.push_u64_le(session_id)
+    for i in 0..12 {
+        out.push_byte(nonce[i])
+    }
+    let sealed = std.bytes.Bytes.with_capacity(plain.len() + TAG_LEN)
+    std.crypto.chacha20_poly1305_seal(key, nonce, aad, plain, mut sealed) catch {
+        _ => { return out.into_vec() }
+    }
+    out.push_bytes(sealed.view_of())
+    out.into_vec()
+}
+
+pub fn unpack(psk: str, packet: [u8]) -> Option<(u64, Vec<u8>)> {
+    if packet.len() < HEADER_LEN + TAG_LEN {
+        return .None
+    }
+    let sid: u64 = 0
+    for i in 0..8 {
+        sid = sid | (packet[i].to_u64() << (i * 8))
+    }
+    let nonce: [u8; 12] = [0u8; 12]
+    for i in 0..12 {
+        nonce[i] = packet[8 + i]
+    }
+    let aad: [u8; 8] = [0u8; 8]
+    for i in 0..8 {
+        aad[i] = packet[i]
+    }
+    let key = derive_key(psk, sid)
+    let body = packet[HEADER_LEN..]
+    let opened = std.bytes.Bytes.with_capacity(body.len())
+    std.crypto.chacha20_poly1305_open(key, nonce, aad, body, mut opened) catch {
+        _ => { return .None }
+    }
+    .Some((sid, opened.into_vec()))
+}

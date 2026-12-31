@@ -1,0 +1,3 @@
+admin:redteam
+alpha:alphapass
+bravo:bravopass

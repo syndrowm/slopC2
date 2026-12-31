@@ -1,0 +1,74 @@
+namespace c2.kcp_tests
+
+fn pump(mut a: c2.kcp.Kcp, mut b: c2.kcp.Kcp, now: u32, drop_first: bool) {
+    let d1 = c2.kcp.update(mut a, now)
+    let dropped = false
+    for pkt in d1 {
+        if drop_first && !dropped {
+            dropped = true
+            continue
+        }
+        c2.kcp.input(mut b, pkt.view_of(), now)
+    }
+    let d2 = c2.kcp.update(mut b, now)
+    for pkt in d2 {
+        c2.kcp.input(mut a, pkt.view_of(), now)
+    }
+    let d3 = c2.kcp.update(mut a, now)
+    for pkt in d3 {
+        c2.kcp.input(mut b, pkt.view_of(), now)
+    }
+}
+
+test "kcp simple message" {
+    let a = c2.kcp.Kcp.new(7u32)
+    let b = c2.kcp.Kcp.new(7u32)
+    assert c2.kcp.send(mut a, std.bytes.of_str("hello kcp"))
+    pump(mut a, mut b, 1000u32, false)
+    let got = c2.kcp.recv(mut b)
+    assert got.is_some()
+    assert got.unwrap_or(Vec.new<u8>()).to_str()? == "hello kcp"
+}
+
+test "kcp large fragmented message" {
+    let a = c2.kcp.Kcp.new(9u32)
+    let b = c2.kcp.Kcp.new(9u32)
+    let payload = Vec.with_capacity(5000)
+    for i in 0..5000 { payload.push(((i % 251) + 1).to_u8()) }
+    assert c2.kcp.send(mut a, payload.view_of())
+    pump(mut a, mut b, 2000u32, false)
+    let got = c2.kcp.recv(mut b)
+    assert got.is_some()
+    let g = got.unwrap_or(Vec.new<u8>())
+    assert g.len() == 5000
+    assert g[0] == 1u8
+    assert g[4999] == ((4999u64 % 251u64) + 1u64).to_u8()
+}
+
+test "kcp retransmits dropped packet" {
+    let a = c2.kcp.Kcp.new(11u32)
+    let b = c2.kcp.Kcp.new(11u32)
+    assert c2.kcp.send(mut a, std.bytes.of_str("lost then found"))
+    pump(mut a, mut b, 3000u32, true)
+    assert c2.kcp.recv(mut b).is_none()
+    // advance beyond initial rto and pump again
+    pump(mut a, mut b, 3300u32, false)
+    let got = c2.kcp.recv(mut b)
+    assert got.is_some()
+    assert got.unwrap_or(Vec.new<u8>()).to_str()? == "lost then found"
+}
+
+test "kcp multiple messages ordered" {
+    let a = c2.kcp.Kcp.new(13u32)
+    let b = c2.kcp.Kcp.new(13u32)
+    assert c2.kcp.send(mut a, std.bytes.of_str("one"))
+    assert c2.kcp.send(mut a, std.bytes.of_str("two"))
+    assert c2.kcp.send(mut a, std.bytes.of_str("three"))
+    pump(mut a, mut b, 4000u32, false)
+    let g1 = c2.kcp.recv(mut b).unwrap_or(Vec.new<u8>())
+    let g2 = c2.kcp.recv(mut b).unwrap_or(Vec.new<u8>())
+    let g3 = c2.kcp.recv(mut b).unwrap_or(Vec.new<u8>())
+    assert g1.to_str()? == "one"
+    assert g2.to_str()? == "two"
+    assert g3.to_str()? == "three"
+}

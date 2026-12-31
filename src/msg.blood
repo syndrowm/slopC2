@@ -1,0 +1,277 @@
+// C2 application message protocol carried inside KCP messages.
+namespace c2.msg
+
+pub const MSG_HELLO: u8 = 1
+pub const MSG_HELLO_ACK: u8 = 2
+pub const MSG_POLL: u8 = 3
+pub const MSG_TASK: u8 = 4
+pub const MSG_RESULT: u8 = 5
+pub const MSG_CONFIG: u8 = 6
+pub const MSG_PING: u8 = 7
+pub const MSG_PONG: u8 = 8
+
+pub const OP_EXEC: u8 = 1
+pub const OP_LS: u8 = 2
+pub const OP_DOWNLOAD: u8 = 3
+pub const OP_UPLOAD: u8 = 4
+pub const OP_SYSINFO: u8 = 5
+pub const OP_PS: u8 = 6
+pub const OP_NETSTAT: u8 = 7
+pub const OP_SLEEP: u8 = 8
+pub const OP_EXIT: u8 = 9
+pub const OP_PERSIST: u8 = 10
+pub const OP_CAT: u8 = 11
+pub const OP_ENV: u8 = 12
+
+pub fn op_name(op: u8) -> str {
+    match op {
+        1 => "exec",
+        2 => "ls",
+        3 => "download",
+        4 => "upload",
+        5 => "sysinfo",
+        6 => "ps",
+        7 => "netstat",
+        8 => "sleep",
+        9 => "exit",
+        10 => "persist",
+        11 => "cat",
+        12 => "env",
+        _ => "unknown",
+    }
+}
+
+pub fn put_bytes(mut b: std.bytes.Bytes, data: [u8]) {
+    b.push_u32_le(data.len().to_u32())
+    b.push_bytes(data)
+}
+
+pub fn put_str(mut b: std.bytes.Bytes, s: str) {
+    put_bytes(mut b, std.bytes.of_str(s))
+}
+
+pub struct Reader { data: Vec<u8>, off: u64 }
+
+pub fn Reader.new(move data: Vec<u8>) -> Reader {
+    Reader { data, off: 0 }
+}
+
+pub fn Reader.u8(mut r: Reader) -> u8 fails { std.Malformed } {
+    if r.off + 1 > r.data.len() { fail std.Malformed { at: r.off } }
+    let v = r.data[r.off]
+    r.off += 1
+    v
+}
+
+pub fn Reader.u32(mut r: Reader) -> u32 fails { std.Malformed } {
+    if r.off + 4 > r.data.len() { fail std.Malformed { at: r.off } }
+    let v = r.data[r.off].to_u32()
+        | (r.data[r.off + 1].to_u32() << 8)
+        | (r.data[r.off + 2].to_u32() << 16)
+        | (r.data[r.off + 3].to_u32() << 24)
+    r.off += 4
+    v
+}
+
+pub fn Reader.u64(mut r: Reader) -> u64 fails { std.Malformed } {
+    if r.off + 8 > r.data.len() { fail std.Malformed { at: r.off } }
+    let v: u64 = 0
+    for i in 0..8 {
+        v = v | (r.data[r.off + i].to_u64() << (i * 8))
+    }
+    r.off += 8
+    v
+}
+
+pub fn Reader.bytes(mut r: Reader) -> Vec<u8> fails { std.Malformed } {
+    let n = r.u32()?.to_u64()
+    if r.off + n > r.data.len() { fail std.Malformed { at: r.off } }
+    let out = r.data.slice(r.off, r.off + n)
+    r.off += n
+    out
+}
+
+pub fn Reader.str(mut r: Reader) -> str fails { std.Malformed } {
+    let bs = r.bytes()?
+    std.text.from_utf8(bs)?
+}
+
+pub struct Hello {
+    pub beacon_id: u64,
+    pub hostname: str,
+    pub username: str,
+    pub os: str,
+    pub arch: str,
+    pub pid: u32,
+    pub ips: str,
+    pub info: str,
+    pub sleep_ms: u32,
+    pub jitter: u8,
+}
+
+pub struct HelloAck {
+    pub beacon_id: u64,
+    pub sleep_ms: u32,
+    pub jitter: u8,
+}
+
+pub struct TaskMsg {
+    pub task_id: u64,
+    pub op: u8,
+    pub arg1: Vec<u8>,
+    pub arg2: Vec<u8>,
+}
+
+pub struct ResultMsg {
+    pub task_id: u64,
+    pub status: u8,
+    pub output: Vec<u8>,
+}
+
+pub struct ConfigMsg {
+    pub sleep_ms: u32,
+    pub jitter: u8,
+}
+
+pub enum Message {
+    Hello(Hello),
+    HelloAck(HelloAck),
+    Poll(u64),
+    Task(TaskMsg),
+    Result(ResultMsg),
+    Config(ConfigMsg),
+    Ping(u64),
+    Pong(u64),
+}
+
+pub fn encode_hello(h: Hello) -> Vec<u8> {
+    let b = std.bytes.Bytes.with_capacity(256)
+    b.push_byte(MSG_HELLO)
+    b.push_u64_le(h.beacon_id)
+    put_str(mut b, h.hostname)
+    put_str(mut b, h.username)
+    put_str(mut b, h.os)
+    put_str(mut b, h.arch)
+    b.push_u32_le(h.pid)
+    put_str(mut b, h.ips)
+    put_str(mut b, h.info)
+    b.push_u32_le(h.sleep_ms)
+    b.push_byte(h.jitter)
+    b.into_vec()
+}
+
+pub fn encode_hello_ack(h: HelloAck) -> Vec<u8> {
+    let b = std.bytes.Bytes.with_capacity(32)
+    b.push_byte(MSG_HELLO_ACK)
+    b.push_u64_le(h.beacon_id)
+    b.push_u32_le(h.sleep_ms)
+    b.push_byte(h.jitter)
+    b.into_vec()
+}
+
+pub fn encode_poll(beacon_id: u64) -> Vec<u8> {
+    let b = std.bytes.Bytes.with_capacity(16)
+    b.push_byte(MSG_POLL)
+    b.push_u64_le(beacon_id)
+    b.into_vec()
+}
+
+pub fn encode_task(t: TaskMsg) -> Vec<u8> {
+    let b = std.bytes.Bytes.with_capacity(64 + t.arg1.len() + t.arg2.len())
+    b.push_byte(MSG_TASK)
+    b.push_u64_le(t.task_id)
+    b.push_byte(t.op)
+    put_bytes(mut b, t.arg1.view_of())
+    put_bytes(mut b, t.arg2.view_of())
+    b.into_vec()
+}
+
+pub fn encode_result(r: ResultMsg) -> Vec<u8> {
+    let b = std.bytes.Bytes.with_capacity(32 + r.output.len())
+    b.push_byte(MSG_RESULT)
+    b.push_u64_le(r.task_id)
+    b.push_byte(r.status)
+    put_bytes(mut b, r.output.view_of())
+    b.into_vec()
+}
+
+pub fn encode_config(c: ConfigMsg) -> Vec<u8> {
+    let b = std.bytes.Bytes.with_capacity(16)
+    b.push_byte(MSG_CONFIG)
+    b.push_u32_le(c.sleep_ms)
+    b.push_byte(c.jitter)
+    b.into_vec()
+}
+
+pub fn encode_ping(beacon_id: u64) -> Vec<u8> {
+    let b = std.bytes.Bytes.with_capacity(16)
+    b.push_byte(MSG_PING)
+    b.push_u64_le(beacon_id)
+    b.into_vec()
+}
+
+pub fn encode_pong(beacon_id: u64) -> Vec<u8> {
+    let b = std.bytes.Bytes.with_capacity(16)
+    b.push_byte(MSG_PONG)
+    b.push_u64_le(beacon_id)
+    b.into_vec()
+}
+
+pub fn decode(move data: Vec<u8>) -> Option<Message> {
+    let r = Reader.new(move data)
+    let kind = r.u8() catch { _ => { return .None } }
+    let m: Message = match kind {
+        1 => {
+            let h = Hello {
+                beacon_id: r.u64() catch { _ => { return .None } },
+                hostname: r.str() catch { _ => { return .None } },
+                username: r.str() catch { _ => { return .None } },
+                os: r.str() catch { _ => { return .None } },
+                arch: r.str() catch { _ => { return .None } },
+                pid: r.u32() catch { _ => { return .None } },
+                ips: r.str() catch { _ => { return .None } },
+                info: r.str() catch { _ => { return .None } },
+                sleep_ms: r.u32() catch { _ => { return .None } },
+                jitter: r.u8() catch { _ => { return .None } },
+            }
+            Message.Hello(h)
+        },
+        2 => {
+            let a = HelloAck {
+                beacon_id: r.u64() catch { _ => { return .None } },
+                sleep_ms: r.u32() catch { _ => { return .None } },
+                jitter: r.u8() catch { _ => { return .None } },
+            }
+            Message.HelloAck(a)
+        },
+        3 => Message.Poll(r.u64() catch { _ => { return .None } }),
+        4 => {
+            let t = TaskMsg {
+                task_id: r.u64() catch { _ => { return .None } },
+                op: r.u8() catch { _ => { return .None } },
+                arg1: r.bytes() catch { _ => { return .None } },
+                arg2: r.bytes() catch { _ => { return .None } },
+            }
+            Message.Task(t)
+        },
+        5 => {
+            let x = ResultMsg {
+                task_id: r.u64() catch { _ => { return .None } },
+                status: r.u8() catch { _ => { return .None } },
+                output: r.bytes() catch { _ => { return .None } },
+            }
+            Message.Result(x)
+        },
+        6 => {
+            let c = ConfigMsg {
+                sleep_ms: r.u32() catch { _ => { return .None } },
+                jitter: r.u8() catch { _ => { return .None } },
+            }
+            Message.Config(c)
+        },
+        7 => Message.Ping(r.u64() catch { _ => { return .None } }),
+        8 => Message.Pong(r.u64() catch { _ => { return .None } }),
+        _ => return .None,
+    }
+    .Some(m)
+}

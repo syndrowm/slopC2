@@ -1,0 +1,15 @@
+namespace c2.wire_tests
+
+test "pack and unpack roundtrip" {
+    provide { std.sys.Host } {
+        let psk = "test-preshared-key"
+        let sid = 123456789u64
+        let plain = std.bytes.of_str("hello kcp world")
+        let pkt = c2.wire.pack(psk, sid, plain)?
+        let got = c2.wire.unpack(psk, pkt).unwrap_or((0u64, Vec.new<u8>()))
+        assert got.0 == sid
+        assert got.1.to_str()? == "hello kcp world"
+        let bad = c2.wire.unpack("wrong-psk", pkt)
+        assert bad.is_none()
+    }
+}

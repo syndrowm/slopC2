@@ -1,0 +1,153 @@
+// Minimal HTTP helpers for the C2 web UI (single-request, Connection: close).
+namespace c2.web
+
+pub struct Request {
+    pub method: str,
+    pub path: str,
+    pub query: str,
+    pub body: Vec<u8>,
+}
+
+pub fn find_header_end(raw: [u8]) -> Option<u64> {
+    let n = raw.len()
+    if n < 4 { return .None }
+    let i: u64 = 0
+    while i + 4 <= n {
+        if raw[i] == 13u8 && raw[i + 1] == 10u8 && raw[i + 2] == 13u8 && raw[i + 3] == 10u8 {
+            return .Some(i)
+        }
+        i += 1
+    }
+    .None
+}
+
+pub fn header_value(headers: str, name_lower: str) -> Option<str> {
+    for line in headers.lines() {
+        let l = line.trim()
+        let p: Option<std.text.Pair> = try { .Some(l.split_once(":")?) } catch { _ => .None }
+        if p is .Some(kv) {
+            if std.text.eq_ignore_ascii_case(kv.before.trim(), name_lower) {
+                return .Some(kv.after.trim().clone())
+            }
+        }
+    }
+    .None
+}
+
+pub fn content_length(raw: [u8], header_end: u64) -> u64 {
+    let hs = raw[0..header_end].to_vec().to_str() catch { _ => "" }
+    let v = header_value(hs, "content-length")
+    match v {
+        .Some(s) => {
+            let n = std.num.parse_u64(s) catch { _ => { return 0u64 } }
+            n
+        },
+        .None => 0u64,
+    }
+}
+
+pub fn request_complete(raw: [u8]) -> bool {
+    let he_opt = find_header_end(raw)
+    match he_opt {
+        .Some(he) => {
+            let cl = content_length(raw, he)
+            raw.len() >= he + 4 + cl
+        },
+        .None => false,
+    }
+}
+
+pub fn parse_request(raw: [u8]) -> Option<Request> {
+    let he_opt = find_header_end(raw)
+    match he_opt {
+        .Some(he) => {
+            let hs = raw[0..he].to_vec().to_str() catch { _ => { return .None } }
+            let cl = content_length(raw, he)
+            if raw.len() < he + 4 + cl { return .None }
+            let first = hs.lines()
+            if first.len() == 0 { return .None }
+            let parts = first[0].split(" ")
+            if parts.len() < 2 { return .None }
+            let method = parts[0].clone()
+            let target = parts[1].clone()
+            let path_q: std.text.Pair = try { target.split_once("?")? } catch { _ => std.text.Pair { before: target.clone(), after: "".clone() } }
+            let body = raw[he + 4..he + 4 + cl].to_vec()
+            .Some(Request { method, path: path_q.before.clone(), query: path_q.after.clone(), body })
+        },
+        .None => .None,
+    }
+}
+
+pub fn query_param(query: str, key: str) -> Option<str> {
+    if query.len() == 0 { return .None }
+    for part in query.split("&") {
+        let kv: Option<std.text.Pair> = try { .Some(part.split_once("=")?) } catch { _ => .None }
+        if kv is .Some(p) {
+            if p.before == key { return .Some(p.after.clone()) }
+        }
+    }
+    .None
+}
+
+pub fn json_escape(s: str) -> str {
+    let b = std.bytes.Bytes.with_capacity(s.len() + 16)
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        if c == '"' {
+            b.push_str("\\\"")
+        } else if c == '\\' {
+            b.push_str("\\\\")
+        } else if c == '\n' {
+            b.push_str("\\n")
+        } else if c == '\r' {
+            b.push_str("\\r")
+        } else if c == '\t' {
+            b.push_str("\\t")
+        } else if c < 32u8 {
+            b.push_str("\\u00")
+            b.push_str(std.enc.hex_str([c]))
+        } else {
+            b.push_byte(c)
+        }
+    }
+    b.to_str() catch { _ => "" }
+}
+
+pub fn json_str(s: str) -> str {
+    "\"${json_escape(s)}\""
+}
+
+pub fn response(status: u16, ctype: str, body: [u8]) -> Vec<u8> {
+    let reason = match status {
+        200 => "OK",
+        400 => "Bad Request",
+        401 => "Unauthorized",
+        404 => "Not Found",
+        405 => "Method Not Allowed",
+        500 => "Internal Server Error",
+        _ => "OK",
+    }
+    let b = std.bytes.Bytes.with_capacity(body.len() + 128)
+    b.push_str("HTTP/1.1 $status $reason\r\n")
+    b.push_str("Content-Type: $ctype\r\n")
+    b.push_str("Content-Length: ${body.len()}\r\n")
+    b.push_str("Cache-Control: no-store\r\n")
+    b.push_str("Connection: close\r\n")
+    b.push_str("\r\n")
+    b.push_bytes(body)
+    b.into_vec()
+}
+
+pub fn json_response(status: u16, json: str) -> Vec<u8> {
+    response(status, "application/json", std.bytes.of_str(json))
+}
+
+pub fn unauthorized() -> Vec<u8> {
+    json_response(401, "{\"error\":\"unauthorized\"}")
+}
+
+@derive(std.Json)
+pub struct LoginBody { pub user: str, pub pass: str }
+
+@derive(std.Json)
+pub struct TaskBody { pub token: str, pub beacon: str, pub op: str, pub arg1: str, pub arg2: str }

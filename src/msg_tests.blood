@@ -1,0 +1,34 @@
+namespace c2.msg_tests
+
+test "task message roundtrip" {
+    let t = c2.msg.TaskMsg { task_id: 42u64, op: c2.msg.OP_EXEC, arg1: std.bytes.of_str("id"), arg2: Vec.new<u8>() }
+    let enc = c2.msg.encode_task(t)
+    let dec = c2.msg.decode(move enc)
+    assert dec.is_some()
+    let m = dec.unwrap_or(c2.msg.Message.Poll(0u64))
+    match m {
+        c2.msg.Message.Task(x) => {
+            assert x.task_id == 42u64
+            assert x.op == c2.msg.OP_EXEC
+            assert x.arg1.to_str()? == "id"
+            assert x.arg2.len() == 0
+        },
+        _ => assert false,
+    }
+}
+
+test "hello roundtrip" {
+    let h = c2.msg.Hello { beacon_id: 7u64, hostname: "h", username: "u", os: "linux", arch: "x86_64", pid: 99u32, ips: "10.0.0.1", info: "ok", sleep_ms: 5000u32, jitter: 20u8 }
+    let enc = c2.msg.encode_hello(h)
+    let dec = c2.msg.decode(move enc).unwrap_or(c2.msg.Message.Poll(0u64))
+    match dec {
+        c2.msg.Message.Hello(x) => {
+            assert x.beacon_id == 7u64
+            assert x.hostname == "h"
+            assert x.pid == 99u32
+            assert x.sleep_ms == 5000u32
+            assert x.jitter == 20u8
+        },
+        _ => assert false,
+    }
+}
