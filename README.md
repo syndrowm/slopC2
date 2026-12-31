@@ -16,11 +16,6 @@
 
 [![Watch the SLOP C2 demo](media/poster.png)](media/demo.mp4)
 
-- [`media/demo.mp4`](media/demo.mp4) — 21.6s, 1920×1080, H.264/AAC: opening disclaimer, spooky SLOP C2 logo, snap zooms onto live Windows beacons and results, Linux `exec`, and the pixel hacker mascot. Heavy-bass dubstep soundtrack, no voiceover.
-- [`media/demo-twitter.mp4`](media/demo-twitter.mp4) — 20s, 1080×1080 social cut.
-- [Landing page](https://syndrowm.github.io/slopC2/) — hosted on GitHub Pages ([source `index.html`](index.html)).
-- [`media/poster.png`](media/poster.png), [`media/intro.png`](media/intro.png), [`media/outro.png`](media/outro.png) — poster and title cards.
-
 ## Features
 
 - **Multi-operator teamserver** — authenticated operators share live beacon state, task queue, and event feed; every task records the operator who ran it.
