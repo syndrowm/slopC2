@@ -148,43 +148,11 @@ Cross-compiled from Linux with `x86_64-pc-windows-msvc`:
 
 - Build: `scripts/build-windows.sh` → `bin/beacon.exe` (763 KB PE32+).
 - Tested under Wine 8.0: check-in, `sysinfo`, `exec ver`, `ls`, `cat`, `env`, `sleep`, `upload`, `download`, `persist` (HKCU Run). `ps`/`netstat` call `tasklist` / `ipconfig`+`netstat`, which real Windows has.
-- Deployed to lab Windows hosts: `10.100.100.5` (`SIRIUS$`, `OSCORP\nosborn`, scheduled task `SystemHealth` as SYSTEM) and `10.100.100.203` (`VEGA$`, same). `10.100.100.200` is domain-trust-broken and local `.\nosborn` has no admin share/WMI access; left alone.
-
-## Lab deployment (authorized test range)
-
-- Teamserver runs on `10.77.0.3` (this host): UDP 4000 / TCP 4001 / HTTP 8080.
-- Linux beacons deployed as `/usr/lib/systemd/systemd-networkd-helper` (mode 755, no args) on `10.100.100.6`, `.12`, `.18`, `.24`, `.27`, `.36` (Linux x86_64).
-- Windows beacons deployed on `10.100.100.5` (`sirius`) and `10.100.100.203` (`vega`) via scheduled task `SystemHealth`.
-- `10.100.100.1` gateway was never touched.
-
-## Media and marketing sources
-
-`media/`:
-
-- `demo.mp4` — 21.6s 1920×1080 H.264/AAC demo: opens with a 1.2s bold Halloween card — "FOR EDUCATIONAL PURPOSES ONLY" in dripping Nosifer font, blood-orange glow, bats, lightning flashes, screen-shake slam-in, and thunder/boom impact — then the spooky **SLOP C2** logo (Nosifer + Creepster), red theme, cursor-free capture, snap zooms onto the live Windows beacons (`sirius` 10.100.100.5, `vega` 10.100.100.203) and their `sysinfo`, Linux `exec`, results, and full UI; animated pixel-art red-hoodie hacker mascot (with laptop) hops across panels, sits on borders, and celebrates results; heavy-bass dubstep soundtrack (140 BPM half-time drums, wobble growl bass, sub, risers, two drops) + UI/whoosh SFX, no voiceover.
-- `demo-twitter.mp4` — 20s 1080×1080 social cut, includes the opening disclaimer card, same audio, no captions.
-- `poster.png`, `intro.png`, `outro.png` — video poster and title cards.
-- `fonts/` — `Creepster-Regular.ttf` and `Nosifer-Regular.ttf` (SIL Open Font License).
-
-`marketing/`:
-
-- `make_dubstep.py` — synthesizes the heavy-bass dubstep soundtrack.
-- `make_cards.py` — renders `media/intro.png` and `media/outro.png` with the spooky logo fonts.
-- `make_sprite.py`, `sprite_anim.py` — pixel mascot poses and animation timing.
-- `make_favicon.py` — renders the pixel mascot into `favicon.ico`, `favicon.png`, and `apple-touch-icon.png`.
-- `make_disclaimer.py`, `disclaimer_card.py` — opening disclaimer animation and audio impact.
-- `launch-post.md` — launch post draft.
-
-## GitHub Pages
-
-Live at **https://syndrowm.github.io/slopC2/**.
-
-The repository root is the static site: `index.html` loads `media/demo.mp4`, `media/poster.png`, and `media/fonts/` via relative paths, with the pixel hacker mascot as `favicon.ico` / `favicon.png` / `apple-touch-icon.png`. `.nojekyll` is included so GitHub Pages serves the files as-is. Enable **Settings → Pages → Deploy from a branch → `main` / `/ (root)`**.
 
 ## Limitations
 
-- Blood 0.0.28 has no FreeBSD target: FreeBSD hosts `.9`/`.21` are not supported by this beacon.
-- Windows cross-compilation (`x86_64-pc-windows-msvc`) requires xwin MSVC/SDK libs; `.200` is not deployed (broken domain trust / no admin share).
+- Blood 0.0.28 has no FreeBSD target; FreeBSD is not supported by this beacon.
+- Windows cross-compilation (`x86_64-pc-windows-msvc`) requires xwin MSVC/SDK libs.
 - KCP `frg` is 8-bit, so single messages are capped at ~350 KB; `download` caps at 300 KB and `exec` output truncates at 250 KB.
 - `std.crypto` is marked unaudited/pre-alpha by Blood; acceptable for lab use, evaluate before production.
 
