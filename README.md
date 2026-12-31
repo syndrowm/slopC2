@@ -151,7 +151,6 @@ Cross-compiled from Linux with `x86_64-pc-windows-msvc`:
 
 ## Limitations
 
-- Blood 0.0.28 has no FreeBSD target; FreeBSD is not supported by this beacon.
 - Windows cross-compilation (`x86_64-pc-windows-msvc`) requires xwin MSVC/SDK libs.
 - KCP `frg` is 8-bit, so single messages are capped at ~350 KB; `download` caps at 300 KB and `exec` output truncates at 250 KB.
 - `std.crypto` is marked unaudited/pre-alpha by Blood; acceptable for lab use, evaluate before production.
