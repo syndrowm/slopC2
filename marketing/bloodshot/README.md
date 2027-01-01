@@ -1,5 +1,29 @@
 # DRACCULA release film assets
 
+## www.draccula.com — Bloodshot demo film
+
+Final output: [`media/draccula-com-demo.mp4`](../../media/draccula-com-demo.mp4) — 40.0 s,
+1920x1080, 60 fps, H.264 + AAC stereo, poster `media/draccula-com-demo.png`.
+
+- Code-first film written in Blood with [Bloodshot](https://github.com/anomalyco/bloodshot) 0.1.x:
+  the DRACCULA wordmark with the **CC** in blood red (the C2 pun), the www.draccula.com web UI
+  (beacons sidebar, `sysinfo` output, injection modal + result), the operator CLI (`list`,
+  `sysinfo win-beacon-02`, `inject win-beacon-02 4242 payload-linux.bin`), and the injection
+  packet path with TARGET PID 4242 result. Jump zooms punch in on each focus subject while Clot
+  sneaks, hops and dances through every scene. Score: dark gothic 90 BPM cue (D minor choir pads,
+  harpsichord arpeggio, Reese sub drone, heartbeat kick, bells, risers and whooshes) with foley.
+- Source: `marketing/bloodshot/draccula_com_film/draccula_com.blood` with its `assets/` tree
+  (`assets/draccula/clot_sprite_*.png`, `assets/draccula/Creepster-Regular.ttf`, `assets/fonts/anton.ttf`).
+- Render (from a Bloodshot checkout, after `./scripts/bloodshot setup`):
+
+  ```sh
+  cp marketing/bloodshot/draccula_com_film/draccula_com.blood <bloodshot>/src/examples/flagship/draccula_com.blood
+  cp -r marketing/bloodshot/draccula_com_film/assets/* <bloodshot>/assets/
+  cd <bloodshot>
+  ./scripts/bloodshot verify draccula_com
+  ./scripts/bloodshot render draccula_com media/draccula-com-demo.mp4 --backend nvenc --shutter-samples 4 --crf 24
+  ```
+
 ## Blood in the Wire — 0.0.4 Bloodshot film
 
 Final output: [`media/draccula-blood-in-the-wire.mp4`](../../media/draccula-blood-in-the-wire.mp4) — 34.3 s,

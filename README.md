@@ -18,6 +18,8 @@
 
 ## Demo
 
+[![Watch the www.draccula.com demo](media/draccula-com-demo.png)](media/draccula-com-demo.mp4)
+
 [![Watch Blood in the Wire](media/draccula-blood-in-the-wire.png)](media/draccula-blood-in-the-wire.mp4)
 
 [![Watch the 0.0.4 release film](media/release-0.0.4.png)](media/release-0.0.4.mp4)
@@ -28,6 +30,7 @@
 
 [![Watch the DRACCULA demo](media/demo-poster.png)](media/demo.mp4)
 
+- **www.draccula.com** — 40.0 s, 1920×1080, 60 fps. Code-first Bloodshot demo film for [www.draccula.com](https://www.draccula.com): the web UI (beacon sidebar, `sysinfo` output, injection modal), the operator CLI (`list`, `sysinfo`, `inject`), and the process-injection packet path and TARGET PID result, with jump zooms on each focus, Clot sneaking and dancing through every scene, and a dark gothic 90 BPM score (choir pads, harpsichord arpeggio, Reese drone, heartbeat kick, bells and risers) with foley. Source: [`marketing/bloodshot/draccula_com_film/draccula_com.blood`](marketing/bloodshot/draccula_com_film/draccula_com.blood).
 - **Blood in the Wire** — 34.3 s, 1920×1080, 60 fps. Code-first film rendered with [Bloodshot](https://github.com/anomalyco/bloodshot): InkWater blood-wipe transitions, the DRACCULA wordmark with the **CC** in red (the C2 pun), Clot hopping and dancing through Blood → PIC, modular injection, chunked transport, multi-operator events, and the live CLI, with a synthesized 140 BPM score and foley. Source: [`marketing/bloodshot/draccula_film/draccula.blood`](marketing/bloodshot/draccula_film/draccula.blood).
 - **0.0.4 release film** — 20.6 s, 1920×1080, 30 fps. 0.0.3 SLOP C2 gets stomped by the 0.0.4 DRACCULA logo, then Blood PIC emitter, modular process injection (`pic/modules/inject`), operator CLI injection, module manifest/source editors, 0.0.4 feature recap, and Clot mascot, with an original 140 BPM industrial groove-metal score from blood-sound. Source: [`marketing/make_release_video_004.py`](marketing/make_release_video_004.py) and [`marketing/bloodshot/draccula_metal.bloodsrc`](marketing/bloodshot/draccula_metal.bloodsrc).
 - **0.0.3 release film** — 20.6 s, 1920×1080, 30 fps. Chunked transport overview (1.2 MB → 64 KiB CHUNK frames → KCP → reassembled), operator upload/download with SHA-256 match, 540,515-byte exec result, Clot mascot, and the 140 BPM London drill/grime score. Source: [`marketing/make_release_video_003.py`](marketing/make_release_video_003.py) and [`marketing/bloodshot/draccula_drill_grime.bloodsrc`](marketing/bloodshot/draccula_drill_grime.bloodsrc).
@@ -91,8 +94,8 @@ alpha ❯ pic <beacon_id> payload-linux.bin
 | `native-ui/` | Native Blood `pkg/ui` desktop operator console source. |
 | `scripts/build-windows.sh` | Windows cross-compile helper. |
 | `ops.txt` | Operator accounts in `user:password` form (`admin:redteam`, `alpha:alphapass`, `bravo:bravopass`). |
-| `media/` | Demo videos, `draccula-blood-in-the-wire.mp4` (Bloodshot film), `release-0.0.2.mp4`, `release-0.0.3.mp4`, and `release-0.0.4.mp4` release films, poster/title cards, release cards, and bundled OFL fonts. |
-| `marketing/` | Generator scripts (including `make_pic_card.py`, `make_clot_refs.py`, and `make_clot_gif.py`), `bloodshot/` release-film sources and `bloodshot/draccula_film/` (Bloodshot film source + assets), and launch-post draft. |
+| `media/` | Demo videos, `draccula-com-demo.mp4` and `draccula-blood-in-the-wire.mp4` (Bloodshot films), `release-0.0.2.mp4`, `release-0.0.3.mp4`, and `release-0.0.4.mp4` release films, poster/title cards, release cards, and bundled OFL fonts. |
+| `marketing/` | Generator scripts (including `make_pic_card.py`, `make_clot_refs.py`, and `make_clot_gif.py`), `bloodshot/` release-film sources, `bloodshot/draccula_film/` and `bloodshot/draccula_com_film/` (Bloodshot film sources + assets), and launch-post draft. |
 | `docs/` | Project glossary and 0.0.4 roadmap. |
 | `media/clot/` | Clot mascot reference sheet, pose sheet, portrait, and looping GIF. |
 
