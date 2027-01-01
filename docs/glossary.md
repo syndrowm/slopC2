@@ -76,7 +76,7 @@ Terms used across the SLOP C2 codebase, docs, UI, and release media.
 | **Native UI** | The Blood `pkg/ui` desktop operator console in `native-ui/`. |
 | **Web UI** | The browser operator console in `web/index.html`, served by the teamserver. |
 | **Landing page** | The public GitHub Pages site at the repository root (`index.html` + `media/`). |
-| **Release film** | The generated marketing video in `media/release-0.0.2.mp4` (and future releases). |
+| **Release film** | Generated marketing videos: `media/release-0.0.2.mp4` (PIC release) and `media/release-0.0.3.mp4` (chunked transport, London drill/grime score). |
 | **Clot reference sheet** | `media/clot/clot-reference-sheet.png` — front-view mascot reference with palette and callouts. |
 | **Clot pose sheet** | `media/clot/clot-poses.png` — stand, sit, jump, cheer, land, and blink poses. |
 | **Clot portrait** | `media/clot/clot-portrait.png` — 1024×1024 mascot portrait. |

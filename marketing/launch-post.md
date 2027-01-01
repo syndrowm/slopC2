@@ -24,7 +24,9 @@ alpha ❯ pic <beacon_id> payload-linux.bin
   hello from Blood PIC
 ```
 
-Release film: [`media/release-0.0.2.mp4`](media/release-0.0.2.mp4) (20.6 s, 1080p30 — original-style animated intro, memory-only payload overview, hello-world Blood editor with the pixel hacker jumping line to line, PIC build/emit, and a real operator CLI PIC run that lingers and zooms in on the output; heavy-bass 140 BPM dubstep with two drops, rendered with blood-sound)
+Release film (0.0.2): [`media/release-0.0.2.mp4`](media/release-0.0.2.mp4) (20.6 s, 1080p30 — original-style animated intro, memory-only payload overview, hello-world Blood editor with the pixel hacker jumping line to line, PIC build/emit, and a real operator CLI PIC run that lingers and zooms in on the output; heavy-bass 140 BPM dubstep with two drops, rendered with blood-sound)
+
+Release film (0.0.3): [`media/release-0.0.3.mp4`](media/release-0.0.3.mp4) (20.6 s, 1080p30 — chunked transport overview, 1.2 MB upload/download with SHA-256 match, 540,515-byte exec result, Clot mascot, and a 140 BPM London drill/grime score rendered with blood-sound)
 
 Release card: [`media/pic-release.png`](media/pic-release.png) (1600×900)
 Demo: [`media/demo.mp4`](media/demo.mp4) (21.6s, 1080p, heavy-bass dubstep)

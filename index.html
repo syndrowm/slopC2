@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SLOP C2 0.0.2 — PIC release — multiplayer command &amp; control in Blood</title>
-<meta name="description" content="SLOP C2 0.0.2: multiplayer command &amp; control written in Blood. Compile Blood source to raw position-independent code (PIC) for Linux and Windows x86_64, loaded in-memory by the beacon. KCP/UDP transport, ChaCha20-Poly1305, operator CLI, web UI, and native GPU console.">
+<title>SLOP C2 0.0.3-dev — Chunked transport — multiplayer command &amp; control in Blood</title>
+<meta name="description" content="SLOP C2 0.0.3-dev: multiplayer command &amp; control written in Blood. Application-level CHUNK framing lifts KCP's single-message limit for large uploads, downloads, PIC payloads, and command output. KCP/UDP transport, ChaCha20-Poly1305, operator CLI, web UI, and native GPU console.">
 <meta name="theme-color" content="#0d0a0b">
 <meta property="og:type" content="website">
-<meta property="og:title" content="SLOP C2 0.0.2 — BLOOD → PIC">
-<meta property="og:description" content="Blood source compiles to raw x86_64 PIC for Linux + Windows, loaded in-memory by the SLOP C2 beacon. KCP-over-UDP teamserver, ChaCha20-Poly1305, and a native Blood operator UI.">
-<meta property="og:image" content="media/pic-release.png">
+<meta property="og:title" content="SLOP C2 0.0.3-dev — Chunked transport">
+<meta property="og:description" content="Large tasks and results over KCP: 64 KiB CHUNK frames, 1.2 MB roundtrip verified, 540 KB exec output. KCP-over-UDP teamserver, ChaCha20-Poly1305, and a native Blood operator UI.">
+<meta property="og:image" content="media/release-0.0.3.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="media/pic-release.png">
+<meta name="twitter:image" content="media/release-0.0.3.png">
 <meta name="twitter:site" content="@syndrowm">
 <meta name="twitter:creator" content="@syndrowm">
 <link rel="icon" href="favicon.ico" sizes="any">
@@ -62,22 +62,43 @@ footer { color:var(--muted); font-size:13px; border-top:1px solid var(--border);
 <div class="wrap">
   <header>
     <h1>SLOP <span>C2</span></h1>
-    <p class="tag">Multiplayer command &amp; control written in Blood. KCP over UDP, ChaCha20-Poly1305, Linux + Windows beacons, native GPU operator UI, and raw position-independent payloads.</p>
+    <p class="tag">Multiplayer command &amp; control written in Blood. KCP over UDP, ChaCha20-Poly1305, Linux + Windows beacons, native GPU operator UI, raw position-independent payloads, and chunked large-message transport.</p>
     <div class="badges">
-      <span class="pill"><b>0.0.2</b> PIC release</span>
+      <span class="pill"><b>0.0.3-dev</b> chunked transport</span>
+      <span class="pill"><b>CHUNK</b> 64 KiB frames</span>
       <span class="pill"><b>BLOOD → PIC</b> raw x86_64</span>
       <span class="pill"><b>Linux + Windows</b> beacons</span>
       <span class="pill"><b>KCP/UDP</b> transport</span>
       <span class="pill"><b>ChaCha20-Poly1305</b> wire crypto</span>
-      <span class="pill"><b>474 KB</b> ELF · <b>568 KB</b> PE</span>
+      <span class="pill"><b>484 KB</b> ELF · <b>577 KB</b> PE</span>
       <span class="pill"><b>Blood 0.0.30</b></span>
     </div>
     <p class="links"><a href="https://github.com/syndrowm/slopC2">GitHub</a> · <a href="https://x.com/syndrowm">@syndrowm on X</a></p>
   </header>
 
   <div class="video-card">
-    <video src="media/demo.mp4" poster="media/poster.png" controls autoplay muted loop playsinline preload="metadata"></video>
+    <video src="media/release-0.0.3.mp4" poster="media/release-0.0.3.png" controls autoplay muted loop playsinline preload="metadata"></video>
   </div>
+
+  <section>
+    <h2>New in 0.0.3 · Chunked transport</h2>
+    <div class="cols">
+      <div class="card">
+        <h3>Large tasks and results over KCP</h3>
+        <p>SLOP C2 0.0.3 splits application messages larger than 64 KiB into ordered <code>CHUNK</code> frames and reassembles them on the other side, lifting KCP's single-message limit for uploads, downloads, PIC payloads, and command output.</p>
+        <ul class="feat">
+          <li><b>64 KiB CHUNK frames</b> — keyed by transfer ID, reassembled before decoding</li>
+          <li><b>1.2 MB roundtrip</b> — upload/download verified with matching SHA-256</li>
+          <li><b>540,515-byte exec result</b> — large output returned through chunked results</li>
+          <li><b>4 MB transfer cap</b> — beacon download and exec output limit</li>
+        </ul>
+      </div>
+      <div class="card">
+        <video class="shot" src="media/release-0.0.3.mp4" poster="media/release-0.0.3.png" controls autoplay muted loop playsinline preload="metadata"></video>
+        <p class="muted" style="font-size:12px;margin:8px 0 0">20.6 s release film — chunked transport overview, 1.2 MB upload/download with SHA-256 match, large exec result, Clot mascot, and a 140 BPM London drill/grime score rendered with blood-sound.</p>
+      </div>
+    </div>
+  </section>
 
   <section>
     <h2>New in 0.0.2 · Blood → PIC</h2>
@@ -185,7 +206,7 @@ arch: x86_64
 id: uid=0(root) gid=0(root) groups=0(root)</pre>
   </section>
 
-  <footer>SLOP C2 0.0.2 · built with Blood 0.0.30 · <a href="https://github.com/syndrowm/slopC2#readme">README</a> · <a href="https://x.com/syndrowm">@syndrowm</a> · for authorized red-team use only</footer>
+  <footer>SLOP C2 0.0.3-dev · built with Blood 0.0.30 · <a href="https://github.com/syndrowm/slopC2#readme">README</a> · <a href="https://x.com/syndrowm">@syndrowm</a> · for authorized red-team use only</footer>
 </div>
 </body>
 </html>

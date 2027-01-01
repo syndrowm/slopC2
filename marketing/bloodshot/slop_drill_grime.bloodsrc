@@ -1,0 +1,123 @@
+/// `slop_drill_grime`: 12-bar (`20.571 s` @ `140 BPM`) London drill/grime score for the
+/// SLOP C2 0.0.3 release film. Half-time drill claps and sliding 808s meet syncopated grime
+/// kicks, 16th hats, icy FM stabs and a 56% MPC swing pocket. Renders `target/slop_drill_grime.wav`
+/// (`48 kHz` 24-bit stereo).
+namespace sounds_examples.slop_drill_grime
+
+priv fn ms(x: f64) -> u64 { sounds.ms_to_ns(x) }
+
+priv fn compose_slop_drill_grime() -> sounds.Score {
+    let g = sounds.Groove.mpc(140.0, 56.0).with_humanize_ms(0.8).with_seed(0x51_0F_30_03u64)
+    let key = sounds.Key.minor(7u8) // G minor: London dark, icy and spacious
+    let grid = g.grid
+    let sc = sounds.Score.new(g, key, grid.bars_ns(12u32))
+    sc.sidechain_pump_db(-8.0)
+    sc.master_target(-14.0, -1.5)
+    sc.space(2.0, 16.0, 0.72, 1.08)
+    sc.mono_below(120.0)
+
+    let kit = sounds.Rack.braun_kit().tight(0.84).punch(0.94).bright(0.70).room(0.14).grit(0.36)
+    let kit_hat = kit.bright(0.86).room(0.08).grit(0.28)
+    let sub = sounds.Rack.warm_analog_sub().tight(0.68).warm(0.88).grit(0.36).punch(0.92).bright(0.44).room(0.04)
+    let ice = sounds.Rack.glass_fm_pluck().tight(0.90).bright(0.90).warm(0.22).grit(0.28).room(0.24)
+    let dark = sounds.Rack.glass_fm_pluck().tight(0.16).bright(0.30).warm(0.70).room(0.90)
+    let foley = sounds.Rack.hardware_foley().tight(0.90).punch(0.88).bright(0.74).room(0.14)
+    let riser = sounds.Rack.tension_riser().bright(0.78).room(0.32)
+
+    let b1_1 = grid.bar_beat_ns(1u32, 1.0)
+    let b2_1 = grid.bar_beat_ns(2u32, 1.0)
+    let b3_1 = grid.bar_beat_ns(3u32, 1.0)
+    let b7_1 = grid.bar_beat_ns(7u32, 1.0)
+    let b8_1 = grid.bar_beat_ns(8u32, 1.0)
+    let b9_1 = grid.bar_beat_ns(9u32, 1.0)
+    let b12_3 = grid.bar_beat_ns(12u32, 3.0)
+
+    // --- intro (bars 1-2): icy grime motif, sparse drill kit, sub swell ---
+    sc.cinema_boom_ns(b1_1 + ms(3.0), 26.0, 0.80, 430.0, 0.80, 0.50, 0.30)
+    sc.cue_ns(foley, .FoleyFlip, b1_1, -4.0, 0.0, 0.0)
+    sc.cue_ns(foley, .FoleySwitch, b1_1 + ms(8.0), -5.0, 2.0, 0.10)
+    sc.drums(kit, .Kick, 1u32, 1u32, "x.........x.....", "9.........7.....")
+    sc.drums(kit_hat, .ClosedHat, 1u32, 1u32, "x.x.x.x.x.x.x.x.", "5.3.5.3.5.3.5.3.")
+    sc.drums(kit, .Rim, 1u32, 1u32, "............x...", "............6...")
+    sc.bass_note_ns(sub, b1_1, grid.bars_ns(1u32) - ms(80.0), 31.0, 0.62, 0.0)
+    sc.glass_ns(dark, b1_1 + ms(20.0), 67.0, 0.20, -0.35, 32.0, 2.6, 9.0)
+    sc.glass_ns(dark, b1_1 + ms(420.0), 70.0, 0.16, 0.35, 38.0, 2.6, -9.0)
+    sc.pluck(ice, 1u32, 1u32, "..5..8..3..5..7.", "..5..6..4..5..6.", 4i32)
+
+    sc.drums(kit, .Kick, 2u32, 2u32, "x...x...x...x...", "8...7...8...9...")
+    sc.drums(kit_hat, .ClosedHat, 2u32, 2u32, "xxxxxxxxxxxxxxxx", "5353535353535353")
+    sc.drums(kit, .Clap, 2u32, 2u32, "........x.x.xxxx", "........5.6.7.8.")
+    sc.drums(kit, .Rim, 2u32, 2u32, "............xxxx", "............4567")
+    sc.bass_note_ns(sub, b2_1, grid.bars_ns(1u32) - ms(80.0), 31.0, 0.76, 0.0)
+    sc.riser_ns(riser, b2_1, b3_1, -6.0)
+    sc.swell(sounds.SwellCue { end_ns: b3_1, midi: 50.0, gain_db: -4.0, bright: 0.40, breath: 0.56, t60_s: 3.0 })
+
+    // --- drop 1 (bars 3-6): drill clap + syncopated grime kick, sliding 808, icy lead ---
+    sc.cinema_boom_ns(b3_1, 26.0, 1.04, 500.0, 0.92, 0.62, 0.30)
+    sc.cue_ns(foley, .FoleyFlip, b3_1, -3.2, 0.0, 0.0)
+    sc.cue_ns(foley, .FoleySwitch, b3_1 + ms(8.0), -4.8, 2.0, 0.10)
+    sc.drums(kit, .Kick, 3u32, 6u32, "x..x..x...x..x..", "9..7..8...8..9..")
+    sc.drums(kit, .Clap, 3u32, 6u32, "....x...x...x...", "7...9...8...9...")
+    sc.drums(kit, .Rim, 3u32, 6u32, ".......x.......o", ".......6.......4")
+    sc.drums(kit_hat, .ClosedHat, 3u32, 6u32, "x.xxx.xxx.xxx.xx", "7.4.5.4.6.5.4.6.7")
+    sc.drums(kit_hat, .OpenHat, 3u32, 6u32, "......x.......x.", "......6.......7.")
+    sc.drums(foley, .FoleyThock, 3u32, 6u32, "..x...x...x...xx", "..4...5...4...56")
+
+    sc.bass(sub, 3u32, 3u32, "1~~1..1..6~~5..1", "9..7..8..8..7..8", 1i32, 70.0)
+    sc.bass(sub, 4u32, 4u32, "1~~1..1..7~~6..1", "9..7..8..8..7..8", 1i32, 75.0)
+    sc.bass(sub, 5u32, 5u32, "1~~1..1..6~~5..1", "9..7..8..8..7..8", 1i32, 70.0)
+    sc.bass(sub, 6u32, 6u32, "6~~6..3..7~~5..6", "9..7..8..8..7..8", 1i32, 85.0)
+
+    sc.pluck(ice, 3u32, 6u32, "..5..8..3..5..7.", "..6..7..5..6..7.", 4i32)
+    sc.glass_ns(ice, b3_1 + ms(24.0), 79.0, 0.22, -0.42, 0.8, 1.0, 5.0)
+    sc.glass_ns(ice, grid.bar_beat_ns(5u32, 1.0) + ms(30.0), 74.0, 0.20, 0.42, 0.8, 1.0, -5.0)
+    sc.glass_ns(dark, b3_1, 55.0, 0.18, 0.30, 70.0, 2.4, 12.0)
+    sc.pluck_chord_ns(ice, b3_1, sounds.Chord.open_studio(key, 1i32, 3i32), 0.58, 4.0)
+
+    // --- breakdown / build (bars 7-8) ---
+    sc.drums(kit, .Kick, 7u32, 7u32, "x.........x.....", "8.........7.....")
+    sc.drums(kit, .Clap, 7u32, 7u32, "........x.......", "........8.......")
+    sc.drums(kit_hat, .ClosedHat, 7u32, 7u32, "x.x.x.x.x.x.x.x.", "5.3.5.3.5.3.5.3.")
+    sc.bass_note_ns(sub, b7_1, grid.bars_ns(1u32) - ms(80.0), 31.0, 0.70, 0.0)
+    sc.glass_ns(dark, b7_1 + ms(40.0), 67.0, 0.22, -0.30, 40.0, 3.0, 10.0)
+    sc.pluck(ice, 7u32, 7u32, "..5.......7.....", "..5.......6.....", 4i32)
+
+    sc.drums(kit, .Kick, 8u32, 8u32, "x...x...x...x...", "9...8...9...9...")
+    sc.drums(kit, .Clap, 8u32, 8u32, "........x.x.xxxx", "........5.6.7.8.")
+    sc.drums(kit, .Rim, 8u32, 8u32, "............xxxx", "............5678")
+    sc.drums(kit_hat, .ClosedHat, 8u32, 8u32, "xxxxxxxxxxxxxxxx", "5353535353535353")
+    sc.bass_note_ns(sub, b8_1, grid.bars_ns(1u32) - ms(80.0), 31.0, 0.86, 0.0)
+    sc.riser_ns(riser, b8_1, b9_1, -5.0)
+    sc.swell(sounds.SwellCue { end_ns: b9_1, midi: 50.0, gain_db: -4.0, bright: 0.44, breath: 0.60, t60_s: 3.2 })
+
+    // --- drop 2 (bars 9-12): heavier London pressure ---
+    sc.cinema_boom_ns(b9_1, 26.0, 1.14, 560.0, 0.96, 0.68, 0.32)
+    sc.cue_ns(foley, .FoleyFlip, b9_1, -3.0, 0.0, 0.0)
+    sc.cue_ns(foley, .FoleySwitch, b9_1 + ms(8.0), -4.4, 2.0, -0.10)
+    sc.drums(kit, .Kick, 9u32, 12u32, "x..x..x...x..x..", "9..8..9...8..9..")
+    sc.drums(kit, .Clap, 9u32, 12u32, "....x...x...x...", "8...9...9...9...")
+    sc.drums(kit, .Rim, 9u32, 12u32, ".......x.......o", ".......6.......4")
+    sc.drums(kit_hat, .ClosedHat, 9u32, 12u32, "x.xxx.xxx.xxx.xx", "8.5.6.5.7.6.5.7.8")
+    sc.drums(kit_hat, .OpenHat, 9u32, 12u32, "......x.......x.", "......7.......8.")
+    sc.drums(foley, .FoleyThock, 9u32, 12u32, "..x...x...x...xx", "..5...6...5...67")
+
+    sc.bass(sub, 9u32, 9u32, "1~~1..1..6~~5..1", "9..8..9..8..9..8", 1i32, 85.0)
+    sc.bass(sub, 10u32, 10u32, "1~~1..1..7~~6..1", "9..8..9..8..9..8", 1i32, 90.0)
+    sc.bass(sub, 11u32, 11u32, "1~~1..1..6~~5..1", "9..8..9..8..9..8", 1i32, 85.0)
+    sc.bass(sub, 12u32, 12u32, "6~~6..3..7~~5..6", "9..8..9..8..9..8", 1i32, 95.0)
+
+    sc.pluck(ice, 9u32, 12u32, "..5..8..3..5..7.", "..7..8..6..7..8.", 4i32)
+    sc.glass_ns(ice, b9_1 + ms(20.0), 79.0, 0.24, -0.42, 0.7, 1.0, 5.0)
+    sc.glass_ns(ice, grid.bar_beat_ns(11u32, 1.0) + ms(28.0), 74.0, 0.22, 0.42, 0.7, 1.0, -5.0)
+    sc.glass_ns(dark, b9_1, 55.0, 0.20, 0.30, 65.0, 2.4, 12.0)
+    sc.pluck_chord_ns(ice, b9_1, sounds.Chord.open_studio(key, 1i32, 3i32), 0.62, 4.0)
+
+    sc.tail_fade(b12_3)
+    sc
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.SystemFs, std.sys.SystemEnv, std.sys.SystemStdio, std.sys.Clock.Live } {
+        sounds_examples.runner.render_example("slop_drill_grime", "target/slop_drill_grime.wav", compose_slop_drill_grime())
+    }
+}

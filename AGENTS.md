@@ -90,8 +90,8 @@ If you change KCP, wire, or message formats, update the server, beacon, operator
 
 - `web/index.html` is the operator UI served by the teamserver on `:8080`; it is separate from the public landing page.
 - Root `index.html` is the GitHub Pages landing page. It must use relative paths into `media/` and the root favicon files. `.nojekyll` must remain present.
-- `media/` contains committed demo videos, `release-0.0.2.mp4` (20.6 s release film), poster/title cards, `pic-release.png` (1600×900 PIC release card), and bundled OFL fonts.
-- `marketing/` contains the generators (`make_cards.py`, `make_sprite.py`, `sprite_anim.py`, `make_disclaimer.py`, `disclaimer_card.py`, `make_favicon.py`, `make_pic_card.py`, `make_clot_refs.py`, `make_release_video.py`), plus `bloodshot/` (release film sprite/audio assets, the blood-sound score `slop_dubstep.bloodsrc`, and render notes). The score uses a `.bloodsrc` extension so the Blood workspace loader does not treat it as a project package source. Re-running generators overwrites tracked media; inspect `git diff` and commit intentional asset changes only.
+- `media/` contains committed demo videos, `release-0.0.2.mp4` and `release-0.0.3.mp4` (20.6 s release films), poster/title cards, `pic-release.png` / `release-0.0.3.png` release cards, and bundled OFL fonts.
+- `marketing/` contains the generators (`make_cards.py`, `make_sprite.py`, `sprite_anim.py`, `make_disclaimer.py`, `disclaimer_card.py`, `make_favicon.py`, `make_pic_card.py`, `make_clot_refs.py`, `make_clot_gif.py`, `make_release_video.py`, `make_release_video_003.py`), plus `bloodshot/` (release film sprite/audio assets, blood-sound scores `slop_dubstep.bloodsrc` and `slop_drill_grime.bloodsrc`, and render notes). The score sources use a `.bloodsrc` extension so the Blood workspace loader does not treat them as project package sources. Re-running generators overwrites tracked media; inspect `git diff` and commit intentional asset changes only.
 - Keep `README.md` and `AGENTS.md` free of lab-specific IPs, hostnames, account credentials, and deployment notes.
 
 ## Git workflow

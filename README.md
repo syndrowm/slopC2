@@ -20,8 +20,11 @@
 
 [![Watch the SLOP C2 demo](media/poster.png)](media/demo.mp4)
 
+[![Watch the 0.0.3 release film](media/release-0.0.3.png)](media/release-0.0.3.mp4)
+
 [![Watch the 0.0.2 release film](media/pic-release.png)](media/release-0.0.2.mp4)
 
+- **0.0.3 release film** — 20.6 s, 1920×1080, 30 fps. Chunked transport overview (1.2 MB → 64 KiB CHUNK frames → KCP → reassembled), operator upload/download with SHA-256 match, 540,515-byte exec result through chunked results, Clot mascot, and a 140 BPM London drill/grime score from blood-sound. Source: [`marketing/make_release_video_003.py`](marketing/make_release_video_003.py) and [`marketing/bloodshot/slop_drill_grime.bloodsrc`](marketing/bloodshot/slop_drill_grime.bloodsrc).
 - **0.0.2 release film** — 20.6 s, 1920×1080, 30 fps. Original-style animated intro, memory-only payload overview, hello-world Blood editor (the pixel hacker jumps line to line), PIC build/emit, and a real operator CLI PIC run that lingers and zooms in on the output; heavy-bass 140 BPM dubstep with two drops (blood-sound score). Source: [`marketing/make_release_video.py`](marketing/make_release_video.py) and [`marketing/bloodshot/slop_dubstep.bloodsrc`](marketing/bloodshot/slop_dubstep.bloodsrc).
 
 ## PIC release (0.0.2)
@@ -80,7 +83,7 @@ alpha ❯ pic <beacon_id> payload-linux.bin
 | `native-ui/` | Native Blood `pkg/ui` desktop operator console source. |
 | `scripts/build-windows.sh` | Windows cross-compile helper. |
 | `ops.txt` | Operator accounts in `user:password` form (`admin:redteam`, `alpha:alphapass`, `bravo:bravopass`). |
-| `media/` | Demo videos, `release-0.0.2.mp4` release film, poster/title cards, `pic-release.png` release card, and bundled OFL fonts. |
+| `media/` | Demo videos, `release-0.0.2.mp4` and `release-0.0.3.mp4` release films, poster/title cards, `pic-release.png`/`release-0.0.3.png` release cards, and bundled OFL fonts. |
 | `marketing/` | Generator scripts (including `make_pic_card.py`, `make_clot_refs.py`, and `make_clot_gif.py`), `bloodshot/` release-film sources, and launch-post draft. |
 | `docs/` | Project glossary and 0.0.3 roadmap. |
 | `media/clot/` | Clot mascot reference sheet, pose sheet, portrait, and looping GIF. |

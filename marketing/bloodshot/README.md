@@ -1,4 +1,33 @@
-# SLOP C2 0.0.2 release film assets
+# SLOP C2 release film assets
+
+## 0.0.3 release film
+
+Final output: [`media/release-0.0.3.mp4`](../../media/release-0.0.3.mp4) — 20.6 s,
+1920x1080, 30 fps, H.264 + AAC stereo.
+
+- `slop_drill_grime.bloodsrc` — blood-sound `Score` source for the 140 BPM London
+  drill/grime track: half-time drill claps, sliding 808s, syncopated grime kicks,
+  16th hats, icy FM stabs and a 56% MPC swing pocket. Render it with blood-sound
+  to `assets/slop_drill_grime.wav`; QA passes at `-14.01 LUFS` / `-1.60 dBTP`
+  with 0 clipped samples.
+- Storyboard: disclaimer → `SLOP C2 0.0.3 / ENGAGEMENT OPERATIONS` title →
+  chunked transport overview (`1.2 MB → 64 KiB CHUNK frames → KCP → reassembled`) →
+  operator upload with 1.2 MB result → download with SHA-256 match → 540,515-byte
+  exec result → outro. Clot mascot dances throughout.
+- Render the score with blood-sound:
+
+  ```sh
+  git clone --depth 1 https://github.com/anomalyco/blood-sound /tmp/blood-sound
+  cp marketing/bloodshot/slop_drill_grime.bloodsrc /tmp/blood-sound/examples/scores/slop_drill_grime.blood
+  cd /tmp/blood-sound
+  BLOOD_TOOLCHAIN=0.0.29 ./scripts/sounds render slop_drill_grime target/slop_drill_grime.wav
+  cp target/slop_drill_grime.wav /path/to/slopC2/marketing/bloodshot/assets/slop_drill_grime.wav
+  ```
+
+- Render the film with `marketing/make_release_video_003.py`:
+  `python3 marketing/make_release_video_003.py media/release-0.0.3.mp4 marketing/bloodshot/assets/slop_drill_grime.wav`.
+
+## 0.0.2 release film
 
 Final output: [`media/release-0.0.2.mp4`](../../media/release-0.0.2.mp4) — 20.6 s,
 1920x1080, 30 fps, H.264 + AAC stereo.
