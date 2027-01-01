@@ -1,28 +1,38 @@
 #!/usr/bin/env python3
-"""Render the 19.2s SLOP C2 0.0.2 release film (PIL + ffmpeg).
+"""Render the SLOP C2 0.0.2 release film.
 
-Uses the Bloodshot-generated anime hero, the pixel hacker sprite poses, and the
-blood-sound `bgrep_dark_sub` score. Fast jump-cut compositor for hosts without
-a hardware GPU.
+Storyboard (aligned to the 140 BPM dubstep score, 12 bars / 20.571 s):
+  0.00- 1.20  Halloween disclaimer card
+  1.20- 3.43  original-style animated SLOP C2 intro (no circle), bats + glow
+  3.43- 6.90  hello.blood editor; pixel hacker jumps from line to line
+  6.90- 8.10  package.blood editor; sprite jumps from line to line
+  8.10-10.50  build terminal: Blood -> raw PIC blobs (Linux + Windows)
+ 10.50-13.71  real operator CLI recording: pic <beacon> hello-linux.bin
+ 13.71-17.14  drop: MEMORY-ONLY PAYLOADS pipeline + CLI result, sprite dancing
+ 17.14-20.57  original-style outro
 """
 from __future__ import annotations
 
 import math
+import re
 import subprocess
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
-ROOT = Path(__file__).resolve().parent.parent
 HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
 ASSETS = HERE / "bloodshot" / "assets"
 FONTS = ROOT / "media" / "fonts"
 OUT = ROOT / "media" / "release-0.0.2.mp4"
-AUDIO = ASSETS / "slop_release.wav"
+AUDIO = ASSETS / "slop_dubstep.wav"
 FPS = 30
-DURATION = 19.2
+DURATION = 20.5714
 W, H = 1920, 1080
+
+sys.path.insert(0, str(HERE))
+from disclaimer_card import BG as HORROR_BG, draw_bat, text_layers  # noqa: E402
 
 F_NOS = str(FONTS / "Nosifer-Regular.ttf")
 F_CREEP = str(FONTS / "Creepster-Regular.ttf")
@@ -31,18 +41,19 @@ F_MONO_B = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"
 F_SANS = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 F_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
-BG = (8, 3, 5)
-PANEL = (18, 12, 13)
-BORDER = (110, 38, 44)
 RED = (255, 77, 77)
 RED_TEXT = (255, 160, 160)
 RED_DEEP = (190, 24, 32)
 FG = (240, 221, 224)
-MUTED = (205, 185, 190)
-OK = (56, 211, 159)
-GOLD = (255, 214, 84)
+MUTED = (190, 164, 170)
+OK = (72, 230, 170)
+GOLD = (255, 214, 96)
 CYAN = (120, 245, 255)
 WHITE = (255, 250, 235)
+EDITOR_BG = (15, 12, 16)
+EDITOR_CHROME = (25, 18, 22)
+EDITOR_GUTTER = (21, 16, 20)
+TERM_BG = (9, 7, 9)
 
 _font_cache: dict[tuple[str, int], ImageFont.FreeTypeFont] = {}
 
@@ -64,6 +75,11 @@ def ramp(t: float, start: float, dur: float) -> float:
     return clamp01((t - start) / dur)
 
 
+def ease_out(u: float) -> float:
+    u = clamp01(u)
+    return 1.0 - (1.0 - u) ** 3
+
+
 def flash(t: float, at: float, decay: float) -> float:
     if t < at or decay <= 0:
         return 0.0
@@ -74,28 +90,41 @@ def lerp(a: float, b: float, t: float) -> float:
     return a + (b - a) * clamp01(t)
 
 
-def make_background() -> Image.Image:
-    # Precompute a dark crimson radial gradient once; reused for every frame.
-    sw, sh = 480, 270
-    im = Image.new("RGB", (sw, sh))
-    px = im.load()
+def make_radial_glow(rgb: tuple[int, int, int]) -> Image.Image:
+    sw, sh = 240, 135
+    mask = Image.new("L", (sw, sh), 0)
+    px = mask.load()
+    cx, cy = sw * 0.5, sh * 0.48
     for y in range(sh):
         for x in range(sw):
-            dx = (x - sw / 2) / (sw * 0.60)
-            dy = (y - sh * 0.42) / (sh * 0.65)
+            dx = (x - cx) / (sw * 0.5)
+            dy = (y - cy) / (sh * 0.5)
             d = min(1.0, math.sqrt(dx * dx + dy * dy))
-            u = d ** 1.4
-            px[x, y] = (
-                int(lerp(78, 8, u)),
-                int(lerp(10, 3, u)),
-                int(lerp(14, 5, u)),
-            )
-    return im.resize((W, H), Image.Resampling.BICUBIC).convert("RGBA")
+            px[x, y] = int(max(0.0, 1.0 - d) ** 1.8 * 255)
+    mask = mask.resize((W, H), Image.Resampling.BICUBIC)
+    layer = Image.new("RGBA", (W, H), (*rgb, 0))
+    layer.putalpha(mask)
+    return layer
 
 
-BG_IMG = make_background()
+DISC_GLOW = make_radial_glow((255, 70, 20))
+DISC_TEXT = text_layers(["FOR EDUCATIONAL", "PURPOSES ONLY"], F_NOS, 136, stroke=8, drips=False)
+INTRO_LOGO = text_layers(["SLOP C2"], F_NOS, 176, stroke=10, drips=False)
+MEM_TITLE = text_layers(["MEMORY-ONLY PAYLOADS"], F_CREEP, 104, stroke=6, drips=False)
+
+
+def fit_image(im: Image.Image, max_w: int) -> Image.Image:
+    if im.width <= max_w:
+        return im
+    s = max_w / im.width
+    return im.resize((int(im.width * s), int(im.height * s)), Image.Resampling.LANCZOS)
+
+
+INTRO_LOGO = fit_image(INTRO_LOGO, 1450)
+MEM_TITLE = fit_image(MEM_TITLE, 1500)
 
 _sprite_cache: dict[str, Image.Image] = {}
+_resized_sprite_cache: dict[tuple[str, int, bool], Image.Image] = {}
 
 
 def sprite_img(pose: str) -> Image.Image:
@@ -104,228 +133,489 @@ def sprite_img(pose: str) -> Image.Image:
     return _sprite_cache[pose]
 
 
-ANIME = Image.open(ASSETS / "slop_anime.png").convert("RGBA")
-
-
-def paste_sprite(im: Image.Image, pose: str, cx: float, cy: float, scale: float, alpha: float = 1.0, flip: bool = False) -> None:
+def paste_sprite_feet(
+    im: Image.Image,
+    pose: str,
+    cx: float,
+    feet_y: float,
+    scale: float,
+    alpha: float = 1.0,
+    flip: bool = False,
+) -> None:
     if alpha <= 0.001:
         return
-    src = sprite_img(pose)
-    if flip:
-        src = src.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-    h = int(512 * scale)
-    w = int(src.width * h / src.height)
-    s = src.resize((w, h), Image.Resampling.NEAREST)
+    h = max(1, int(512 * scale))
+    key = (pose, h, flip)
+    s = _resized_sprite_cache.get(key)
+    if s is None:
+        src = sprite_img(pose)
+        if flip:
+            src = src.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        w = max(1, int(src.width * h / src.height))
+        s = src.resize((w, h), Image.Resampling.NEAREST)
+        _resized_sprite_cache[key] = s
     if alpha < 0.999:
-        a = s.getchannel("A").point(lambda v: int(v * alpha))
-        s.putalpha(a)
-    # soft shadow
+        s = s.copy()
+        s.putalpha(s.getchannel("A").point(lambda v: int(v * alpha)))
+    w = s.width
+    # soft contact shadow
     sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(sh)
-    d.ellipse([cx - w * 0.34, cy + h * 0.40, cx + w * 0.34, cy + h * 0.50], fill=(0, 0, 0, int(110 * alpha)))
+    d.ellipse(
+        [cx - w * 0.38, feet_y - 10, cx + w * 0.38, feet_y + 18],
+        fill=(0, 0, 0, int(115 * alpha)),
+    )
     im.alpha_composite(sh)
-    im.alpha_composite(s, (int(cx - w / 2), int(cy - h / 2)))
+    im.alpha_composite(s, (int(cx - w / 2), int(feet_y - h)))
 
 
-def panel(draw: ImageDraw.ImageDraw, box: tuple[int, int, int, int], radius: int = 24, fill=PANEL, outline=BORDER, width: int = 3, alpha: float = 1.0) -> None:
-    if alpha <= 0.001:
-        return
-    f = tuple(int(c * alpha) if i < 3 else int(255 * alpha) for i, c in enumerate(fill))
-    o = tuple(int(c * alpha) if i < 3 else int(255 * alpha) for i, c in enumerate(outline))
-    draw.rounded_rectangle(box, radius=radius, fill=f, outline=o, width=width)
+def dancing_sprite(im: Image.Image, t: float, cx: float, feet_y: float, scale: float) -> None:
+    """Beat-synced bouncy mascot: hops left/right, alternates jump/cheer/land."""
+    beat_hz = 140.0 / 60.0
+    phase = (t * beat_hz) % 1.0
+    bar_phase = (t * beat_hz / 4.0) % 1.0
+    if phase < 0.28:
+        pose = "jump"
+    elif phase < 0.55:
+        pose = "cheer"
+    elif phase < 0.78:
+        pose = "land"
+    else:
+        pose = "cheer"
+    bounce = abs(math.sin(math.pi * phase)) * 46
+    sway = math.sin(math.pi * 2.0 * t * 1.1) * 70
+    # dance side-to-side more strongly during drops
+    sway += math.sin(math.pi * 2.0 * bar_phase) * 26
+    flip = sway < 0
+    paste_sprite_feet(im, pose, cx + sway, feet_y - bounce, scale, 1.0, flip)
 
 
-def text_center(draw: ImageDraw.ImageDraw, y: int, s: str, fnt: ImageFont.FreeTypeFont, fill, stroke: int = 0, stroke_fill=None, alpha: float = 1.0) -> None:
+def draw_bats(im: Image.Image, t: float, alpha: float = 1.0) -> None:
+    d = ImageDraw.Draw(im)
+    bats = [
+        (-140 + t * 470, 150 + 35 * math.sin(2 * math.pi * 1.2 * t), 95, 0.0),
+        (W + 100 - t * 430, 210 + 40 * math.sin(2 * math.pi * 1.0 * t + 1.2), 110, 1.1),
+        (W * 0.82 - t * 240, 820 + 30 * math.sin(2 * math.pi * 1.4 * t + 2.0), 75, 2.3),
+        (170 + t * 200, 860 + 25 * math.sin(2 * math.pi * 1.1 * t + 0.4), 80, 3.0),
+    ]
+    for bx, by, bs, ph in bats:
+        flap = 0.5 + 0.5 * math.sin(2 * math.pi * 6.0 * t + ph)
+        draw_bat(d, bx, by, bs, flap)
+
+
+def text_center(d: ImageDraw.ImageDraw, y: int, s: str, fnt: ImageFont.FreeTypeFont, fill, stroke: int = 0, stroke_fill=None, alpha: float = 1.0) -> None:
     if alpha <= 0.001:
         return
     if alpha < 0.999:
         fill = tuple(int(c * alpha) if i < 3 else int(255 * alpha) for i, c in enumerate(fill))
-    draw.text((W // 2, y), s, font=fnt, fill=fill, anchor="ma", stroke_width=stroke, stroke_fill=stroke_fill)
+    d.text((W // 2, y), s, font=fnt, fill=fill, anchor="ma", stroke_width=stroke, stroke_fill=stroke_fill)
 
 
-def text(draw: ImageDraw.ImageDraw, x: int, y: int, s: str, fnt: ImageFont.FreeTypeFont, fill, alpha: float = 1.0) -> None:
-    if alpha <= 0.001:
-        return
-    if alpha < 0.999:
-        fill = tuple(int(c * alpha) if i < 3 else int(255 * alpha) for i, c in enumerate(fill))
-    draw.text((x, y), s, font=fnt, fill=fill)
+def draw_disclaimer(im: Image.Image, t: float) -> None:
+    im.alpha_composite(HORROR_BG.convert("RGBA"))
+    g = DISC_GLOW.copy()
+    pulse = 0.55 + 0.45 * math.sin(2 * math.pi * 4.0 * t + 0.6)
+    g.putalpha(g.getchannel("A").point(lambda v: int(min(255, v * (0.35 + 0.35 * pulse)))))
+    im.alpha_composite(g)
+    fl = 0.0
+    if t < 0.10:
+        fl = 0.7 * (1.0 - t / 0.10)
+    elif 0.40 <= t < 0.47:
+        fl = 0.32
+    elif 0.83 <= t < 0.90:
+        fl = 0.28
+    elif t > 1.12:
+        fl = 0.35
+    if fl > 0:
+        im.alpha_composite(Image.new("RGBA", (W, H), (255, 225, 200, int(200 * fl))))
+    draw_bats(im, t)
+    if t < 0.10:
+        scale = 1.26 - 0.26 * ease_out(t / 0.10)
+    else:
+        scale = 1.0 + 0.012 * math.sin(2 * math.pi * 3.0 * t)
+    amp = max(0.0, 16.0 * (1.0 - t / 0.28))
+    dx = amp * math.sin(t * 95.0) + 1.5 * math.sin(t * 61.0)
+    dy = amp * math.cos(t * 83.0) + 1.5 * math.cos(t * 47.0)
+    ti = DISC_TEXT
+    if abs(scale - 1.0) > 0.001:
+        ti = ti.resize((max(1, int(ti.width * scale)), max(1, int(ti.height * scale))), Image.Resampling.LANCZOS)
+    flick = 0.82 if t in (0.566, 0.60, 0.966) else 1.0 + 0.06 * math.sin(2 * math.pi * 7.0 * t)
+    ti = ImageEnhance.Brightness(ti).enhance(flick)
+    im.alpha_composite(ti, ((W - ti.width) // 2 + int(round(dx)), (H - ti.height) // 2 + int(round(dy))))
 
 
-def blood_pic(draw: ImageDraw.ImageDraw, baseline: int, size: int, fill, stroke: int = 3, stroke_fill=(40, 6, 8)) -> None:
-    """Draw BLOOD -> PIC with the arrow in a font that has the glyph (Creepster does not)."""
-    f_creep = font(F_CREEP, size)
-    f_arrow = font(F_SANS, int(size * 0.80))
-    parts = [("BLOOD", f_creep), ("→", f_arrow), ("PIC", f_creep)]
-    gap = int(size * 0.22)
-    widths = [draw.textlength(txt, font=f) for txt, f in parts]
-    total = sum(widths) + gap * 2
-    x = (W - total) / 2
-    for (txt, f), w in zip(parts, widths):
-        draw.text((x, baseline), txt, font=f, fill=fill, anchor="ls", stroke_width=stroke, stroke_fill=stroke_fill)
-        x += w + gap
+def draw_original_title(im: Image.Image, t: float, local: float, outro: bool = False) -> None:
+    """Animated original-style title: radial red glow, bats, orange Nosifer logo, Creepster copy."""
+    im.alpha_composite(HORROR_BG.convert("RGBA"))
+    g = DISC_GLOW.copy()
+    pulse = 0.50 + 0.50 * math.sin(2 * math.pi * 1.7 * local + 0.8)
+    g.putalpha(g.getchannel("A").point(lambda v: int(min(255, v * (0.25 + 0.28 * pulse)))))
+    im.alpha_composite(g)
+    draw_bats(im, t)
+    d = ImageDraw.Draw(im)
+    # lightning / red pulse flashes
+    if local < 0.08:
+        im.alpha_composite(Image.new("RGBA", (W, H), (255, 225, 200, int(150 * (1 - local / 0.08)))))
+        d = ImageDraw.Draw(im)
+    elif 1.05 < local < 1.10:
+        im.alpha_composite(Image.new("RGBA", (W, H), (255, 90, 40, 55)))
+        d = ImageDraw.Draw(im)
+
+    if outro:
+        logo = INTRO_LOGO.resize((int(INTRO_LOGO.width * 0.78), int(INTRO_LOGO.height * 0.78)), Image.Resampling.LANCZOS)
+        ly = 150
+    else:
+        logo = INTRO_LOGO
+        ly = 170
+        # slam-in scale on the intro card
+        if local < 0.18:
+            s = 1.16 - 0.16 * ease_out(local / 0.18)
+            logo = logo.resize((max(1, int(logo.width * s)), max(1, int(logo.height * s))), Image.Resampling.LANCZOS)
+    flick = 1.0 + 0.055 * math.sin(2 * math.pi * 5.0 * local)
+    logo = ImageEnhance.Brightness(logo).enhance(flick)
+    # subtle horizontal shake on slam
+    shake = 9.0 * max(0.0, 1.0 - local / 0.20) * math.sin(local * 80.0) if not outro else 0.0
+    im.alpha_composite(logo, ((W - logo.width) // 2 + int(shake), ly))
+    d = ImageDraw.Draw(im)
+
+    if outro:
+        text_center(d, 520, "0.0.2", font(F_CREEP, 104), WHITE, 3, (40, 6, 8))
+        text_center(d, 660, "MEMORY-ONLY PAYLOADS", font(F_CREEP, 68), (255, 176, 120), 3, (40, 6, 8))
+        text_center(d, 780, "github.com/syndrowm/slopC2", font(F_BOLD, 38), FG)
+        text_center(d, 842, "for authorized red-team use only", font(F_SANS, 27), MUTED)
+        dancing_sprite(im, t, 1620, 1030, 0.44)
+    else:
+        text_center(d, 500, "0.0.2", font(F_CREEP, 112), WHITE, 3, (40, 6, 8))
+        text_center(d, 650, "INTRODUCING MEMORY-ONLY PAYLOADS", font(F_CREEP, 62), (255, 176, 120), 3, (40, 6, 8))
+        text_center(d, 760, "Blood → raw PIC · Linux + Windows · nothing written to disk", font(F_SANS, 28), MUTED)
+        dancing_sprite(im, t, 960, 1035, 0.44)
 
 
-def hop(t: float, hz: float, amp: float) -> float:
-    return abs(math.sin(t * hz)) * amp
+# ---------- editor ----------
+KEYWORDS = {
+    "namespace", "pub", "fn", "let", "mut", "if", "else", "for", "in", "return",
+    "true", "false", "Package", "Ffi", "entry", "ffi", "name", "version", "symbols",
+}
+TYPES = {"u8", "i32", "str", "bool", "usize"}
+TOKEN_RE = re.compile(r'("(?:[^"\\]|\\.)*"|//.*|\b\d+u8\b|\b\d+\b|[A-Za-z_@][A-Za-z0-9_@.]*)')
+
+
+def tokenize_line(line: str) -> list[tuple[str, tuple[int, int, int]]]:
+    if line.lstrip().startswith("//"):
+        return [(line, (126, 104, 112))]
+    out: list[tuple[str, tuple[int, int, int]]] = []
+    pos = 0
+    for m in TOKEN_RE.finditer(line):
+        if m.start() > pos:
+            out.append((line[pos:m.start()], FG))
+        tok = m.group(0)
+        if tok.startswith("//"):
+            out.append((tok, (126, 104, 112)))
+        elif tok.startswith('"'):
+            out.append((tok, OK))
+        elif tok.endswith("u8") or tok.isdigit():
+            out.append((tok, GOLD))
+        elif tok.startswith("@"):
+            out.append((tok, (255, 150, 220)))
+        elif tok in KEYWORDS:
+            out.append((tok, (255, 105, 105)))
+        elif tok in TYPES:
+            out.append((tok, CYAN))
+        else:
+            out.append((tok, FG))
+        pos = m.end()
+    if pos < len(line):
+        out.append((line[pos:], FG))
+    return out
+
+
+HELLO_LINES = [
+    'namespace hello',
+    '',
+    '@c_fn("pic_entry", signal_safe: true)',
+    'pub fn entry(mut out: [u8]) -> i32 {',
+    '    let msg = [104u8, 101u8, 108u8, 108u8, 111u8, 32u8, 102u8, 114u8, 111u8, 109u8,',
+    '               32u8, 66u8, 108u8, 111u8, 111u8, 100u8, 32u8, 80u8, 73u8, 67u8, 10u8]',
+    '    let n = if out.len() < msg.len() { out.len() } else { msg.len() }',
+    '    for i in 0..n {',
+    '        out[i] = msg[i]',
+    '    }',
+    '    n.to_i32()',
+    '}',
+    '',
+    'pub fn main() {',
+    '    let buf = [0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8]',
+    '    let n = entry(mut buf)',
+    '    let _ = n',
+    '}',
+]
+PKG_LINES = [
+    'Package {',
+    '    name: "hello"',
+    '    version: "0.0.1"',
+    '    entry: "hello.main"',
+    '    ffi: Ffi { symbols: ["pic_entry"] }',
+    '}',
+]
+HELLO_TOKENS = [tokenize_line(s) for s in HELLO_LINES]
+PKG_TOKENS = [tokenize_line(s) for s in PKG_LINES]
+
+
+def draw_window(im: Image.Image, box: tuple[int, int, int, int], title: str, fill=EDITOR_BG) -> ImageDraw.ImageDraw:
+    d = ImageDraw.Draw(im)
+    x0, y0, x1, y1 = box
+    d.rounded_rectangle(box, radius=18, fill=fill, outline=(104, 34, 40), width=3)
+    d.rounded_rectangle([x0, y0, x1, y0 + 48], radius=18, fill=EDITOR_CHROME)
+    d.rectangle([x0 + 2, y0 + 34, x1 - 2, y0 + 48], fill=EDITOR_CHROME)
+    d.line([x0, y0 + 48, x1, y0 + 48], fill=(70, 24, 28), width=2)
+    for i, c in enumerate([(255, 95, 95), (255, 190, 90), (90, 220, 150)]):
+        d.ellipse([x0 + 22 + i * 28, y0 + 17, x0 + 36 + i * 28, y0 + 31], fill=c)
+    d.text((x0 + 118, y0 + 11), title, font=font(F_MONO_B, 21), fill=MUTED)
+    return d
+
+
+def draw_editor(
+    im: Image.Image,
+    t: float,
+    local: float,
+    filename: str,
+    tokens: list[list[tuple[str, tuple[int, int, int]]]],
+    active_tab: str,
+) -> None:
+    d = draw_window(im, (70, 70, 1850, 1010), f"{filename}  —  SLOP C2 PIC example")
+    # tabs
+    tabs = ["hello.blood", "package.blood"]
+    tx = 86
+    for tab in tabs:
+        active = tab == active_tab
+        tw = 240 if tab == "hello.blood" else 270
+        d.rounded_rectangle([tx, 118, tx + tw, 164], radius=10, fill=(38, 22, 26) if active else (22, 16, 19), outline=(110, 38, 44) if active else (54, 34, 38), width=2)
+        d.text((tx + 18, 128), tab, font=font(F_MONO_B, 21), fill=RED_TEXT if active else MUTED)
+        tx += tw + 8
+    # gutter
+    d.rectangle([72, 168, 164, 1006], fill=EDITOR_GUTTER)
+    d.line([164, 168, 164, 1006], fill=(48, 28, 32), width=2)
+    code_top = 196
+    line_h = 41
+    f_code = font(F_MONO, 24)
+    f_ln = font(F_MONO, 21)
+    n = len(tokens)
+    step = 0.42
+    k = int(local / step)
+    u = (local / step) - k
+    prev_i = (k - 1) % n if k > 0 else 0
+    curr_i = k % n
+    jump_u = min(1.0, u / 0.55)
+    y_prev = code_top + prev_i * line_h + line_h / 2
+    y_curr = code_top + curr_i * line_h + line_h / 2
+    feet_prev = y_prev + 26
+    feet_curr = y_curr + 26
+    feet_y = lerp(feet_prev, feet_curr, ease_out(jump_u)) - 78 * math.sin(math.pi * jump_u)
+    if jump_u < 0.70:
+        pose = "jump"
+    elif jump_u < 0.96:
+        pose = "land"
+    else:
+        pose = "stand"
+    # active line highlight overlay
+    hl = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    hd = ImageDraw.Draw(hl)
+    y_active = code_top + curr_i * line_h
+    hd.rounded_rectangle([172, y_active - 4, 1716, y_active + 32], radius=8, fill=(150, 26, 36, 82))
+    hd.rectangle([172, y_active - 4, 178, y_active + 32], fill=(255, 77, 77, 220))
+    im.alpha_composite(hl)
+    d = ImageDraw.Draw(im)
+    # code
+    for i, spans in enumerate(tokens):
+        y = code_top + i * line_h
+        num_col = RED if i == curr_i else (105, 82, 88)
+        d.text((150, y), str(i + 1), font=f_ln, fill=num_col, anchor="ra")
+        x = 190
+        for txt, col in spans:
+            d.text((x, y), txt, font=f_code, fill=col)
+            x += d.textlength(txt, font=f_code)
+        if i == curr_i and int(t * 3.0) % 2 == 0:
+            d.rectangle([x + 4, y + 3, x + 7, y + 29], fill=RED)
+    # sprite jumps line-to-line on the right margin
+    paste_sprite_feet(im, pose, 1778, feet_y, 0.30, 1.0, flip=(curr_i % 2 == 1))
+    # bottom status bar
+    d.line([72, 972, 1848, 972], fill=(48, 28, 32), width=2)
+    d.text((190, 978), "Blood 0.0.29  ·  x86_64  ·  UTF-8  ·  Ln " + str(curr_i + 1), font=font(F_MONO, 18), fill=MUTED)
+    d.text((1500, 978), "raw flat blob  ·  entry @ 0", font=font(F_MONO, 18), fill=(255, 130, 120))
+
+
+# ---------- terminal ----------
+def draw_terminal(im: Image.Image, title: str) -> ImageDraw.ImageDraw:
+    d = draw_window(im, (90, 80, 1830, 1000), title, fill=TERM_BG)
+    return d
+
+
+def draw_term_line(d: ImageDraw.ImageDraw, x: int, y: int, text: str, fnt: ImageFont.FreeTypeFont, fill, prefix: str | None = None) -> None:
+    if prefix:
+        d.text((x, y), prefix, font=fnt, fill=RED)
+        x += d.textlength(prefix, font=fnt)
+    d.text((x, y), text, font=fnt, fill=fill)
+
+
+def draw_emit_terminal(im: Image.Image, t: float, local: float) -> None:
+    d = draw_terminal(im, "slopC2  —  pic/emit.py  —  Blood → PIC")
+    f = font(F_MONO, 24)
+    fb = font(F_MONO_B, 24)
+    x = 140
+    y = 170
+    lh = 48
+    cmds = [
+        ("$ ", "python3 pic/emit.py --package pic/examples/hello --target linux --out hello-linux.bin", OK),
+        ("", "wrote hello-linux.bin (384 bytes, entry offset 0, x86_64-unknown-linux-musl)", OK),
+        ("$ ", "python3 pic/emit.py --package pic/examples/hello --target windows --out hello-win.bin", OK),
+        ("", "wrote hello-win.bin (412 bytes, entry offset 0, x86_64-pc-windows-msvc)", OK),
+    ]
+    # schedule: type command 1, output, type command 2, output, then manifest note
+    t_cmd1 = 0.0
+    t_out1 = 0.92
+    t_cmd2 = 1.02
+    t_out2 = 1.96
+    t_note = 2.10
+    # command 1
+    typed = int(max(0.0, local - t_cmd1) * 110)
+    if local >= t_cmd1:
+        draw_term_line(d, x, y, cmds[0][1][:typed], f, FG, "$ ")
+        if typed < len(cmds[0][1]) and int(t * 2.2) % 2 == 0:
+            cx = x + d.textlength("$ ", font=f) + d.textlength(cmds[0][1][:typed], font=f) + 3
+            d.rectangle([cx, y + 2, cx + 10, y + 28], fill=RED)
+    if local >= t_out1:
+        draw_term_line(d, x, y + lh, cmds[1][1], f, OK)
+    # command 2
+    typed2 = int(max(0.0, local - t_cmd2) * 110)
+    if local >= t_cmd2:
+        draw_term_line(d, x, y + lh * 2, cmds[2][1][:typed2], f, FG, "$ ")
+        if typed2 < len(cmds[2][1]) and int(t * 2.2) % 2 == 0:
+            cx = x + d.textlength("$ ", font=f) + d.textlength(cmds[2][1][:typed2], font=f) + 3
+            d.rectangle([cx, y + lh * 2 + 2, cx + 10, y + lh * 2 + 28], fill=RED)
+    if local >= t_out2:
+        draw_term_line(d, x, y + lh * 3, cmds[3][1], f, OK)
+    if local >= t_note:
+        d.text((x, y + lh * 4 + 24), "raw flat x86_64 blob  ·  no imports  ·  no relocations  ·  entry offset 0", font=font(F_MONO, 23), fill=MUTED)
+    # sprite dancing at bottom-right, on the window edge
+    dancing_sprite(im, t, 1710, 1000, 0.38)
+
+
+def draw_cli_terminal(im: Image.Image, t: float, local: float, start: float, result_reveal: float) -> None:
+    d = draw_terminal(im, "alpha ❯ slop operator  —  127.0.0.1:4301")
+    f = font(F_MONO, 24)
+    fb = font(F_MONO_B, 24)
+    x = 140
+    y = 165
+    lh = 44
+    # operator banner
+    d.text((x, y), "╭────────────────────────────────────────────────────╮", font=f, fill=(150, 54, 62))
+    d.text((x, y + lh), "│  SLOP C2  ·  operator console                      │", font=f, fill=RED_TEXT)
+    d.text((x, y + lh * 2), "│  operator: alpha    server: 127.0.0.1:4301          │", font=f, fill=MUTED)
+    d.text((x, y + lh * 3), "╰────────────────────────────────────────────────────╯", font=f, fill=(150, 54, 62))
+    d.text((x, y + lh * 4), "◆ operator alpha joined", font=f, fill=RED)
+    cmd = "pic 3385218263862899004 hello-linux.bin"
+    t_cmd = 0.20
+    typed = int(max(0.0, local - t_cmd) * 42)
+    cy = y + lh * 6
+    draw_term_line(d, x, cy, cmd[:typed], fb, WHITE, "alpha ❯ ")
+    if typed < len(cmd) and int(t * 2.2) % 2 == 0:
+        cx = x + d.textlength("alpha ❯ ", font=fb) + d.textlength(cmd[:typed], font=fb) + 3
+        d.rectangle([cx, cy + 2, cx + 10, cy + 28], fill=RED)
+    if local >= 1.55:
+        d.text((x, cy + lh), "↳ task #1 queued", font=f, fill=MUTED)
+    if local >= 1.80:
+        d.text((x, cy + lh * 2), "▶ task 1 3385218263862899004 pic by alpha", font=f, fill=RED_TEXT)
+    if local >= 2.15:
+        d.text((x, cy + lh * 3), "waiting for result ...", font=f, fill=(140, 118, 124))
+    # result appears just before the drop, then the drop cuts to the loader visual
+    if t >= result_reveal:
+        d.text((x, cy + lh * 4 + 10), "✔ result 1 3385218263862899004 pic 0 21", font=fb, fill=OK)
+        d.text((x, cy + lh * 5 + 20), "┌─ result #1  ·  status 0  ·  21 B", font=f, fill=MUTED)
+        d.text((x + 40, cy + lh * 6 + 30), "hello from Blood PIC", font=fb, fill=OK)
+    # sprite dancing on bottom edge
+    dancing_sprite(im, t, 1700, 1000, 0.40)
+
+
+def draw_memory_section(im: Image.Image, t: float, local: float) -> None:
+    im.alpha_composite(HORROR_BG.convert("RGBA"))
+    g = DISC_GLOW.copy()
+    pulse = 0.6 + 0.4 * math.sin(2 * math.pi * 2.2 * local)
+    g.putalpha(g.getchannel("A").point(lambda v: int(min(255, v * (0.22 + 0.30 * pulse)))))
+    im.alpha_composite(g)
+    draw_bats(im, t)
+    d = ImageDraw.Draw(im)
+    # title
+    title = MEM_TITLE
+    flick = 1.0 + 0.04 * math.sin(2 * math.pi * 4.0 * local)
+    title = ImageEnhance.Brightness(title).enhance(flick)
+    im.alpha_composite(title, ((W - title.width) // 2, 34))
+    d = ImageDraw.Draw(im)
+    # flash on drop
+    fl = flash(local, 0.0, 0.35)
+    if fl > 0:
+        im.alpha_composite(Image.new("RGBA", (W, H), (255, 245, 230, int(120 * fl))))
+        d = ImageDraw.Draw(im)
+
+    # left pipeline panel
+    d.rounded_rectangle([90, 250, 960, 900], radius=18, fill=(16, 11, 13, 230), outline=(104, 34, 40), width=3)
+    d.text((130, 276), "BEACON  ·  in-memory PIC loader", font=font(F_MONO_B, 24), fill=RED_TEXT)
+    steps = [
+        ("mmap / VirtualAlloc  RW", "allocate page-rounded code buffer"),
+        ("copy raw PIC blob", "384 B  ·  entry offset 0"),
+        ("mprotect / VirtualProtect  RX", "no write  ·  no execute-from-disk"),
+        ("call pic_entry(out, 64K)", "indirect call into mapped blob"),
+        ("munmap / VirtualFree", "zero bytes written to disk"),
+    ]
+    active = min(len(steps) - 1, int(local / 0.42))
+    sy = 360
+    for i, (head, sub) in enumerate(steps):
+        done = i < active
+        cur = i == active
+        col = OK if done else (GOLD if cur else MUTED)
+        outline = (72, 230, 170) if done else ((255, 214, 96) if cur else (64, 38, 42))
+        d.rounded_rectangle([130, sy, 920, sy + 84], radius=12, fill=(26, 18, 21) if not cur else (38, 24, 26), outline=outline, width=3 if cur else 2)
+        d.text((154, sy + 12), ("✓ " if done else ("▶ " if cur else "○ ")) + head, font=font(F_MONO_B, 25), fill=col)
+        d.text((180, sy + 48), sub, font=font(F_MONO, 20), fill=MUTED)
+        sy += 100
+
+    # right result panel
+    d.rounded_rectangle([1000, 250, 1830, 900], radius=18, fill=(12, 10, 12, 235), outline=(104, 34, 40), width=3)
+    d.text((1040, 276), "OPERATOR  ·  result", font=font(F_MONO_B, 24), fill=RED_TEXT)
+    d.text((1040, 340), "alpha ❯ pic 3385218263862899004 hello-linux.bin", font=font(F_MONO, 22), fill=FG)
+    d.text((1040, 410), "┌─ result #1  ·  status 0  ·  21 B", font=font(F_MONO, 24), fill=MUTED)
+    d.text((1080, 476), "hello from Blood PIC", font=font(F_MONO_B, 46), fill=OK)
+    d.text((1040, 570), "└─", font=font(F_MONO, 24), fill=MUTED)
+    d.text((1040, 650), "beacon  debian12  ·  Linux/x86_64", font=font(F_MONO, 23), fill=FG)
+    d.text((1040, 700), "payload  384 B raw flat x86_64 PIC", font=font(F_MONO, 23), fill=FG)
+    d.text((1040, 750), "memory-only  ·  no file written to disk", font=font(F_MONO_B, 24), fill=GOLD)
+    # sprite dancing on the bottom edge
+    dancing_sprite(im, t, 1710, 1005, 0.44)
 
 
 def draw_frame(im: Image.Image, t: float) -> None:
-    im.alpha_composite(BG_IMG)
-    d = ImageDraw.Draw(im)
-    anime_phase = 13.44 <= t < 17.28
-    # red / gold soft vignette overlay
-    if anime_phase:
-        d.ellipse([W * 0.12, H * 0.02, W * 0.88, H * 0.98], fill=(255, 205, 70, 16))
-    else:
-        d.ellipse([W * 0.08, H * 0.00, W * 0.92, H * 1.0], fill=(190, 24, 32, 26))
-
-    if t < 1.20:
-        # disclaimer
-        text_center(d, 300, "FOR EDUCATIONAL", font(F_NOS, 122), FG, 3, (40, 6, 8))
-        text_center(d, 510, "PURPOSES ONLY", font(F_NOS, 108), RED, 3, (40, 6, 8))
-        text_center(d, 790, "SLOP C2  ·  0.0.2  ·  PIC RELEASE", font(F_BOLD, 30), RED_TEXT)
+    # timeline
+    if t < 1.2:
+        draw_disclaimer(im, t)
         return
-
-    if t < 3.84:
-        text_center(d, 92, "SLOP C2  ·  0.0.2  ·  PIC RELEASE", font(F_BOLD, 34), RED_TEXT)
-        text_center(d, 150, "SLOP C2", font(F_NOS, 150), FG, 3, (40, 6, 8))
-        text_center(d, 350, "0.0.2", font(F_NOS, 110), RED_TEXT, 3, (40, 6, 8))
-        blood_pic(d, 620, 106, RED_TEXT)
-        text_center(d, 680, "raw x86_64 position-independent payloads", font(F_SANS, 32), MUTED)
-        u = ramp(t, 1.2, 2.2)
-        x = lerp(300, 1620, u)
-        y = 930 - hop(t, 9.0, 55)
-        pose = "jump" if hop(t, 9.0, 55) > 22 else "land"
-        paste_sprite(im, pose, x, y, 0.50, 1.0, flip=(math.cos(t * 9.0) < 0))
+    if t < 3.4286:
+        draw_original_title(im, t, t - 1.2, outro=False)
         return
-
-    if t < 5.28:
-        text_center(d, 64, "HELLO WORLD  ·  BLOOD", font(F_BOLD, 42), RED_TEXT)
-        panel(d, (110, 160, 1810, 900), 24)
-        text(d, 150, 190, "pic/examples/hello/src/hello.blood", font(F_MONO, 26), MUTED)
-        lines = [
-            ('@c_fn("pic_entry", signal_safe: true)', RED_TEXT),
-            ('pub fn entry(mut out: [u8]) -> i32 {', FG),
-            ('    let msg = [104u8, 101u8, 108u8, 108u8, 111u8, ...]', GOLD),
-            ('    let n = if out.len() < msg.len() { out.len() } else { msg.len() }', FG),
-            ('    for i in 0..n { out[i] = msg[i] }', FG),
-            ('    n.to_i32()', FG),
-            ('}', FG),
-            ('// returns 21 bytes: hello from Blood PIC\\n', MUTED),
-        ]
-        y = 270
-        for s, col in lines:
-            text(d, 150, y, s, font(F_MONO, 29), col)
-            y += 62
-        paste_sprite(im, "sit", 1640, 132 - hop(t, 7.0, 16), 0.40, 1.0)
+    if t < 6.9:
+        draw_editor(im, t, t - 3.4286, "hello.blood", HELLO_TOKENS, "hello.blood")
         return
-
-    if t < 6.72:
-        text_center(d, 64, "EMIT  ·  BLOOD → PIC", font(F_BOLD, 42), RED_TEXT)
-        panel(d, (110, 170, 1810, 860), 24)
-        rows = [
-            ("$ python3 pic/emit.py --package pic/examples/hello --target linux", FG),
-            ("  --out hello-linux.bin --manifest hello-linux.json", FG),
-            ("wrote hello-linux.bin (384 bytes, entry offset 0, x86_64-unknown-linux-musl)", OK),
-            ("$ python3 pic/emit.py --package pic/examples/hello --target windows", FG),
-            ("  --out hello-win.bin --manifest hello-win.json", FG),
-            ("wrote hello-win.bin (412 bytes, entry offset 0, x86_64-pc-windows-msvc)", OK),
-            ("raw flat x86_64 blob · no imports · no relocations", MUTED),
-        ]
-        y = 230
-        for s, col in rows:
-            text(d, 150, y, s, font(F_MONO, 27), col)
-            y += 72
-        paste_sprite(im, "jump" if hop(t, 8.0, 24) > 10 else "land", 1640, 142 - hop(t, 8.0, 24), 0.42, 1.0)
+    if t < 8.1:
+        draw_editor(im, t, t - 6.9, "package.blood", PKG_TOKENS, "package.blood")
         return
-
-    if t < 7.68:
-        text_center(d, 260, "hello from Blood PIC", font(F_BOLD, 92), OK, 3, (8, 40, 30))
-        text_center(d, 420, "21 bytes  ·  returned by pic_entry(out_ptr, out_len)", font(F_SANS, 34), MUTED)
-        paste_sprite(im, "cheer", 960, 850 - hop(t, 10.0, 55), 0.72, 1.0)
+    if t < 10.5:
+        draw_emit_terminal(im, t, t - 8.1)
         return
-
-    if t < 9.60:
-        text_center(d, 64, "IMPLANT  ·  PIC LOADER", font(F_BOLD, 42), RED_TEXT)
-        panel(d, (110, 160, 1810, 900), 24)
-        text(d, 150, 190, "OP_PIC 13  ·  raw blob in task.arg1  ·  64 KiB output buffer", font(F_MONO, 25), MUTED)
-        rows = [
-            ("1. mmap / VirtualAlloc  RW  (page-rounded code buffer)", FG),
-            ("2. copy blob bytes  ->  code", FG),
-            ("3. mprotect / VirtualProtect  RX", GOLD),
-            ("4. call pic_entry(outmem, 65536)  via indirect call", CYAN),
-            ("5. read result  ·  munmap / VirtualFree", FG),
-            ("nothing written to disk  ·  Linux + Windows beacon", MUTED),
-        ]
-        y = 280
-        for s, col in rows:
-            text(d, 150, y, s, font(F_MONO, 31), col)
-            y += 78
-        paste_sprite(im, "sit", 1640, 136 - hop(t, 7.5, 18), 0.40, 1.0)
+    if t < 13.7143:
+        draw_cli_terminal(im, t, t - 10.5, 10.5, 13.45)
         return
-
-    if t < 11.52:
-        text_center(d, 64, "OPERATOR  ·  RUN PIC", font(F_BOLD, 42), RED_TEXT)
-        panel(d, (110, 150, 935, 760), 24)
-        panel(d, (985, 150, 1810, 760), 24)
-        text(d, 150, 180, "linux x86_64  ·  pic", font(F_MONO, 25), MUTED)
-        text(d, 1025, 180, "windows x86_64  ·  pic", font(F_MONO, 25), MUTED)
-        text(d, 150, 250, "alpha ❯ pic <beacon_id> hello-linux.bin", font(F_MONO, 26), FG)
-        text(d, 1025, 250, "alpha ❯ pic <beacon_id> hello-win.bin", font(F_MONO, 26), FG)
-        text(d, 150, 340, "┌─ result #12 · status 0 · 21 B", font(F_MONO, 25), MUTED)
-        text(d, 1025, 340, "┌─ result #13 · status 0 · 21 B", font(F_MONO, 25), MUTED)
-        text(d, 190, 420, "hello from Blood PIC", font(F_MONO_B, 34), OK)
-        text(d, 1065, 420, "hello from Blood PIC", font(F_MONO_B, 34), OK)
-        text(d, 150, 590, "beacon executes raw blob in-memory", font(F_MONO, 24), MUTED)
-        text(d, 1025, 590, "same ABI · Linux + Windows", font(F_MONO, 24), MUTED)
-        paste_sprite(im, "jump" if hop(t, 9.0, 42) > 20 else "cheer", 960, 930 - hop(t, 9.0, 42), 0.44, 1.0)
+    if t < 17.1429:
+        draw_memory_section(im, t, t - 13.7143)
         return
-
-    if t < 13.44:
-        text_center(d, 90, "POWERING UP", font(F_BOLD, 54), FG, 3, (40, 6, 8))
-        u = ramp(t, 11.52, 1.92)
-        s = 1.55 + 0.70 * u
-        # gold/red glow
-        glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        gd = ImageDraw.Draw(glow)
-        r = int(430 * s)
-        gd.ellipse([960 - r, 540 - r, 960 + r, 540 + r], fill=(255, 214, 84, int(55 + 55 * u)))
-        r2 = int(310 * s)
-        gd.ellipse([960 - r2, 540 - r2, 960 + r2, 540 + r2], fill=(255, 60, 60, int(70 + 55 * u)))
-        glow = glow.filter(ImageFilter.GaussianBlur(35))
-        im.alpha_composite(glow)
-        d = ImageDraw.Draw(im)
-        shake = 8.0 * u * math.sin(t * 55.0)
-        paste_sprite(im, "jump" if u > 0.55 else "stand", 960 + shake, 610, 0.82 * s, 1.0)
-        text_center(d, 910, "SUPER SAIYAN  ·  ANIME UPDATE", font(F_CREEP, 50), GOLD, 3, (40, 6, 8), alpha=u)
-        return
-
-    if t < 17.28:
-        zoom = t >= 15.36
-        sz = int(1010 if zoom else 920)
-        y0 = 0 if zoom else 20
-        anime = ANIME.resize((sz, sz), Image.Resampling.LANCZOS)
-        # soft gold glow behind character
-        glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        gd = ImageDraw.Draw(glow)
-        gd.ellipse([W * 0.16, H * 0.03, W * 0.84, H * 0.97], fill=(255, 200, 60, 34))
-        glow = glow.filter(ImageFilter.GaussianBlur(80))
-        im.alpha_composite(glow)
-        im.alpha_composite(anime, ((W - sz) // 2, y0))
-        d = ImageDraw.Draw(im)
-        fl = flash(t, 13.44, 0.32)
-        if fl > 0:
-            d.rectangle([0, 0, W, H], fill=(255, 250, 235, int(120 * fl)))
-        text_center(d, 948, "SUPER SAIYAN  ·  ANIME UPDATE", font(F_CREEP, 56), GOLD, 3, (40, 6, 8))
-        if zoom:
-            text_center(d, 36, "SLOP C2 0.0.2", font(F_NOS, 52), FG, 2, (40, 6, 8))
-        return
-
-    # outro
-    text_center(d, 210, "SLOP C2 0.0.2", font(F_NOS, 112), FG, 3, (40, 6, 8))
-    blood_pic(d, 530, 96, RED_TEXT)
-    text_center(d, 650, "github.com/syndrowm/slopC2", font(F_BOLD, 42), FG)
-    text_center(d, 740, "for authorized red-team use only", font(F_SANS, 30), MUTED)
+    draw_original_title(im, t, t - 17.1429, outro=True)
 
 
 def main() -> int:
@@ -333,13 +623,18 @@ def main() -> int:
     audio = Path(sys.argv[2]) if len(sys.argv) > 2 else AUDIO
     out.parent.mkdir(parents=True, exist_ok=True)
     frames = int(round(DURATION * FPS))
+    # Use NVENC when available, fall back to libx264.
+    enc = ["-c:v", "libx264", "-preset", "fast", "-crf", "18"]
+    probe = subprocess.run(["ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True)
+    if "h264_nvenc" in probe.stdout:
+        enc = ["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "19", "-b:v", "0"]
     cmd = [
         "ffmpeg", "-y", "-v", "error",
         "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
         "-i", str(audio),
-        "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-b:a", "256k", "-shortest", "-movflags", "+faststart",
-        str(out),
+        *enc,
+        "-pix_fmt", "yuv420p", "-filter:a", "volume=-4.8dB", "-c:a", "aac", "-b:a", "256k",
+        "-shortest", "-movflags", "+faststart", str(out),
     ]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     assert proc.stdin is not None
@@ -352,7 +647,7 @@ def main() -> int:
             print(f"frame {i}/{frames}", flush=True)
     proc.stdin.close()
     rc = proc.wait()
-    print(f"wrote {out} ({frames} frames, {DURATION:.1f}s @ {FPS}fps), ffmpeg rc {rc}")
+    print(f"wrote {out} ({frames} frames, {DURATION:.3f}s @ {FPS}fps), ffmpeg rc {rc}")
     return rc
 
 

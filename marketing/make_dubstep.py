@@ -1,4 +1,5 @@
-import numpy as np, wave, math
+import numpy as np, wave, math, sys
+from pathlib import Path
 
 SR=44100
 BPM=140.0
@@ -323,6 +324,8 @@ print('master rms',round(rms((mixL+mixR)*0.5),4),'peak',round(max(np.max(np.abs(
 data=np.empty(N*2,dtype=np.int16)
 data[0::2]=np.clip(mixL*32767,-32768,32767).astype(np.int16)
 data[1::2]=np.clip(mixR*32767,-32768,32767).astype(np.int16)
-with wave.open('/tmp/dubstep.wav','w') as w:
+out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent / 'bloodshot' / 'assets' / 'slop_dubstep.wav'
+out.parent.mkdir(parents=True, exist_ok=True)
+with wave.open(str(out),'w') as w:
     w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes(data.tobytes())
-print('wrote /tmp/dubstep.wav')
+print('wrote', out)

@@ -24,7 +24,7 @@ alpha ❯ pic <beacon_id> payload-linux.bin
   hello from Blood PIC
 ```
 
-Release film: [`media/release-0.0.2.mp4`](media/release-0.0.2.mp4) (19.2 s, 1080p30 — jump-cut hello world in Blood + implant PIC loader; sprite hacker hops across panels and goes anime Super Saiyan; blood-sound dark Reese dubstep with two drops)
+Release film: [`media/release-0.0.2.mp4`](media/release-0.0.2.mp4) (20.6 s, 1080p30 — original-style animated intro, hello-world Blood editor with the pixel hacker jumping line to line, real operator CLI PIC run, and the memory-only loader; heavy-bass 140 BPM dubstep with two drops)
 
 Release card: [`media/pic-release.png`](media/pic-release.png) (1600×900)
 Demo: [`media/demo.mp4`](media/demo.mp4) (21.6s, 1080p, heavy-bass dubstep)
