@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://draccula.invalid/abi/pic-manifest-v1.schema.json",
-  "title": "DRACCULA PIC manifest v1",
+  "$id": "https://draccula.invalid/abi/pic-manifest-v2.schema.json",
+  "title": "DRACCULA PIC manifest v2",
   "description": "Metadata emitted alongside a raw Blood PIC payload blob.",
   "type": "object",
   "additionalProperties": false,
@@ -17,10 +17,10 @@
   ],
   "properties": {
     "schema": {
-      "const": "draccula.pic.manifest.v1"
+      "const": "draccula.pic.manifest.v2"
     },
     "abi_version": {
-      "const": 1
+      "const": 2
     },
     "target": {
       "enum": [

@@ -40,7 +40,7 @@ The payload writes output into `out_ptr` and returns the byte count. The beacon 
 - **Targets:** Linux x86_64 and Windows x86_64.
 - **Hello-world payload:** prints `hello from Blood PIC`.
 - **Operator command:** `pic <beacon_id> <local_blob_path>`.
-- **Package layout:** `pic/` holds the emitter (`pic/emit.blood`), linker script, freestanding runtime, and hello-world example; `abi/` holds the shared flat-blob ABI contract.
+- **Package layout:** `pic/` holds the emitter (`pic/emit.blood`), linker script, freestanding runtime (`pic_rt.c`, `pic_inject.c`), hello-world example, and `examples/inject` PIC module; `abi/` holds the shared flat-blob ABI contract.
 
 ```sh
 # compile the hello-world Blood package to raw PIC blobs
@@ -56,9 +56,9 @@ alpha ❯ pic <beacon_id> payload-linux.bin
 
 ## Features
 
-- **Blood → PIC payloads** — compile Blood source to raw x86_64 PIC for Linux and Windows, loaded in-memory by the beacon and called through `pic_entry(out_ptr, out_len)`.
+- **Blood → PIC payloads** — compile Blood source to raw x86_64 PIC for Linux and Windows, loaded in-memory by the beacon and called through `pic_entry(out_ptr, out_len, in_ptr, in_len)`.
 - **Blood PIC emitter** — `pic/emit.blood` compiles payloads and writes manifests entirely in Blood (no Python emitter dependency).
-- **Process injection** — `inject <beacon_id> <pid> <blob>` runs a PIC payload inside another process: Windows `CreateRemoteThread` with a remote stub, Linux `ptrace` with remote `mmap` and a trampoline.
+- **Modular process injection** — `inject <beacon_id> <pid> <blob>` is implemented as a PIC module (`pic/examples/inject` → `bin/inject-linux.bin` / `bin/inject-win.bin`). The teamserver loads the right module and sends it as a normal PIC task with PID + payload input; the beacon has no injection code or injection FFI imports. Linux uses `ptrace` + remote `mmap` + a trampoline; Windows resolves kernel32 from the PEB and uses `CreateRemoteThread`.
 - **Multi-operator teamserver** — authenticated operators share live beacon state, task queue, and event feed; every task records the operator who ran it.
 - **KCP/UDP beacon protocol** — reliable ordered UDP with retransmit, fast resend, windowing, and fragmentation; encrypted per-session envelopes with random nonces.
 - **Cross-platform beacons** — static stripped musl ELF for Linux and PE32+ for Windows. Same KCP/wire protocol; Windows branches for `cmd.exe`, `whoami`, `tasklist`, `ipconfig`/`netstat`, and HKCU Run persistence.
@@ -79,8 +79,8 @@ alpha ❯ pic <beacon_id> payload-linux.bin
 | `src/chunk.blood` | Application-level `CHUNK` framing and reassembly for large tasks/results. |
 | `src/operator.blood` | Interactive and one-shot operator CLI. |
 | `src/web.blood` | HTTP server for the web UI and JSON API. |
-| `pic/` | PIC emitter (`pic/emit.blood`): Blood source → raw flat x86_64 PIC blob, with linker script, freestanding runtime, hello-world example, and tests. |
-| `abi/` | Shared PIC ABI contract: raw flat blob, entry at offset 0, `int32_t pic_entry(uint8_t *out_ptr, size_t out_len)`. |
+| `pic/` | PIC emitter (`pic/emit.blood`): Blood source → raw flat x86_64 PIC blob, with linker script, freestanding runtime (`pic_rt.c`, `pic_inject.c`), hello-world example, `examples/inject` module, and tests. |
+| `abi/` | Shared PIC ABI contract: raw flat blob, entry at offset 0, `int32_t pic_entry(uint8_t *out_ptr, size_t out_len, const uint8_t *in_ptr, size_t in_len)`. |
 | `web/index.html` | Browser UI served by the teamserver. |
 | `native-ui/` | Native Blood `pkg/ui` desktop operator console source. |
 | `scripts/build-windows.sh` | Windows cross-compile helper. |
@@ -90,7 +90,7 @@ alpha ❯ pic <beacon_id> payload-linux.bin
 | `docs/` | Project glossary and 0.0.3 roadmap. |
 | `media/clot/` | Clot mascot reference sheet, pose sheet, portrait, and looping GIF. |
 
-Build outputs go to `bin/` (`server`, `beacon`, `beacon.exe`, `operator`, `pic-emit`, `c2ui`) and are not committed; build them with the commands below.
+Build outputs go to `bin/` (`server`, `beacon`, `beacon.exe`, `operator`, `pic-emit`, `inject-linux.bin`, `inject-win.bin`, `c2ui`) and are not committed; build them with the commands below.
 
 ## Architecture
 
@@ -123,8 +123,8 @@ Build outputs go to `bin/` (`server`, `beacon`, `beacon.exe`, `operator`, `pic-e
 - **Messages:** binary typed protocol (`src/msg.blood`): HELLO/HELLO_ACK, POLL, TASK, RESULT, CONFIG, PING/PONG, CHUNK.
 - **Large messages:** `src/chunk.blood` splits payloads above 64 KiB into ordered `CHUNK` frames keyed by transfer ID and reassembles them before decoding the original TASK/RESULT.
 - **Ops:** `exec`, `ls`, `download`, `upload`, `sysinfo`, `ps`, `netstat`, `sleep`, `exit`, `persist`, `cat`, `env`, `pic`, `inject`.
-- **PIC loader:** `pic` tasks carry a raw flat blob; the beacon allocates RW memory, copies the blob, protects it RX, calls `pic_entry` indirectly, and returns the payload output.
-- **Process injection:** `inject` tasks carry a target PID and a raw flat blob; Linux attaches with `ptrace`, allocates RWX memory in the target, runs a trampoline with an aligned scratch stack, and restores the target registers; Windows uses `OpenProcess` / `VirtualAllocEx` / `WriteProcessMemory` / `CreateRemoteThread` and reads the remote output buffer.
+- **PIC loader:** `pic` tasks carry a raw flat blob in `arg1` and optional input bytes in `arg2`; the beacon allocates RW memory, copies the blob, protects it RX, calls `pic_entry(out_ptr, out_len, in_ptr, in_len)` indirectly, and returns the payload output.
+- **Process injection:** `inject` tasks carry a target PID and a raw flat blob. The teamserver translates them into a `pic` task: it loads `bin/inject-linux.bin` or `bin/inject-win.bin` for the beacon OS, packs `u32 pid + u32 payload_len + payload` as input, and sends the module. The PIC module performs Linux `ptrace` + remote `mmap` + trampoline or Windows PEB-resolved kernel32 + `CreateRemoteThread`; the beacon itself has no injection FFI.
 - **Multi-player:** multiple authenticated operators share beacon/task state; events (checkin/offline/task/result) are broadcast live to all connected operators; tasks record the operator name.
 - **Beacon behavior:** stable beacon ID (`SHA256(psk || hostname:machine-id)`), fresh random session ID per start, jittered poll (`--sleep` default 5000 ms, `--jitter` default 20%), resends HELLO until acked and every 30 s, static binary, defaults baked in so no secrets appear in `ps` when launched with no args.
 - **Stealth notes:** encrypted UDP, no plaintext protocol strings on the wire, randomized session IDs and nonces, jittered polling, stripped static binary. The default PSK is compiled into the binary for lab convenience; rebuild with `--psk` for real engagements.
@@ -140,6 +140,8 @@ blood build c2.server.main   -o bin/server   --release
 blood build c2.operator.main -o bin/operator --release
 blood build c2.beacon.main   -o bin/beacon   --release --target x86_64-unknown-linux-musl
 blood build c2.pic_emit.main -o bin/pic-emit --release
+./bin/pic-emit --package pic/examples/inject --target linux   --out bin/inject-linux.bin --manifest bin/inject-linux.json
+./bin/pic-emit --package pic/examples/inject --target windows --out bin/inject-win.bin   --manifest bin/inject-win.json
 # Windows cross-build (needs xwin MSVC/SDK libs + ~/.local/bin/win-clang wrapper)
 scripts/build-windows.sh
 ```
@@ -205,8 +207,8 @@ Cross-compiled from Linux with `x86_64-pc-windows-msvc`:
     -Wl,/libpath:"$XWIN/sdk/lib/ucrt/x86_64" "$@"
   ```
 
-- Build: `scripts/build-windows.sh` → `bin/beacon.exe` (582 KB PE32+).
-- Tested under Wine 8.0: check-in, `sysinfo`, `exec ver`, `ls`, `cat`, `env`, `sleep`, `upload`, `download`, `persist` (HKCU Run), and `inject` into a Windows test process. `ps`/`netstat` call `tasklist` / `ipconfig`+`netstat`, which real Windows has.
+- Build: `scripts/build-windows.sh` → `bin/beacon.exe` (578 KB PE32+).
+- Tested under Wine 8.0: check-in, `sysinfo`, `exec ver`, `ls`, `cat`, `env`, `sleep`, `upload`, `download`, `persist` (HKCU Run), and `inject` into a Windows test process through the `inject-win.bin` PIC module. `ps`/`netstat` call `tasklist` / `ipconfig`+`netstat`, which real Windows has.
 
 ## Limitations
 

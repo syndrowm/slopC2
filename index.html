@@ -71,7 +71,7 @@ footer { color:var(--muted); font-size:13px; border-top:1px solid var(--border);
       <span class="pill"><b>Linux + Windows</b> beacons</span>
       <span class="pill"><b>KCP/UDP</b> transport</span>
       <span class="pill"><b>ChaCha20-Poly1305</b> wire crypto</span>
-      <span class="pill"><b>490 KB</b> ELF · <b>582 KB</b> PE</span>
+      <span class="pill"><b>485 KB</b> ELF · <b>578 KB</b> PE</span>
       <span class="pill"><b>Blood 0.0.30</b></span>
     </div>
     <p class="links"><a href="https://github.com/syndrowm/draccula">GitHub</a> · <a href="https://x.com/syndrowm">@syndrowm on X</a></p>
@@ -139,7 +139,7 @@ footer { color:var(--muted); font-size:13px; border-top:1px solid var(--border);
       <div class="card"><h3>Blood → PIC payloads</h3><p>Compile Blood source to raw position-independent code for Linux and Windows x86_64. The beacon allocates executable memory, copies the blob in, and calls <code>pic_entry</code> — no file written to disk.</p></div>
       <div class="card"><h3>Multi-operator teamserver</h3><p>Authenticated operators share live beacon state, task queue, and event feed. Every task is attributed to the operator who ran it.</p></div>
       <div class="card"><h3>KCP/UDP beacon protocol</h3><p>Reliable ordered UDP with retransmit, fast resend, windowing, and fragmentation. Encrypted per-session envelopes with random nonces.</p></div>
-      <div class="card"><h3>Cross-platform beacons</h3><p>490 KB static stripped musl ELF for Linux and 582 KB PE32+ for Windows. Same KCP/wire protocol; <code>cmd.exe</code>, <code>tasklist</code>, HKCU Run persistence on Windows.</p></div>
+      <div class="card"><h3>Cross-platform beacons</h3><p>485 KB static stripped musl ELF for Linux and 578 KB PE32+ for Windows. Same KCP/wire protocol; <code>cmd.exe</code>, <code>tasklist</code>, HKCU Run persistence on Windows.</p></div>
       <div class="card"><h3>Native Blood UI</h3><p>GPU-rendered operator console built with <code>pkg/ui</code>: beacon sidebar, session actions, framed output, live events.</p></div>
       <div class="card"><h3>Web UI + API</h3><p>Browser console served by the teamserver on <code>:8080</code> for remote operators over the tunnel.</p></div>
       <div class="card"><h3>Styled operator CLI</h3><p>Colored tables, event icons, framed results, pretty prompt, plus machine-readable one-shot <code>--exec</code> mode, <code>pic &lt;beacon_id&gt; &lt;local_blob_path&gt;</code> to run PIC payloads, and <code>inject &lt;beacon_id&gt; &lt;pid&gt; &lt;local_blob_path&gt;</code> for remote process injection.</p></div>

@@ -8,7 +8,7 @@ DRACCULA is a multiplayer command-and-control teamserver and beacon suite writte
 
 - **Teamserver:** KCP over UDP for beacons, TCP line protocol for operators, HTTP JSON API + web UI.
 - **Beacons:** static Linux x86_64 musl ELF and Windows x86_64 MSVC PE; same KCP/wire protocol, plus an in-memory raw PIC loader.
-- **PIC payloads:** Blood source compiles to raw flat position-independent code for Linux x86_64 and Windows x86_64; entry at offset 0, C ABI `int32_t pic_entry(uint8_t *out_ptr, size_t out_len)`.
+- **PIC payloads:** Blood source compiles to raw flat position-independent code for Linux x86_64 and Windows x86_64; entry at offset 0, C ABI `int32_t pic_entry(uint8_t *out_ptr, size_t out_len, const uint8_t *in_ptr, size_t in_len)`.
 - **Operators:** CLI (`operator`), web UI, and native Blood `pkg/ui` desktop client.
 - **Marketing site:** root `index.html` + `media/` for GitHub Pages.
 
@@ -27,8 +27,8 @@ The repo is intentionally small and dependency-light. Keep changes boring, cross
 | `src/beacon.blood` | Beacon implementation, task execution, persistence, platform branches. |
 | `src/operator.blood` | Operator CLI (interactive and `--exec`), including `pic <beacon_id> <local_blob_path>` and `inject <beacon_id> <pid> <local_blob_path>`. |
 | `src/*_tests.blood` | Blood unit tests for KCP, messages, wire, and HTTP helpers. |
-| `pic/` | PIC emitter (`pic/emit.blood`) and package: Blood source → raw flat x86_64 PIC blob (linker script, freestanding runtime, hello-world example, tests). |
-| `abi/` | Shared PIC ABI contract: flat raw blob, entry at offset 0, `pic_entry(out_ptr, out_len)`. |
+| `pic/` | PIC emitter (`pic/emit.blood`) and package: Blood source → raw flat x86_64 PIC blob (linker script, freestanding runtime, hello-world example, `examples/inject` module, tests). |
+| `abi/` | Shared PIC ABI contract: flat raw blob, entry at offset 0, `pic_entry(out_ptr, out_len, in_ptr, in_len)`. |
 | `native-ui/` | Native `pkg/ui` operator console; talks to the teamserver HTTP API. |
 | `web/index.html` | Browser operator UI served by the teamserver. |
 | `scripts/build-windows.sh` | Windows cross-compile helper. |
@@ -50,6 +50,8 @@ blood build c2.server.main   -o bin/server   --release
 blood build c2.operator.main -o bin/operator --release
 blood build c2.beacon.main   -o bin/beacon   --release --target x86_64-unknown-linux-musl
 blood build c2.pic_emit.main -o bin/pic-emit --release
+./bin/pic-emit --package pic/examples/inject --target linux   --out bin/inject-linux.bin --manifest bin/inject-linux.json
+./bin/pic-emit --package pic/examples/inject --target windows --out bin/inject-win.bin   --manifest bin/inject-win.json
 scripts/build-windows.sh
 ```
 
@@ -57,8 +59,8 @@ scripts/build-windows.sh
 - `blood check <file>` is useful for fast syntax/type checks while editing.
 - The Linux beacon is a static musl build; verify with `file bin/beacon`.
 - PIC payloads are emitted from Blood source by `pic/emit.blood` and linked against the flat-blob ABI in `abi/` (entry at offset 0). Example: `./bin/pic-emit --package pic/examples/hello --target linux --out payload-linux.bin` (or `--target windows`). Keep the hello example and both target outputs in sync with the ABI; the hello-world payload prints `hello from Blood PIC`.
-- The beacon PIC loader receives the blob as a `pic` task, allocates RW memory, copies the blob, flips it RX, calls `pic_entry` indirectly, and returns up to 64 KiB of output.
-- Process injection: `inject` tasks carry a target PID and a raw flat blob. Linux uses `ptrace` + remote `mmap` + a trampoline and restores the target registers; Windows uses `OpenProcess` / `VirtualAllocEx` / `WriteProcessMemory` / `CreateRemoteThread`. Keep both paths building for their targets.
+- The beacon PIC loader receives the blob in `arg1` and optional input bytes in `arg2`, allocates RW memory for code/output/input, copies them, flips code RX, calls `pic_entry(out_ptr, out_len, in_ptr, in_len)` indirectly, and returns up to 64 KiB of output.
+- Process injection is a PIC module, not beacon code: `pic/examples/inject` is emitted to `bin/inject-linux.bin` / `bin/inject-win.bin`. The teamserver loads the module for the beacon OS, packs `u32 pid + u32 payload_len + payload`, and sends a `pic` task. Linux uses `ptrace` + remote `mmap` + a trampoline; Windows resolves kernel32 via PEB and uses `CreateRemoteThread`. Keep both module targets building and keep the beacon free of injection FFI.
 - Windows build requires `clang-19`/`lld-19` and the `xwin` MSVC/SDK libraries plus the wrapper described in `README.md`.
 - Native UI build (Linux) requires Clang 19+, wgpu-native v29, Vulkan, and Wayland/XCB/FreeType/HarfBuzz/Fontconfig dev packages:
 
@@ -84,7 +86,7 @@ If you change KCP, wire, or message formats, update the server, beacon, operator
 ## Platform notes
 
 - Supported beacon targets are Linux x86_64 (static musl) and Windows x86_64 (MSVC PE).
-- `src/beacon.blood` has platform branches for shell execution, process listing, network info, persistence, the PIC loader (`mmap`/`mprotect` on Linux, `VirtualAlloc`/`VirtualProtect` on Windows), and process injection (`ptrace`/`/proc/<pid>/mem` on Linux, `CreateRemoteThread` on Windows). Test Windows-specific branches carefully; Linux builds must not regress.
+- `src/beacon.blood` has platform branches for shell execution, process listing, network info, persistence, and the generic PIC loader (`mmap`/`mprotect` on Linux, `VirtualAlloc`/`VirtualProtect` on Windows). Process injection lives in the PIC module/runtime (`pic/examples/inject`, `pic/runtime/pic_inject.c`), not in the beacon.
 - PIC payload targets are Linux x86_64 and Windows x86_64; blobs are raw flat code with entry at offset 0 and no ELF/PE headers.
 - The native UI is Linux-targeted in this repo and uses `pkg/ui`; do not add heavy dependencies to the core server/beacon.
 

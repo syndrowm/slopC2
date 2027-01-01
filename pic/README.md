@@ -11,8 +11,10 @@ manifest format are defined in [`../abi/abi.md`](../abi/abi.md) and
 |---|---|
 | `emit.blood` | Blood CLI that emits a raw blob and manifest for Linux or Windows x86_64. |
 | `runtime/pic_rt.c` | Freestanding `memcpy`, `memset`, and `memmove` helpers linked only if needed. |
+| `runtime/pic_inject.c` | Freestanding Linux `ptrace` / Windows PEB+WinAPI injection helpers used only by the inject module. |
 | `linker/pic.ld` | Linux linker script placing `pic_entry` at address 0. |
-| `examples/hello/` | Reference Blood package exporting `pic_entry`. |
+| `examples/hello/` | Reference Blood package exporting a 2-arg `pic_entry` (ABI v1-compatible). |
+| `examples/inject/` | Blood PIC module for process injection (ABI v2 input args: PID + payload). |
 | `tests/test_pic.py` | End-to-end tests: Linux via mmap/ctypes, Windows via Wine and a no-CRT harness. |
 | `tests/win_harness.c` | No-CRT Windows harness that maps an embedded blob and calls `pic_entry`. |
 
@@ -38,6 +40,12 @@ blood build c2.pic_emit.main -o bin/pic-emit --release
 
 ./bin/pic-emit --package pic/examples/hello --target windows \
   --out bin/hello-win.bin --manifest bin/hello-win.json
+
+# process-injection module loaded by the teamserver for `inject` tasks
+./bin/pic-emit --package pic/examples/inject --target linux \
+  --out bin/inject-linux.bin --manifest bin/inject-linux.json
+./bin/pic-emit --package pic/examples/inject --target windows \
+  --out bin/inject-win.bin --manifest bin/inject-win.json
 ```
 
 Each invocation:
@@ -45,7 +53,8 @@ Each invocation:
 1. Runs `blood build <entry> --emit ir --release --target <triple>`.
 2. Finds the IR shard defining `define hidden ccc i32 @pic_entry` and patches
    `target-cpu` to `x86-64`.
-3. Compiles the shard and `runtime/pic_rt.c` with `clang-19`.
+3. Compiles the shard, `runtime/pic_rt.c`, and `runtime/pic_inject.c` with
+   `clang-19` (unused runtime functions are dropped by section GC).
 4. Links with `ld.lld-19` (Linux) or `lld-link-19` with `.rdata` merged into
    `.text` (Windows).
 5. Extracts the flat blob, checks that `pic_entry` is at offset 0 and that
@@ -60,7 +69,7 @@ A Blood package needs `ffi: Ffi { symbols: ["pic_entry"] }` in its
 
 ```blood
 @c_fn("pic_entry", signal_safe: true)
-pub fn entry(mut out: [u8]) -> i32 {
+pub fn entry(mut out: [u8], input: [u8]) -> i32 {
     let msg = [104u8, 105u8]
     let n = if out.len() < msg.len() { out.len() } else { msg.len() }
     for i in 0..n {
@@ -72,7 +81,11 @@ pub fn entry(mut out: [u8]) -> i32 {
 
 Include a `main` that calls the entry so Blood emits it; the extracted blob
 contains only the code reachable from `pic_entry` and does not depend on the
-Blood runtime.
+Blood runtime. The loader passes `input` as the ABI v2 input buffer; older
+2-argument payloads simply ignore it.
+
+The `examples/inject/` module accepts `u32 pid` + `u32 payload_len` + payload
+bytes in `input` and runs the injection helper for the target OS.
 
 ## Tests
 

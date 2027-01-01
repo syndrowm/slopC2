@@ -1,4 +1,4 @@
-# Blood PIC ABI (version 1)
+# Blood PIC ABI (version 2)
 
 This document defines the contract between a Blood PIC payload blob and the
 loader that executes it (for example the DRACCULA beacon).
@@ -24,14 +24,21 @@ loader that executes it (for example the DRACCULA beacon).
 ## Entry signature
 
 ```c
-int32_t pic_entry(uint8_t *out_ptr, size_t out_len);
+int32_t pic_entry(uint8_t *out_ptr, size_t out_len,
+                  const uint8_t *in_ptr, size_t in_len);
 ```
 
 - `out_ptr` points to a caller-provided output buffer of `out_len` bytes.
+- `in_ptr` points to caller-provided input bytes of `in_len` bytes (may be NULL/0).
 - The payload writes at most `out_len` bytes into `out_ptr`.
-- The return value is the number of bytes written (non-negative, and not
-  greater than `out_len`). Negative return values are reserved for errors.
-- The caller reads exactly the returned number of bytes from `out_ptr`.
+- A non-negative return value is the number of bytes written and must not exceed
+  `out_len`.
+- A negative return value is an error. Its magnitude is the number of error-text
+  bytes written into `out_ptr`; the loader prefixes them with `pic failed: ` and
+  marks the task failed.
+- Version-1 payloads that only consume `out_ptr`/`out_len` remain compatible;
+  the loader always supplies all four arguments and older callees ignore the
+  extra registers.
 
 For the reference example, `pic_entry` writes `hello from Blood PIC\n` and
 returns 21 when `out_len >= 21`; with a smaller buffer it writes `out_len`
@@ -54,8 +61,8 @@ Each emitted blob is accompanied by a JSON manifest conforming to
 
 | Field | Type | Description |
 |---|---|---|
-| `schema` | string | Always `"draccula.pic.manifest.v1"`. |
-| `abi_version` | integer | PIC ABI version, currently `1`. |
+| `schema` | string | Always `"draccula.pic.manifest.v2"`. |
+| `abi_version` | integer | PIC ABI version, currently `2`. |
 | `target` | string | Target triple used to build the blob. |
 | `platform` | string | `"linux"` or `"windows"`. |
 | `symbol` | string | Entry symbol name, always `"pic_entry"`. |

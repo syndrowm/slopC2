@@ -48,12 +48,13 @@ Terms used across the DRACCULA codebase, docs, UI, and release media.
 | **PIC** | Position-independent code. In DRACCULA, a raw flat x86_64 blob with no ELF/PE headers, no imports, and entry at offset 0. |
 | **Blood PIC** | The `pic/` toolchain that compiles Blood source to a raw flat PIC blob for Linux or Windows. |
 | **PIC emitter** | `pic/emit.blood`: turns a Blood package into a raw flat PIC blob using the freestanding runtime and linker script. |
+| **PIC module** | A Blood PIC blob that performs a feature (for example `pic/examples/inject`) and is loaded on demand. Modules receive input bytes via ABI v2 `pic_entry(out_ptr, out_len, in_ptr, in_len)`. |
 | **Flat blob** | A headerless raw binary containing position-independent machine code and data. Loaded directly into memory. |
-| **`pic_entry`** | The PIC ABI entry point: `int32_t pic_entry(uint8_t *out_ptr, size_t out_len)`. Writes output into the buffer and returns the byte count. |
-| **PIC loader** | Beacon code that allocates RW memory, copies the blob, changes protection to RX, calls `pic_entry` indirectly, copies the output, and frees the memory. Nothing is written to disk. |
-| **Process injection** | Running a PIC payload inside another live process. Linux attaches with `ptrace`, maps RWX memory in the target, calls a trampoline with an aligned scratch stack, and restores registers. Windows uses `OpenProcess` / `VirtualAllocEx` / `WriteProcessMemory` / `CreateRemoteThread`. |
-| **Inject** | Operator task/op (`inject <beacon> <pid> <blob>`) that asks a beacon to run a PIC blob inside a remote process. |
-| **Trampoline** | Small injected stub that sets up the `pic_entry(out_ptr, out_len)` call inside the target process and traps back to the debugger/loader. |
+| **`pic_entry`** | The PIC ABI entry point: `int32_t pic_entry(uint8_t *out_ptr, size_t out_len, const uint8_t *in_ptr, size_t in_len)`. Writes output into the buffer and returns the byte count; v1 2-arg payloads remain compatible. |
+| **PIC loader** | Beacon code that allocates RW memory, copies the blob and optional input bytes, changes code protection to RX, calls `pic_entry` indirectly, copies the output, and frees the memory. Nothing is written to disk. |
+| **Process injection** | Running a PIC payload inside another live process via the `inject` PIC module (`bin/inject-linux.bin` / `bin/inject-win.bin`). Linux attaches with `ptrace`, maps RWX memory in the target, calls a trampoline with an aligned scratch stack, and restores registers. Windows resolves kernel32 from the PEB and uses `OpenProcess` / `VirtualAllocEx` / `WriteProcessMemory` / `CreateRemoteThread`. |
+| **Inject** | Operator task/op (`inject <beacon> <pid> <blob>`) that the teamserver translates into a `pic` task carrying the inject module plus `u32 pid + u32 payload_len + payload` input. |
+| **Trampoline** | Small injected stub that sets up the `pic_entry(out_ptr, out_len, in_ptr, in_len)` call inside the target process and traps back to the debugger/loader. |
 | **BOF / COFF** | Beacon Object File / Common Object File Format. A Windows tradecraft payload format used by Cobalt Strike-style loaders. DRACCULA does not currently load BOFs; PIC is its native memory-only payload path. |
 | **Loader** | Code that maps or invokes a payload in memory. DRACCULA's current loader is the beacon PIC loader. |
 

@@ -10,9 +10,9 @@ operator platform.
       single-message limit; beacon download and `exec` output cap is now 4 MB.
 - [x] **Blood PIC emitter** — `pic/emit.blood` compiles Blood packages to raw
       Linux/Windows PIC blobs and manifests without a Python emitter.
-- [x] **Process injection** — `inject <beacon> <pid> <blob>` runs PIC inside a
-      remote process: Linux `ptrace` + remote `mmap`, Windows
-      `CreateRemoteThread`.
+- [x] **Process injection** — `inject <beacon> <pid> <blob>` is a PIC module
+      (`pic/examples/inject`) loaded by the teamserver: Linux `ptrace` + remote
+      `mmap`, Windows PEB-resolved kernel32 + `CreateRemoteThread`.
 - [x] **Rebrand** — project, UI, docs, and assets renamed to DRACCULA.
 - [ ] **Pivoting** — SOCKS5 proxy and TCP port forwarding through a beacon,
       plus internal port scan.

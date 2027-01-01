@@ -3,8 +3,8 @@
 namespace c2.pic_emit
 
 const SYMBOL: str = "pic_entry"
-const ABI_VERSION: u64 = 1u64
-const MANIFEST_SCHEMA: str = "draccula.pic.manifest.v1"
+const ABI_VERSION: u64 = 2u64
+const MANIFEST_SCHEMA: str = "draccula.pic.manifest.v2"
 
 pub struct EmitError {
     pub message: str,
@@ -219,9 +219,10 @@ fn emit_ir(package: str, entry: str, triple: str, ir_dir: str, work: str) -> str
     find_shard(ir_dir, work)?
 }
 
-fn compile_objects(shard_ll: str, triple: str, work: str, pic_dir: str) -> (str, str) needs { std.sys.Process } fails { EmitError } {
+fn compile_objects(shard_ll: str, triple: str, work: str, pic_dir: str) -> (str, str, str) needs { std.sys.Process } fails { EmitError } {
     let shard_o = std.path.join(work, "shard.o")
     let rt_o = std.path.join(work, "pic_rt.o")
+    let inject_o = std.path.join(work, "pic_inject.o")
     let common = Vec.new<str>()
     common.push("-ffunction-sections")
     common.push("-fdata-sections")
@@ -251,10 +252,21 @@ fn compile_objects(shard_ll: str, triple: str, work: str, pic_dir: str) -> (str,
     rargs.push("-ffreestanding")
     for a in common { rargs.push(a.clone()) }
     let _ = run_checked("clang-19", rargs, "")?
-    (shard_o, rt_o)
+
+    let inject_src = std.path.join(std.path.join(pic_dir, "runtime"), "pic_inject.c")
+    let iargs = Vec.new<str>()
+    iargs.push("-c")
+    iargs.push(inject_src)
+    iargs.push("-o")
+    iargs.push(inject_o.clone())
+    iargs.push("-O2")
+    iargs.push("-ffreestanding")
+    for a in common { iargs.push(a.clone()) }
+    let _ = run_checked("clang-19", iargs, "")?
+    (shard_o, rt_o, inject_o)
 }
 
-fn link_linux(shard_o: str, rt_o: str, work: str, pic_dir: str) -> str needs { std.sys.Process } fails { EmitError } {
+fn link_linux(shard_o: str, rt_o: str, inject_o: str, work: str, pic_dir: str) -> str needs { std.sys.Process } fails { EmitError } {
     let linker = std.path.join(std.path.join(pic_dir, "linker"), "pic.ld")
     let elf = std.path.join(work, "payload.elf")
     let args = Vec.new<str>()
@@ -269,11 +281,12 @@ fn link_linux(shard_o: str, rt_o: str, work: str, pic_dir: str) -> str needs { s
     args.push(elf.clone())
     args.push(shard_o.clone())
     args.push(rt_o.clone())
+    args.push(inject_o.clone())
     let _ = run_checked("ld.lld-19", args, "")?
     elf
 }
 
-fn link_windows(shard_o: str, rt_o: str, work: str) -> str needs { std.sys.Process } fails { EmitError } {
+fn link_windows(shard_o: str, rt_o: str, inject_o: str, work: str) -> str needs { std.sys.Process } fails { EmitError } {
     let pe = std.path.join(work, "payload.exe")
     let args = Vec.new<str>()
     args.push("/nologo")
@@ -286,6 +299,7 @@ fn link_windows(shard_o: str, rt_o: str, work: str) -> str needs { std.sys.Proce
     args.push("/out:$pe")
     args.push(shard_o.clone())
     args.push(rt_o.clone())
+    args.push(inject_o.clone())
     let _ = run_checked("lld-link-19", args, "")?
     pe
 }
@@ -522,12 +536,12 @@ fn emit(package: str, target: str, out: str, manifest: str, work_arg: str, pic_d
     } }
     let ir_dir = std.path.join(work, "ir")
     let shard = emit_ir(package, entry, triple, ir_dir, work)?
-    let (shard_o, rt_o) = compile_objects(shard, triple, work, pic_dir)?
+    let (shard_o, rt_o, inject_o) = compile_objects(shard, triple, work, pic_dir)?
     let blob_and_entry: (Vec<u8>, u64) = if target == "linux" {
-        let artifact = link_linux(shard_o, rt_o, work, pic_dir)?
+        let artifact = link_linux(shard_o, rt_o, inject_o, work, pic_dir)?
         extract_elf(artifact)?
     } else {
-        let artifact = link_windows(shard_o, rt_o, work)?
+        let artifact = link_windows(shard_o, rt_o, inject_o, work)?
         extract_pe(artifact)?
     }
     let blob = blob_and_entry.0

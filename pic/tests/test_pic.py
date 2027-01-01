@@ -18,6 +18,7 @@ PIC_DIR = TESTS_DIR.parent
 REPO_ROOT = PIC_DIR.parent
 EMIT = REPO_ROOT / "bin" / "pic-emit"
 HELLO = PIC_DIR / "examples" / "hello"
+INJECT = PIC_DIR / "examples" / "inject"
 HARNESS_C = TESTS_DIR / "win_harness.c"
 EXPECTED = b"hello from Blood PIC\n"
 TARGETS = {
@@ -36,16 +37,16 @@ def run(cmd: list[str], cwd: Path | None = None, env: dict[str, str] | None = No
     return proc
 
 
-def emit_target(target: str, out_dir: Path) -> tuple[bytes, dict]:
-    blob = out_dir / f"hello-{target}.bin"
-    manifest = out_dir / f"hello-{target}.json"
+def emit_target(target: str, out_dir: Path, package: Path = HELLO, name: str = "hello") -> tuple[bytes, dict]:
+    blob = out_dir / f"{name}-{target}.bin"
+    manifest = out_dir / f"{name}-{target}.json"
     if not EMIT.is_file():
         raise AssertionError(f"PIC emitter not built: {EMIT} (run: blood build c2.pic_emit.main -o bin/pic-emit --release)")
     run(
         [
             str(EMIT),
             "--package",
-            str(HELLO),
+            str(package),
             "--target",
             target,
             "--out",
@@ -56,8 +57,8 @@ def emit_target(target: str, out_dir: Path) -> tuple[bytes, dict]:
     )
     data = blob.read_bytes()
     meta = json.loads(manifest.read_text(encoding="utf-8"))
-    assert meta["schema"] == "draccula.pic.manifest.v1"
-    assert meta["abi_version"] == 1
+    assert meta["schema"] == "draccula.pic.manifest.v2"
+    assert meta["abi_version"] == 2
     assert meta["target"] == TARGETS[target]
     assert meta["platform"] == target
     assert meta["symbol"] == "pic_entry"
@@ -212,6 +213,12 @@ def main() -> int:
         print(f"linux: ok ({linux_meta['size']} bytes, sha256 {linux_meta['sha256']})")
         test_windows(windows_blob, windows_meta, work)
         print(f"windows: ok ({windows_meta['size']} bytes, sha256 {windows_meta['sha256']})")
+        inject_linux, inject_linux_meta = emit_target("linux", work, INJECT, "inject")
+        inject_windows, inject_windows_meta = emit_target("windows", work, INJECT, "inject")
+        assert len(inject_linux) > 1000
+        assert len(inject_windows) > 1000
+        print(f"inject linux: ok ({inject_linux_meta['size']} bytes)")
+        print(f"inject windows: ok ({inject_windows_meta['size']} bytes)")
     print("all PIC tests passed")
     return 0
 

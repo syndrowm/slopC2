@@ -1,0 +1,39 @@
+namespace inject
+
+extern service InjectRt {
+    @target(os: "linux")
+    fn inject_linux(pid: u32, payload: [u8], mut out: [u8]) -> i32 = "pic_inject_linux"
+    @target(os: "windows")
+    fn inject_windows(pid: u32, payload: [u8], mut out: [u8]) -> i32 = "pic_inject_windows"
+}
+
+fn read_u32(data: [u8], off: u64) -> u32 {
+    data[off].to_u32()
+        | (data[off + 1].to_u32() << 8)
+        | (data[off + 2].to_u32() << 16)
+        | (data[off + 3].to_u32() << 24)
+}
+
+@c_fn("pic_entry", signal_safe: true)
+pub fn entry(mut out: [u8], input: [u8]) -> i32 needs { InjectRt } {
+    if input.len() < 8u64 { return -1 }
+    let pid = read_u32(input, 0u64)
+    let plen = read_u32(input, 4u64).to_u64()
+    if pid == 0u32 || plen == 0u64 || 8u64 + plen > input.len() {
+        return -1
+    }
+    let payload = input[8u64..8u64 + plen]
+    if std.os.target() is .Windows {
+        InjectRt.inject_windows(pid, payload, mut out)
+    } else {
+        InjectRt.inject_linux(pid, payload, mut out)
+    }
+}
+
+pub fn main() {
+    provide { InjectRt } {
+        let out = [0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8]
+        let input = [0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8]
+        let _ = entry(mut out, input)
+    }
+}

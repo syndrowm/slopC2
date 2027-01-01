@@ -2,5 +2,5 @@ Package {
     name: "c2"
     version: "0.0.3"
     entry: "c2.server.main"
-    ffi: Ffi { symbols: ["@indirect", "mmap", "mprotect", "munmap", "VirtualAlloc", "VirtualProtect", "VirtualFree", "c2_beacon_main", "ptrace", "waitpid", "OpenProcess", "CloseHandle", "VirtualAllocEx", "VirtualFreeEx", "WriteProcessMemory", "ReadProcessMemory", "VirtualProtectEx", "CreateRemoteThread", "WaitForSingleObject", "GetExitCodeThread"] }
+    ffi: Ffi { symbols: ["@indirect", "mmap", "mprotect", "munmap", "VirtualAlloc", "VirtualProtect", "VirtualFree", "c2_beacon_main"] }
 }
