@@ -1,0 +1,97 @@
+# AGENTS.md
+
+Developer notes for working in the SLOP C2 repository. Keep this file free of deployment-specific hosts, credentials, and lab details.
+
+## Project
+
+SLOP C2 is a multiplayer command-and-control teamserver and beacon suite written in **Blood 0.0.28**.
+
+- **Teamserver:** KCP over UDP for beacons, TCP line protocol for operators, HTTP JSON API + web UI.
+- **Beacons:** static Linux x86_64 musl ELF and Windows x86_64 MSVC PE; same KCP/wire protocol.
+- **Operators:** CLI (`operator`), web UI, and native Blood `pkg/ui` desktop client.
+- **Marketing site:** root `index.html` + `media/` for GitHub Pages.
+
+The repo is intentionally small and dependency-light. Keep changes boring, cross-platform where applicable, and compatible with the existing wire protocol unless you update all sides together.
+
+## Layout
+
+| Path | Purpose |
+|---|---|
+| `src/kcp.blood` | KCP-compatible reliable UDP transport. |
+| `src/wire.blood` | ChaCha20-Poly1305 datagram envelope and key derivation. |
+| `src/msg.blood` | Binary message types and encoders/decoders. |
+| `src/server.blood` | Teamserver event loop, beacon handling, operator TCP API, HTTP API. |
+| `src/web.blood` | Minimal HTTP request/response helpers used by the teamserver. |
+| `src/beacon.blood` | Beacon implementation, task execution, persistence, platform branches. |
+| `src/operator.blood` | Operator CLI (interactive and `--exec`). |
+| `src/*_tests.blood` | Blood unit tests for KCP, messages, wire, and HTTP helpers. |
+| `native-ui/` | Native `pkg/ui` operator console; talks to the teamserver HTTP API. |
+| `web/index.html` | Browser operator UI served by the teamserver. |
+| `scripts/build-windows.sh` | Windows cross-compile helper. |
+| `ops.txt` | Operator accounts (`user:password`); demo defaults only. |
+| `index.html`, `media/`, `favicon.*` | Public landing page and assets. |
+| `marketing/` | Scripts that generate media assets. |
+
+## Build and test
+
+Run from the repository root. Build outputs go to `bin/`, which is gitignored.
+
+```sh
+export PATH="$HOME/.blood/bin:$PATH"
+
+blood test
+blood build c2.server.main   -o bin/server   --release
+blood build c2.operator.main -o bin/operator --release
+blood build c2.beacon.main   -o bin/beacon   --release --target x86_64-unknown-linux-musl
+scripts/build-windows.sh
+```
+
+- `blood test` runs the `src/*_tests.blood` suites. Run it after protocol or parsing changes.
+- `blood check <file>` is useful for fast syntax/type checks while editing.
+- The Linux beacon is a static musl build; verify with `file bin/beacon`.
+- Windows build requires `clang-19`/`lld-19` and the `xwin` MSVC/SDK libraries plus the wrapper described in `README.md`.
+- Native UI build (Linux) requires Clang 19+, wgpu-native v29, Vulkan, and Wayland/XCB/FreeType/HarfBuzz/Fontconfig dev packages:
+
+```sh
+cd native-ui
+BLOOD_CC="$HOME/.local/bin/wgpu-clang" blood build c2ui.main -o ../bin/c2ui --release
+```
+
+Do not commit `bin/` artifacts or generated local files. Keep `native-ui/package.lock` in sync when changing UI dependencies.
+
+## Protocol invariants
+
+- KCP header is 24 bytes, little-endian: `conv u32, cmd u8, frg u8, wnd u16, ts u32, sn u32, una u32, len u32`.
+- Wire datagram is `[u64 session_id LE][12-byte nonce][ChaCha20-Poly1305 ciphertext + 16-byte tag]`; key = `SHA256(psk || session_id LE)`, AAD = session id.
+- Message type and op constants live in `src/msg.blood`; do not renumber existing values.
+- The beacon keeps a stable ID derived from PSK + hostname/machine identity and uses a fresh random session ID per start.
+- KCP `frg` is 8-bit: single messages are capped around 350 KB; `download` caps at 300 KB and `exec` output truncates at 250 KB.
+- Beacon polling is jittered; HELLO is retried until acknowledged. Keep the teamserver's `POLL`/`PONG` recovery path intact so beacons reconnect after a teamserver restart.
+
+If you change KCP, wire, or message formats, update the server, beacon, operator, tests, and any protocol docs in the same change.
+
+## Platform notes
+
+- Supported beacon targets are Linux x86_64 (static musl) and Windows x86_64 (MSVC PE).
+- `src/beacon.blood` has platform branches for shell execution, process listing, network info, and persistence. Test Windows-specific branches carefully; Linux builds must not regress.
+- The native UI is Linux-targeted in this repo and uses `pkg/ui`; do not add heavy dependencies to the core server/beacon.
+
+## Web and media
+
+- `web/index.html` is the operator UI served by the teamserver on `:8080`; it is separate from the public landing page.
+- Root `index.html` is the GitHub Pages landing page. It must use relative paths into `media/` and the root favicon files. `.nojekyll` must remain present.
+- `media/` contains committed demo videos, poster/title cards, and bundled OFL fonts.
+- `marketing/` contains the generators (`make_dubstep.py`, `make_cards.py`, `make_sprite.py`, `sprite_anim.py`, `make_disclaimer.py`, `disclaimer_card.py`, `make_favicon.py`). Re-running them overwrites tracked media; inspect `git diff` and commit intentional asset changes only.
+- Keep `README.md` and `AGENTS.md` free of lab-specific IPs, hostnames, account credentials, and deployment notes.
+
+## Git workflow
+
+- Default branch: `main`; remote: `origin`.
+- Keep commits focused and messages imperative.
+- Never commit `bin/`, logs, Python caches, or generated WAV intermediates (see `.gitignore`).
+- The default PSK and demo operator accounts are checked in for convenience only. Do not add real engagement credentials; rotate/override them before any real deployment.
+- GitHub Pages serves the repository root (`index.html`); changes to the site must keep all media/font/favicon paths relative.
+
+## Security and scope
+
+Use SLOP C2 only on systems you own or have explicit written authorization to test. Do not add real secrets, live target data, or deployment-specific identifiers to the repository.
