@@ -131,6 +131,10 @@ td.state { white-space:nowrap; }
           <button id="upBtn">upload</button>
         </div>
         <div class="row">
+          <input id="picFile" type="file">
+          <button id="picBtn">run pic</button>
+        </div>
+        <div class="row">
           <input id="sleepMs" type="text" placeholder="sleep ms" value="5000" style="max-width:110px">
           <input id="sleepJit" type="text" placeholder="jitter %" value="20" style="max-width:90px">
           <button id="sleepBtn">set sleep</button>
@@ -366,6 +370,22 @@ $('upBtn').onclick = async () => {
   const buf = new Uint8Array(await f.arrayBuffer());
   if (buf.length > 300000) { logConsole('file too large for single KCP message (>300000 bytes)', '#ff5c72'); return; }
   await runTask('upload', remote, b64encBytes(buf), 'upload ' + f.name + ' -> ' + remote);
+};
+
+$('picBtn').onclick = async () => {
+  if (!selected) { logConsole('no beacon selected', '#ff5c72'); return; }
+  const f = $('picFile').files[0];
+  if (!f) { logConsole('choose a PIC blob', '#ff5c72'); return; }
+  const buf = new Uint8Array(await f.arrayBuffer());
+  if (buf.length > 300000) { logConsole('PIC blob too large for single KCP message (>300000 bytes)', '#ff5c72'); return; }
+  $('taskState').textContent = 'queuing...';
+  try {
+    const j = await api('/api/task', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ token, beacon: selected, op:'pic', arg1: b64encBytes(buf), arg2: '' }) });
+    const tid = j.task_id;
+    $('taskState').textContent = `task ${tid} (pic ${f.name}) running...`;
+    logConsole(`[task ${tid}] pic ${f.name} (${buf.length} bytes)`, '#7f8ea8');
+    await waitTask(tid);
+  } catch (e) { $('taskState').textContent = 'error'; logConsole('task error: ' + e.message, '#ff5c72'); }
 };
 
 $('refreshBtn').onclick = () => refreshAll();

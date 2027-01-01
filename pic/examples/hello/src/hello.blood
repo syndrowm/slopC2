@@ -1,0 +1,17 @@
+namespace hello
+
+@c_fn("pic_entry", signal_safe: true)
+pub fn entry(mut out: [u8]) -> i32 {
+    let msg = [104u8, 101u8, 108u8, 108u8, 111u8, 32u8, 102u8, 114u8, 111u8, 109u8, 32u8, 66u8, 108u8, 111u8, 111u8, 100u8, 32u8, 80u8, 73u8, 67u8, 10u8]
+    let n = if out.len() < msg.len() { out.len() } else { msg.len() }
+    for i in 0..n {
+        out[i] = msg[i]
+    }
+    n.to_i32()
+}
+
+pub fn main() {
+    let buf = [0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8, 0u8]
+    let n = entry(mut buf)
+    let _ = n
+}

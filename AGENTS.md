@@ -4,10 +4,11 @@ Developer notes for working in the SLOP C2 repository. Keep this file free of de
 
 ## Project
 
-SLOP C2 is a multiplayer command-and-control teamserver and beacon suite written in **Blood 0.0.29**.
+SLOP C2 is a multiplayer command-and-control teamserver and beacon suite written in **Blood 0.0.29**. Current release: **0.0.2 "PIC release"**.
 
 - **Teamserver:** KCP over UDP for beacons, TCP line protocol for operators, HTTP JSON API + web UI.
-- **Beacons:** static Linux x86_64 musl ELF and Windows x86_64 MSVC PE; same KCP/wire protocol.
+- **Beacons:** static Linux x86_64 musl ELF and Windows x86_64 MSVC PE; same KCP/wire protocol, plus an in-memory raw PIC loader.
+- **PIC payloads:** Blood source compiles to raw flat position-independent code for Linux x86_64 and Windows x86_64; entry at offset 0, C ABI `int32_t pic_entry(uint8_t *out_ptr, size_t out_len)`.
 - **Operators:** CLI (`operator`), web UI, and native Blood `pkg/ui` desktop client.
 - **Marketing site:** root `index.html` + `media/` for GitHub Pages.
 
@@ -23,14 +24,16 @@ The repo is intentionally small and dependency-light. Keep changes boring, cross
 | `src/server.blood` | Teamserver event loop, beacon handling, operator TCP API, HTTP API. |
 | `src/web.blood` | Minimal HTTP request/response helpers used by the teamserver. |
 | `src/beacon.blood` | Beacon implementation, task execution, persistence, platform branches. |
-| `src/operator.blood` | Operator CLI (interactive and `--exec`). |
+| `src/operator.blood` | Operator CLI (interactive and `--exec`), including `pic <beacon_id> <local_blob_path>`. |
 | `src/*_tests.blood` | Blood unit tests for KCP, messages, wire, and HTTP helpers. |
+| `pic/` | PIC emitter (`pic/emit.py`) and package: Blood source → raw flat x86_64 PIC blob (linker script, freestanding runtime, hello-world example, tests). |
+| `abi/` | Shared PIC ABI contract: flat raw blob, entry at offset 0, `pic_entry(out_ptr, out_len)`. |
 | `native-ui/` | Native `pkg/ui` operator console; talks to the teamserver HTTP API. |
 | `web/index.html` | Browser operator UI served by the teamserver. |
 | `scripts/build-windows.sh` | Windows cross-compile helper. |
 | `ops.txt` | Operator accounts (`user:password`); demo defaults only. |
 | `index.html`, `media/`, `favicon.*` | Public landing page and assets. |
-| `marketing/` | Scripts that generate media assets. |
+| `marketing/` | Scripts that generate media assets, including `make_pic_card.py` → `media/pic-release.png`. |
 
 ## Build and test
 
@@ -49,6 +52,8 @@ scripts/build-windows.sh
 - `blood test` runs the `src/*_tests.blood` suites. Run it after protocol or parsing changes.
 - `blood check <file>` is useful for fast syntax/type checks while editing.
 - The Linux beacon is a static musl build; verify with `file bin/beacon`.
+- PIC payloads are emitted from Blood source by `pic/emit.py` and linked against the flat-blob ABI in `abi/` (entry at offset 0). Example: `python3 pic/emit.py --package pic/examples/hello --target linux --out payload-linux.bin` (or `--target windows`). Keep the hello example and both target outputs in sync with the ABI; the hello-world payload prints `hello from Blood PIC`.
+- The beacon PIC loader receives the blob as a `pic` task, allocates RW memory, copies the blob, flips it RX, calls `pic_entry` indirectly, and returns up to 64 KiB of output.
 - Windows build requires `clang-19`/`lld-19` and the `xwin` MSVC/SDK libraries plus the wrapper described in `README.md`.
 - Native UI build (Linux) requires Clang 19+, wgpu-native v29, Vulkan, and Wayland/XCB/FreeType/HarfBuzz/Fontconfig dev packages:
 
@@ -73,15 +78,16 @@ If you change KCP, wire, or message formats, update the server, beacon, operator
 ## Platform notes
 
 - Supported beacon targets are Linux x86_64 (static musl) and Windows x86_64 (MSVC PE).
-- `src/beacon.blood` has platform branches for shell execution, process listing, network info, and persistence. Test Windows-specific branches carefully; Linux builds must not regress.
+- `src/beacon.blood` has platform branches for shell execution, process listing, network info, persistence, and the PIC loader (`mmap`/`mprotect` on Linux, `VirtualAlloc`/`VirtualProtect` on Windows). Test Windows-specific branches carefully; Linux builds must not regress.
+- PIC payload targets are Linux x86_64 and Windows x86_64; blobs are raw flat code with entry at offset 0 and no ELF/PE headers.
 - The native UI is Linux-targeted in this repo and uses `pkg/ui`; do not add heavy dependencies to the core server/beacon.
 
 ## Web and media
 
 - `web/index.html` is the operator UI served by the teamserver on `:8080`; it is separate from the public landing page.
 - Root `index.html` is the GitHub Pages landing page. It must use relative paths into `media/` and the root favicon files. `.nojekyll` must remain present.
-- `media/` contains committed demo videos, poster/title cards, and bundled OFL fonts.
-- `marketing/` contains the generators (`make_dubstep.py`, `make_cards.py`, `make_sprite.py`, `sprite_anim.py`, `make_disclaimer.py`, `disclaimer_card.py`, `make_favicon.py`). Re-running them overwrites tracked media; inspect `git diff` and commit intentional asset changes only.
+- `media/` contains committed demo videos, poster/title cards, `pic-release.png` (1600×900 PIC release card), and bundled OFL fonts.
+- `marketing/` contains the generators (`make_dubstep.py`, `make_cards.py`, `make_sprite.py`, `sprite_anim.py`, `make_disclaimer.py`, `disclaimer_card.py`, `make_favicon.py`, `make_pic_card.py`). Re-running them overwrites tracked media; inspect `git diff` and commit intentional asset changes only.
 - Keep `README.md` and `AGENTS.md` free of lab-specific IPs, hostnames, account credentials, and deployment notes.
 
 ## Git workflow

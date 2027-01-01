@@ -1,0 +1,6 @@
+Package {
+    name: "hello"
+    version: "0.0.1"
+    entry: "hello.main"
+    ffi: Ffi { symbols: ["pic_entry"] }
+}

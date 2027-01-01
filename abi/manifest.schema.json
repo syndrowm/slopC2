@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://slopc2.invalid/abi/pic-manifest-v1.schema.json",
+  "title": "SLOP C2 PIC manifest v1",
+  "description": "Metadata emitted alongside a raw Blood PIC payload blob.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "abi_version",
+    "target",
+    "platform",
+    "symbol",
+    "entry_offset",
+    "size",
+    "sha256"
+  ],
+  "properties": {
+    "schema": {
+      "const": "slopc2.pic.manifest.v1"
+    },
+    "abi_version": {
+      "const": 1
+    },
+    "target": {
+      "enum": [
+        "x86_64-unknown-linux-musl",
+        "x86_64-pc-windows-msvc"
+      ]
+    },
+    "platform": {
+      "enum": [
+        "linux",
+        "windows"
+      ]
+    },
+    "symbol": {
+      "const": "pic_entry"
+    },
+    "entry_offset": {
+      "type": "integer",
+      "const": 0
+    },
+    "size": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

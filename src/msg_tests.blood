@@ -17,6 +17,32 @@ test "task message roundtrip" {
     }
 }
 
+test "pic op mapping and binary arg roundtrip" {
+    assert c2.msg.OP_PIC == 13u8
+    assert c2.msg.op_name(c2.msg.OP_PIC) == "pic"
+    let b = std.bytes.Bytes.with_capacity(4)
+    b.push_byte(1u8)
+    b.push_byte(127u8)
+    b.push_byte(128u8)
+    b.push_byte(255u8)
+    let t = c2.msg.TaskMsg { task_id: 9u64, op: c2.msg.OP_PIC, arg1: b.into_vec(), arg2: Vec.new<u8>() }
+    let enc = c2.msg.encode_task(t)
+    let dec = c2.msg.decode(move enc)
+    assert dec.is_some()
+    match dec.unwrap_or(c2.msg.Message.Poll(0u64)) {
+        c2.msg.Message.Task(x) => {
+            assert x.op == c2.msg.OP_PIC
+            assert x.arg1.len() == 4
+            assert x.arg1[0] == 1u8
+            assert x.arg1[1] == 127u8
+            assert x.arg1[2] == 128u8
+            assert x.arg1[3] == 255u8
+            assert x.arg2.len() == 0
+        },
+        _ => assert false,
+    }
+}
+
 test "hello roundtrip" {
     let h = c2.msg.Hello { beacon_id: 7u64, hostname: "h", username: "u", os: "linux", arch: "x86_64", pid: 99u32, ips: "10.0.0.1", info: "ok", sleep_ms: 5000u32, jitter: 20u8 }
     let enc = c2.msg.encode_hello(h)

@@ -1,7 +1,9 @@
-# SLOP C2
+# SLOP C2 0.0.2
 
-**Multiplayer command & control written in [Blood](https://bloodlang.com) 0.0.29 — KCP over UDP, ChaCha20-Poly1305, Linux + Windows beacons, operator CLI, web UI, and a native GPU operator console.**
+**Multiplayer command & control written in [Blood](https://bloodlang.com) 0.0.29 — KCP over UDP, ChaCha20-Poly1305, Linux + Windows beacons, raw Blood PIC payloads, operator CLI, web UI, and a native GPU operator console.**
 
+![SLOP C2 0.0.2](https://img.shields.io/badge/SLOP%20C2-0.0.2-ff4d4d)
+![Blood PIC](https://img.shields.io/badge/payloads-Blood%20PIC-ff4d4d)
 ![Blood 0.0.29](https://img.shields.io/badge/Blood-0.0.29-ff4d4d)
 ![Linux + Windows](https://img.shields.io/badge/beacons-Linux%20%2B%20Windows-ff4d4d)
 ![Transport](https://img.shields.io/badge/transport-KCP%2FUDP-ff4d4d)
@@ -16,13 +18,41 @@
 
 [![Watch the SLOP C2 demo](media/poster.png)](media/demo.mp4)
 
+## PIC release (0.0.2)
+
+SLOP C2 0.0.2 compiles Blood source to **raw position-independent code (PIC)** for Linux x86_64 and Windows x86_64. The output is a flat raw blob with its entry point at offset 0, using the C ABI:
+
+```c
+int32_t pic_entry(uint8_t *out_ptr, size_t out_len);
+```
+
+The payload writes output into `out_ptr` and returns the byte count. The beacon receives the blob as a task, allocates RW memory, copies the blob in, flips it to RX, and calls `pic_entry` indirectly; output is returned to the operator. Nothing is written to disk.
+
+- **Targets:** Linux x86_64 and Windows x86_64.
+- **Hello-world payload:** prints `hello from Blood PIC`.
+- **Operator command:** `pic <beacon_id> <local_blob_path>`.
+- **Package layout:** `pic/` holds the emitter (`pic/emit.py`), linker script, freestanding runtime, and hello-world example; `abi/` holds the shared flat-blob ABI contract.
+
+```sh
+# compile the hello-world Blood package to raw PIC blobs
+python3 pic/emit.py --package pic/examples/hello --target linux   --out payload-linux.bin
+python3 pic/emit.py --package pic/examples/hello --target windows --out payload-win.bin
+```
+
+```text
+alpha ❯ pic <beacon_id> payload-linux.bin
+  ┌─ result #12 · status 0 · 21 B
+  hello from Blood PIC
+```
+
 ## Features
 
+- **Blood → PIC payloads** — compile Blood source to raw x86_64 PIC for Linux and Windows, loaded in-memory by the beacon and called through `pic_entry(out_ptr, out_len)`.
 - **Multi-operator teamserver** — authenticated operators share live beacon state, task queue, and event feed; every task records the operator who ran it.
 - **KCP/UDP beacon protocol** — reliable ordered UDP with retransmit, fast resend, windowing, and fragmentation; encrypted per-session envelopes with random nonces.
 - **Cross-platform beacons** — static stripped musl ELF for Linux and PE32+ for Windows. Same KCP/wire protocol; Windows branches for `cmd.exe`, `whoami`, `tasklist`, `ipconfig`/`netstat`, and HKCU Run persistence.
 - **Native Blood UI** — GPU-rendered operator console built with `pkg/ui`: beacon sidebar, session actions, framed output, live events.
-- **Web UI + API** — browser console served by the teamserver on `:8080` for remote operators over a tunnel.
+- **Web UI + API** — browser console served by the teamserver on `:8080` for remote operators over a tunnel; includes a PIC blob upload action.
 - **Styled operator CLI** — colored tables, event icons, framed results, pretty prompt, plus machine-readable one-shot `--exec` mode.
 
 ## Components
@@ -36,12 +66,14 @@
 | `src/msg.blood` | Binary typed message protocol. |
 | `src/operator.blood` | Interactive and one-shot operator CLI. |
 | `src/web.blood` | HTTP server for the web UI and JSON API. |
+| `pic/` | PIC emitter (`pic/emit.py`): Blood source → raw flat x86_64 PIC blob, with linker script, freestanding runtime, hello-world example, and tests. |
+| `abi/` | Shared PIC ABI contract: raw flat blob, entry at offset 0, `int32_t pic_entry(uint8_t *out_ptr, size_t out_len)`. |
 | `web/index.html` | Browser UI served by the teamserver. |
 | `native-ui/` | Native Blood `pkg/ui` desktop operator console source. |
 | `scripts/build-windows.sh` | Windows cross-compile helper. |
 | `ops.txt` | Operator accounts in `user:password` form (`admin:redteam`, `alpha:alphapass`, `bravo:bravopass`). |
-| `media/` | Demo videos, poster/title cards, and bundled OFL fonts. |
-| `marketing/` | Generator scripts and launch-post draft for the demo assets. |
+| `media/` | Demo videos, poster/title cards, `pic-release.png` release card, and bundled OFL fonts. |
+| `marketing/` | Generator scripts (including `make_pic_card.py`) and launch-post draft for media assets. |
 
 Build outputs go to `bin/` (`server`, `beacon`, `beacon.exe`, `operator`, `c2ui`) and are not committed; build them with the commands below.
 
@@ -74,7 +106,8 @@ Build outputs go to `bin/` (`server`, `beacon`, `beacon.exe`, `operator`, `c2ui`
 - **Transport:** KCP-compatible reliable ordered UDP (`src/kcp.blood`): 24-byte header (`conv, cmd, frg, wnd, ts, sn, una, len`), PUSH/ACK/WASK/WINS, sequence reassembly, RTO retransmit, fast resend, windowing.
 - **Encryption:** each UDP datagram is `[u64 session_id LE][12-byte random nonce][ChaCha20-Poly1305 ciphertext+tag]`; key = `SHA256(psk || session_id LE)`, AAD = session id (`src/wire.blood`).
 - **Messages:** binary typed protocol (`src/msg.blood`): HELLO/HELLO_ACK, POLL, TASK, RESULT, CONFIG, PING/PONG.
-- **Ops:** `exec`, `ls`, `download`, `upload`, `sysinfo`, `ps`, `netstat`, `sleep`, `exit`, `persist`, `cat`, `env`.
+- **Ops:** `exec`, `ls`, `download`, `upload`, `sysinfo`, `ps`, `netstat`, `sleep`, `exit`, `persist`, `cat`, `env`, `pic`.
+- **PIC loader:** `pic` tasks carry a raw flat blob; the beacon allocates RW memory, copies the blob, protects it RX, calls `pic_entry` indirectly, and returns the payload output.
 - **Multi-player:** multiple authenticated operators share beacon/task state; events (checkin/offline/task/result) are broadcast live to all connected operators; tasks record the operator name.
 - **Beacon behavior:** stable beacon ID (`SHA256(psk || hostname:machine-id)`), fresh random session ID per start, jittered poll (`--sleep` default 5000 ms, `--jitter` default 20%), resends HELLO until acked and every 30 s, static binary, defaults baked in so no secrets appear in `ps` when launched with no args.
 - **Stealth notes:** encrypted UDP, no plaintext protocol strings on the wire, randomized session IDs and nonces, jittered polling, stripped static binary. The default PSK is compiled into the binary for lab convenience; rebuild with `--psk` for real engagements.
@@ -110,10 +143,15 @@ scripts/build-windows.sh
 ./bin/operator --server 127.0.0.1:4001 --user alpha --pass alphapass --exec "list"
 # one-shot with colors/framing
 ./bin/operator --server 127.0.0.1:4001 --user alpha --pass alphapass --pretty --exec "sysinfo <beacon_id>"
+
+# compile the hello-world Blood package to raw PIC (see abi/ for the contract),
+# then run the blob in-memory on a beacon
+python3 pic/emit.py --package pic/examples/hello --target linux --out payload-linux.bin
+./bin/operator --server 127.0.0.1:4001 --user alpha --pass alphapass --pretty --exec "pic <beacon_id> payload-linux.bin"
 ```
 
 Operator commands: `list`, `events`, `tasks <beacon_id>`, `exec <id> <cmd...>`, `ls <id> [path]`, `clear`,
-`cat <id> <path>`, `download <id> <remote> [local]`, `upload <id> <local> <remote>`,
+`cat <id> <path>`, `download <id> <remote> [local]`, `upload <id> <local> <remote>`, `pic <id> <local_blob_path>`,
 `sysinfo|ps|netstat|env <id>`, `sleep <id> <ms> <jitter%>`, `persist <id>`, `exit-beacon <id>`,
 `result <task_id>`, `wait <task_id>`, `raw <line>`, `quit`.
 
@@ -153,6 +191,7 @@ Cross-compiled from Linux with `x86_64-pc-windows-msvc`:
 
 - Windows cross-compilation (`x86_64-pc-windows-msvc`) requires xwin MSVC/SDK libs.
 - KCP `frg` is 8-bit, so single messages are capped at ~350 KB; `download` caps at 300 KB and `exec` output truncates at 250 KB.
+- PIC payloads are raw x86_64 blobs for Linux and Windows only; the beacon loader provides a 64 KiB output buffer.
 - `std.crypto` is marked unaudited/pre-alpha by Blood; acceptable for lab use, evaluate before production.
 
 ## License

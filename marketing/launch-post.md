@@ -1,25 +1,32 @@
-# Launch post draft
+# Launch post draft — SLOP C2 0.0.2 "PIC release"
 
-**SLOP C2 — multiplayer command & control in Blood. Linux + Windows.**
+**SLOP C2 0.0.2 — Blood source now compiles to raw position-independent code.**
 
-KCP-over-UDP teamserver, ChaCha20-Poly1305 encrypted wire protocol, static beacons for Linux (474 KB musl ELF) and Windows (568 KB PE32+), a red-themed operator CLI, a web UI, and a native GPU operator console built with `pkg/ui`.
+SLOP C2 is a multiplayer command & control suite written in Blood 0.0.29: KCP-over-UDP teamserver, ChaCha20-Poly1305 encrypted wire protocol, static Linux + Windows beacons, operator CLI, web UI, and a native GPU operator console built with `pkg/ui`.
 
-The demo opens with a 1.2-second Halloween title card — **FOR EDUCATIONAL PURPOSES ONLY** in a dripping Nosifer font with bats, lightning, and a thunder hit — then the spooky **SLOP C2** logo, and it is all signal: no narration, no cursor, a pixel-art hacker mascot hopping across the UI, snap zooms onto live Windows beacons (`sirius` 10.100.100.5 and `vega` 10.100.100.203) running `sysinfo`, a Linux `exec`, and results landing live. Soundtrack: heavy-bass dubstep — 140 BPM half-time drums, wobble growl bass, sub drops, risers.
+The 0.0.2 "PIC release" adds a raw PIC pipeline: Blood source compiles to a flat position-independent blob for **Linux x86_64** and **Windows x86_64**, with entry at offset 0 and a C ABI:
 
-- Linux + Windows beacons on one teamserver
-- Multiple operators sharing live beacon state, tasks, and events
-- Native Blood UI: select a host, run `sysinfo` / `exec`, watch results land
-- Beacon recovers its KCP session after a teamserver restart
-- One codebase: server, beacons, CLI, web UI, native UI
+```c
+int32_t pic_entry(uint8_t *out_ptr, size_t out_len);
+```
 
+The payload writes output into `out_ptr` and returns the byte count. The beacon receives the blob as a task, allocates RW memory, copies it in, flips it RX, and calls `pic_entry` indirectly — in-memory, nothing written to disk. The hello-world Blood payload prints `hello from Blood PIC` on both targets.
+
+- **Blood → PIC:** compile Blood source to raw x86_64 PIC for Linux and Windows
+- **In-memory beacon loader:** RW allocate → RX protect → indirect call, output returned to the operator
+- **Operator command:** `pic <beacon_id> <local_blob_path>`
+- **Hello world:** `hello from Blood PIC` on Linux x86_64 and Windows x86_64
+- **Existing stack intact:** teamserver, multi-operator sessions, static beacons, native UI, web UI, CLI
+
+```
+alpha ❯ pic <beacon_id> payload-linux.bin
+  ┌─ result #12 · status 0 · 21 B
+  hello from Blood PIC
+```
+
+Release card: [`media/pic-release.png`](media/pic-release.png) (1600×900)
 Demo: [`media/demo.mp4`](media/demo.mp4) (21.6s, 1080p, heavy-bass dubstep)
 Social cut: [`media/demo-twitter.mp4`](media/demo-twitter.mp4) (20s, 1080x1080)
 Landing page: [`index.html`](index.html)
 
-```
-cd slopC2
-./bin/server --udp 4000 --tcp 4001 --web 8080 --psk 'blood-c2-lab-psk-2026' --users ops.txt
-./bin/c2ui --server 127.0.0.1:8080 --user alpha --pass alphapass
-```
-
-#blood #c2 #redteam #systemsprogramming
+#blood #c2 #redteam #systemsprogramming #pic

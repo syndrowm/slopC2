@@ -22,6 +22,7 @@ pub const OP_EXIT: u8 = 9
 pub const OP_PERSIST: u8 = 10
 pub const OP_CAT: u8 = 11
 pub const OP_ENV: u8 = 12
+pub const OP_PIC: u8 = 13
 
 pub fn op_name(op: u8) -> str {
     match op {
@@ -37,6 +38,7 @@ pub fn op_name(op: u8) -> str {
         10 => "persist",
         11 => "cat",
         12 => "env",
+        13 => "pic",
         _ => "unknown",
     }
 }

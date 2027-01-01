@@ -120,6 +120,7 @@ fn op_from_name(s: str) -> u8 {
         "persist" => c2.msg.OP_PERSIST,
         "cat" => c2.msg.OP_CAT,
         "env" => c2.msg.OP_ENV,
+        "pic" => c2.msg.OP_PIC,
         _ => parse_u64_or(s, 0u64).to_u8(),
     }
 }
