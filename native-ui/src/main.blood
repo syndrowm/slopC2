@@ -113,14 +113,14 @@ fn b64dec_text(s: str) -> str {
     std.text.from_utf8(bytes) catch { _ => "" }
 }
 
-fn net_send(raw: i32, data: [u8]) -> bool needs { std.sys.Net } {
+fn net_send(raw: i32, data: [u8]) -> bool needs { std.sys.Net, std.os.Libc } {
     let fd = std.os.from_raw(raw)
     let res: bool = try { std.sys.Net.send(fd, data)?; true } catch { _ => false }
     let _ = std.os.into_raw(move fd)
     res
 }
 
-fn net_recv(raw: i32, mut buf: std.bytes.Bytes) -> bool needs { std.sys.Net } {
+fn net_recv(raw: i32, mut buf: std.bytes.Bytes) -> bool needs { std.sys.Net, std.os.Libc } {
     let fd = std.os.from_raw(raw)
     let res: Option<u64> = try { .Some(std.sys.Net.recv_upto(fd, mut buf, 65536)?) } catch { _ => .None }
     let _ = std.os.into_raw(move fd)
@@ -130,12 +130,12 @@ fn net_recv(raw: i32, mut buf: std.bytes.Bytes) -> bool needs { std.sys.Net } {
     }
 }
 
-fn close_raw(raw: i32) needs { std.sys.Net } {
+fn close_raw(raw: i32) needs { std.sys.Net, std.os.Libc } {
     let fd = std.os.from_raw(raw)
     std.sys.Net.close_quiet(move fd)
 }
 
-fn http_call(server: str, method: str, path: str, body: str) -> Option<str> needs { std.sys.Net } {
+fn http_call(server: str, method: str, path: str, body: str) -> Option<str> needs { std.sys.Net, std.os.Libc } {
     let addr = std.sys.SocketAddr.parse(server) catch { _ => { return .None } }
     let fd = std.sys.Net.connect(addr, .Some(std.os.Timespec { sec: 3, nsec: 0 })) catch { _ => { return .None } }
     let raw = std.os.into_raw(move fd)
@@ -159,7 +159,7 @@ fn http_call(server: str, method: str, path: str, body: str) -> Option<str> need
     out
 }
 
-fn login(server: str, user: str, pass: str) -> Option<str> needs { std.sys.Net } {
+fn login(server: str, user: str, pass: str) -> Option<str> needs { std.sys.Net, std.os.Libc } {
     let body = "{\"user\":\"${json_escape(user)}\",\"pass\":\"${json_escape(pass)}\"}"
     let resp = http_call(server, "POST", "/api/login", body)
     match resp {
@@ -174,7 +174,7 @@ fn login(server: str, user: str, pass: str) -> Option<str> needs { std.sys.Net }
     }
 }
 
-fn fetch_beacons(server: str, token: str) -> Vec<Beacon> needs { std.sys.Net } {
+fn fetch_beacons(server: str, token: str) -> Vec<Beacon> needs { std.sys.Net, std.os.Libc } {
     let resp = http_call(server, "GET", "/api/beacons?token=$token", "")
     match resp {
         .Some(s) => {
@@ -188,7 +188,7 @@ fn fetch_beacons(server: str, token: str) -> Vec<Beacon> needs { std.sys.Net } {
     }
 }
 
-fn fetch_events(server: str, token: str) -> Vec<str> needs { std.sys.Net } {
+fn fetch_events(server: str, token: str) -> Vec<str> needs { std.sys.Net, std.os.Libc } {
     let resp = http_call(server, "GET", "/api/events?token=$token", "")
     match resp {
         .Some(s) => {
@@ -202,7 +202,7 @@ fn fetch_events(server: str, token: str) -> Vec<str> needs { std.sys.Net } {
     }
 }
 
-fn submit_task(server: str, token: str, beacon: str, op: str, arg1: str, arg2: str) -> Option<str> needs { std.sys.Net } {
+fn submit_task(server: str, token: str, beacon: str, op: str, arg1: str, arg2: str) -> Option<str> needs { std.sys.Net, std.os.Libc } {
     let a1 = b64enc(std.bytes.of_str(arg1).view_of())
     let body = "{\"token\":\"$token\",\"beacon\":\"$beacon\",\"op\":\"$op\",\"arg1\":\"$a1\",\"arg2\":\"$arg2\"}"
     let resp = http_call(server, "POST", "/api/task", body)
@@ -218,7 +218,7 @@ fn submit_task(server: str, token: str, beacon: str, op: str, arg1: str, arg2: s
     }
 }
 
-fn poll_result(server: str, token: str, tid: str) -> Option<ResultResp> needs { std.sys.Net } {
+fn poll_result(server: str, token: str, tid: str) -> Option<ResultResp> needs { std.sys.Net, std.os.Libc } {
     let resp = http_call(server, "GET", "/api/result?token=$token&id=$tid", "")
     match resp {
         .Some(s) => {
@@ -238,7 +238,7 @@ fn push_console(mut console: Vec<str>, text: str) {
     }
 }
 
-fn start_task(mut s: State, op: str, arg1: str, arg2: str, label: str, mut cmds: ui.Cmds<Msg>) needs { std.sys.Net } {
+fn start_task(mut s: State, op: str, arg1: str, arg2: str, label: str, mut cmds: ui.Cmds<Msg>) needs { std.sys.Net, std.os.Libc } {
     if !s.has_sel || s.selected >= s.beacons.len() {
         s.status = "select a beacon first".clone()
         return
@@ -260,7 +260,7 @@ fn start_task(mut s: State, op: str, arg1: str, arg2: str, label: str, mut cmds:
     }
 }
 
-fn do_refresh(mut s: State) needs { std.sys.Net } {
+fn do_refresh(mut s: State) needs { std.sys.Net, std.os.Libc } {
     s.beacons = fetch_beacons(s.server, s.token)
     s.events = fetch_events(s.server, s.token)
     if s.has_sel && s.selected >= s.beacons.len() {
@@ -449,7 +449,7 @@ fn draw(s: State, mut v: ui.View<Msg>) {
     }
 }
 
-fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.Net } {
+fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.Net, std.os.Libc } {
     match move msg {
         .Tick => {
             s.ticking = true
@@ -535,7 +535,7 @@ fn arg_value(args: Vec<str>, name: str, fallback: str) -> str {
 }
 
 pub fn main() -> u8 {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, std.os.Libc } {
         let args = std.os.args()
         let server = arg_value(args, "--server", "127.0.0.1:8080")
         let user = arg_value(args, "--user", "alpha")

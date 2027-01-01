@@ -2,4 +2,5 @@ Package {
     name: "c2"
     version: "0.1.0"
     entry: "c2.server.main"
+    ffi: Ffi {}
 }

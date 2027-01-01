@@ -62,8 +62,8 @@ footer { color:var(--muted); font-size:13px; border-top:1px solid var(--border);
       <span class="pill"><b>Linux + Windows</b> beacons</span>
       <span class="pill"><b>KCP/UDP</b> transport</span>
       <span class="pill"><b>ChaCha20-Poly1305</b> wire crypto</span>
-      <span class="pill"><b>676 KB</b> ELF · <b>763 KB</b> PE</span>
-      <span class="pill"><b>Blood 0.0.28</b></span>
+      <span class="pill"><b>474 KB</b> ELF · <b>568 KB</b> PE</span>
+      <span class="pill"><b>Blood 0.0.29</b></span>
     </div>
     <p class="links"><a href="https://github.com/syndrowm/slopC2">GitHub</a> · <a href="https://x.com/syndrowm">@syndrowm on X</a></p>
   </header>
@@ -77,7 +77,7 @@ footer { color:var(--muted); font-size:13px; border-top:1px solid var(--border);
     <div class="grid">
       <div class="card"><h3>Multi-operator teamserver</h3><p>Authenticated operators share live beacon state, task queue, and event feed. Every task is attributed to the operator who ran it.</p></div>
       <div class="card"><h3>KCP/UDP beacon protocol</h3><p>Reliable ordered UDP with retransmit, fast resend, windowing, and fragmentation. Encrypted per-session envelopes with random nonces.</p></div>
-      <div class="card"><h3>Cross-platform beacons</h3><p>676 KB static stripped musl ELF for Linux and 763 KB PE32+ for Windows. Same KCP/wire protocol; <code>cmd.exe</code>, <code>tasklist</code>, HKCU Run persistence on Windows.</p></div>
+      <div class="card"><h3>Cross-platform beacons</h3><p>474 KB static stripped musl ELF for Linux and 568 KB PE32+ for Windows. Same KCP/wire protocol; <code>cmd.exe</code>, <code>tasklist</code>, HKCU Run persistence on Windows.</p></div>
       <div class="card"><h3>Native Blood UI</h3><p>GPU-rendered operator console built with <code>pkg/ui</code>: beacon sidebar, session actions, framed output, live events.</p></div>
       <div class="card"><h3>Web UI + API</h3><p>Browser console served by the teamserver on <code>:8080</code> for remote operators over the tunnel.</p></div>
       <div class="card"><h3>Styled operator CLI</h3><p>Colored tables, event icons, framed results, pretty prompt, plus machine-readable one-shot <code>--exec</code> mode.</p></div>
@@ -144,7 +144,7 @@ arch: x86_64
 id: uid=0(root) gid=0(root) groups=0(root)</pre>
   </section>
 
-  <footer>SLOP C2 · built with Blood 0.0.28 · <a href="https://github.com/syndrowm/slopC2#readme">README</a> · <a href="https://x.com/syndrowm">@syndrowm</a> · for authorized red-team use only</footer>
+  <footer>SLOP C2 · built with Blood 0.0.29 · <a href="https://github.com/syndrowm/slopC2#readme">README</a> · <a href="https://x.com/syndrowm">@syndrowm</a> · for authorized red-team use only</footer>
 </div>
 </body>
 </html>

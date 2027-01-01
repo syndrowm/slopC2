@@ -1,8 +1,8 @@
 # SLOP C2
 
-**Multiplayer command & control written in [Blood](https://bloodlang.com) 0.0.28 — KCP over UDP, ChaCha20-Poly1305, Linux + Windows beacons, operator CLI, web UI, and a native GPU operator console.**
+**Multiplayer command & control written in [Blood](https://bloodlang.com) 0.0.29 — KCP over UDP, ChaCha20-Poly1305, Linux + Windows beacons, operator CLI, web UI, and a native GPU operator console.**
 
-![Blood 0.0.28](https://img.shields.io/badge/Blood-0.0.28-ff4d4d)
+![Blood 0.0.29](https://img.shields.io/badge/Blood-0.0.29-ff4d4d)
 ![Linux + Windows](https://img.shields.io/badge/beacons-Linux%20%2B%20Windows-ff4d4d)
 ![Transport](https://img.shields.io/badge/transport-KCP%2FUDP-ff4d4d)
 ![License: Unlicense](https://img.shields.io/badge/license-Unlicense-ff4d4d)
@@ -146,7 +146,7 @@ Cross-compiled from Linux with `x86_64-pc-windows-msvc`:
     -Wl,/libpath:"$XWIN/sdk/lib/ucrt/x86_64" "$@"
   ```
 
-- Build: `scripts/build-windows.sh` → `bin/beacon.exe` (763 KB PE32+).
+- Build: `scripts/build-windows.sh` → `bin/beacon.exe` (568 KB PE32+).
 - Tested under Wine 8.0: check-in, `sysinfo`, `exec ver`, `ls`, `cat`, `env`, `sleep`, `upload`, `download`, `persist` (HKCU Run). `ps`/`netstat` call `tasklist` / `ipconfig`+`netstat`, which real Windows has.
 
 ## Limitations

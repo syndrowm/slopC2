@@ -4,7 +4,7 @@ Developer notes for working in the SLOP C2 repository. Keep this file free of de
 
 ## Project
 
-SLOP C2 is a multiplayer command-and-control teamserver and beacon suite written in **Blood 0.0.28**.
+SLOP C2 is a multiplayer command-and-control teamserver and beacon suite written in **Blood 0.0.29**.
 
 - **Teamserver:** KCP over UDP for beacons, TCP line protocol for operators, HTTP JSON API + web UI.
 - **Beacons:** static Linux x86_64 musl ELF and Windows x86_64 MSVC PE; same KCP/wire protocol.

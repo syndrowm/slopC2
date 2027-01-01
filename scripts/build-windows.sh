@@ -9,4 +9,4 @@ export PATH="$HOME/.blood/bin:$PATH"
 : "${BLOOD_CC:=$HOME/.local/bin/win-clang}"
 export BLOOD_CC
 blood build c2.beacon.main -o bin/beacon.exe --release --target x86_64-pc-windows-msvc
-file bin/beacon.exe
+file bin/beacon.exe 2>/dev/null || ls -lh bin/beacon.exe

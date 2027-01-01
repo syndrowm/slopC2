@@ -106,12 +106,12 @@ fn print_help(pretty: bool) needs { std.sys.Stdio } fails { std.sys.IoError } {
     std.sys.Stdio.write_out("  \x1b[91mquit\x1b[0m                      \x1b[2mdisconnect\x1b[0m\n")?
 }
 
-fn close_raw(raw: i32) needs { std.sys.Net } {
+fn close_raw(raw: i32) needs { std.sys.Net, std.os.Libc } {
     let fd = std.os.from_raw(raw)
     std.sys.Net.close_quiet(move fd)
 }
 
-fn send_line(raw: i32, line: str) needs { std.sys.Net } fails { std.sys.IoError } {
+fn send_line(raw: i32, line: str) needs { std.sys.Net, std.os.Libc } fails { std.sys.IoError } {
     let fd = std.os.from_raw(raw)
     let b = std.bytes.Bytes.with_capacity(line.len() + 1)
     b.push_str(line)
@@ -121,7 +121,7 @@ fn send_line(raw: i32, line: str) needs { std.sys.Net } fails { std.sys.IoError 
     res?
 }
 
-fn recv_into(raw: i32, mut buf: std.bytes.Bytes, max: u64) -> bool needs { std.sys.Net } {
+fn recv_into(raw: i32, mut buf: std.bytes.Bytes, max: u64) -> bool needs { std.sys.Net, std.os.Libc } {
     let fd = std.os.from_raw(raw)
     let res: Option<u64> = try { .Some(std.sys.Net.recv_upto(fd, mut buf, max)?) } catch { _ => .None }
     let _ = std.os.into_raw(move fd)
@@ -142,7 +142,7 @@ fn take_line(mut buf: std.bytes.Bytes) -> Option<str> {
     .Some(line.clone())
 }
 
-fn read_line(raw: i32, mut poll: std.sys.Poller, mut buf: std.bytes.Bytes, timeout_ns: u64) -> Option<str> needs { std.sys.Net, std.sys.Poll } {
+fn read_line(raw: i32, mut poll: std.sys.Poller, mut buf: std.bytes.Bytes, timeout_ns: u64) -> Option<str> needs { std.sys.Net, std.sys.Poll, std.os.Libc } {
     let first = take_line(mut buf)
     if first is .Some(l) { return .Some(l) }
     let pe = Vec.new<std.sys.PollEvent>()
@@ -162,7 +162,7 @@ fn read_line(raw: i32, mut poll: std.sys.Poller, mut buf: std.bytes.Bytes, timeo
     }
 }
 
-fn next_response(raw: i32, mut poll: std.sys.Poller, mut buf: std.bytes.Bytes, timeout_ns: u64, pretty: bool) -> Option<str> needs { std.sys.Net, std.sys.Poll, std.sys.Stdio } fails { std.sys.IoError } {
+fn next_response(raw: i32, mut poll: std.sys.Poller, mut buf: std.bytes.Bytes, timeout_ns: u64, pretty: bool) -> Option<str> needs { std.sys.Net, std.sys.Poll, std.sys.Stdio, std.os.Libc } fails { std.sys.IoError } {
     loop {
         let l_opt = read_line(raw, mut poll, mut buf, timeout_ns)
         match l_opt {
@@ -209,7 +209,7 @@ fn print_beacons(line: str, pretty: bool) needs { std.sys.Stdio } fails { std.sy
     }
 }
 
-fn wait_task(raw: i32, mut poll: std.sys.Poller, mut buf: std.bytes.Bytes, task_id: u64, pretty: bool) needs { std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Clock } fails { std.sys.IoError } {
+fn wait_task(raw: i32, mut poll: std.sys.Poller, mut buf: std.bytes.Bytes, task_id: u64, pretty: bool) needs { std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Clock, std.os.Libc } fails { std.sys.IoError } {
     loop {
         send_line(raw, "RESULT $task_id")?
         let l_opt = next_response(raw, mut poll, mut buf, 5_000_000_000u64, pretty)?
@@ -242,7 +242,7 @@ fn wait_task(raw: i32, mut poll: std.sys.Poller, mut buf: std.bytes.Bytes, task_
     }
 }
 
-fn do_task(raw: i32, mut poll: std.sys.Poller, mut buf: std.bytes.Bytes, beacon_id: u64, op: str, a1: [u8], a2: [u8], wait: bool, pretty: bool) needs { std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Clock } fails { std.sys.IoError } {
+fn do_task(raw: i32, mut poll: std.sys.Poller, mut buf: std.bytes.Bytes, beacon_id: u64, op: str, a1: [u8], a2: [u8], wait: bool, pretty: bool) needs { std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Clock, std.os.Libc } fails { std.sys.IoError } {
     let line = "TASK $beacon_id $op ${b64enc(a1)} ${b64enc(a2)}"
     send_line(raw, line)?
     let resp = next_response(raw, mut poll, mut buf, 5_000_000_000u64, pretty)?
@@ -274,7 +274,7 @@ fn base_name(path: str) -> str {
     if last.len() == 0 { "download.bin" } else { last }
 }
 
-fn dispatch(raw: i32, mut poll: std.sys.Poller, mut buf: std.bytes.Bytes, line: str, pretty: bool) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+fn dispatch(raw: i32, mut poll: std.sys.Poller, mut buf: std.bytes.Bytes, line: str, pretty: bool) -> bool needs { std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Fs, std.sys.Clock, std.os.Libc } fails { std.sys.IoError } {
     let parts = line.trim().split(" ")
     if parts.len() == 0 { return false }
     let cmd = parts[0].clone()
@@ -485,7 +485,7 @@ fn dispatch(raw: i32, mut poll: std.sys.Poller, mut buf: std.bytes.Bytes, line: 
 }
 
 pub fn main() fails { std.sys.IoError, std.Malformed, std.os.Errno } {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, std.os.Libc } {
         let args = std.os.args()
         let server = arg_value(args, "--server", "127.0.0.1:4001")
         let user = arg_value(args, "--user", "admin")
