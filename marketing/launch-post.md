@@ -1,8 +1,8 @@
-# Launch post draft — SLOP C2 0.0.2 "PIC release"
+# Launch post draft — DRACCULA 0.0.2 "PIC release"
 
-**SLOP C2 0.0.2 — Blood source now compiles to raw position-independent code.**
+**DRACCULA 0.0.2 — Blood source now compiles to raw position-independent code.**
 
-SLOP C2 is a multiplayer command & control suite written in Blood 0.0.30: KCP-over-UDP teamserver, ChaCha20-Poly1305 encrypted wire protocol, static Linux + Windows beacons, operator CLI, web UI, and a native GPU operator console built with `pkg/ui`.
+DRACCULA is a multiplayer command & control suite written in Blood 0.0.30: KCP-over-UDP teamserver, ChaCha20-Poly1305 encrypted wire protocol, static Linux + Windows beacons, operator CLI, web UI, and a native GPU operator console built with `pkg/ui`.
 
 The 0.0.2 "PIC release" adds a raw PIC pipeline: Blood source compiles to a flat position-independent blob for **Linux x86_64** and **Windows x86_64**, with entry at offset 0 and a C ABI:
 

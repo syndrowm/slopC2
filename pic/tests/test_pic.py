@@ -16,7 +16,7 @@ from pathlib import Path
 TESTS_DIR = Path(__file__).resolve().parent
 PIC_DIR = TESTS_DIR.parent
 REPO_ROOT = PIC_DIR.parent
-EMIT = PIC_DIR / "emit.py"
+EMIT = REPO_ROOT / "bin" / "pic-emit"
 HELLO = PIC_DIR / "examples" / "hello"
 HARNESS_C = TESTS_DIR / "win_harness.c"
 EXPECTED = b"hello from Blood PIC\n"
@@ -39,9 +39,10 @@ def run(cmd: list[str], cwd: Path | None = None, env: dict[str, str] | None = No
 def emit_target(target: str, out_dir: Path) -> tuple[bytes, dict]:
     blob = out_dir / f"hello-{target}.bin"
     manifest = out_dir / f"hello-{target}.json"
+    if not EMIT.is_file():
+        raise AssertionError(f"PIC emitter not built: {EMIT} (run: blood build c2.pic_emit.main -o bin/pic-emit --release)")
     run(
         [
-            sys.executable,
             str(EMIT),
             "--package",
             str(HELLO),
@@ -55,6 +56,7 @@ def emit_target(target: str, out_dir: Path) -> tuple[bytes, dict]:
     )
     data = blob.read_bytes()
     meta = json.loads(manifest.read_text(encoding="utf-8"))
+    assert meta["schema"] == "draccula.pic.manifest.v1"
     assert meta["abi_version"] == 1
     assert meta["target"] == TARGETS[target]
     assert meta["platform"] == target

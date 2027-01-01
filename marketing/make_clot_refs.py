@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate Clot (Slop Clot) mascot reference images.
+"""Generate Clot mascot reference images.
 
 Outputs:
   media/clot/clot-reference-sheet.png  — 1600x900 character sheet
@@ -101,10 +101,10 @@ def make_reference_sheet():
 
     # header
     f_eye = ImageFont.truetype(F_MONO_B, 22)
-    d.text((64, 30), "SLOP C2  ·  MASCOT REFERENCE", font=f_eye, fill=RED)
+    d.text((64, 30), "DRACCULA  ·  MASCOT REFERENCE", font=f_eye, fill=RED)
     glow_text(im, (64, 62), "CLOT", ImageFont.truetype(F_NOS, 124), FG, radius=18, anchor="lt", stroke=4, stroke_fill=(38, 5, 8))
     d = ImageDraw.Draw(im)
-    d.text((70, 228), "SLOP CLOT  ·  PIXEL HACKER  ·  RED HOODIE  ·  CYAN VISOR  ·  LAPTOP", font=ImageFont.truetype(F_MONO_B, 21), fill=MUTED)
+    d.text((70, 228), "CLOT  ·  PIXEL HACKER  ·  RED HOODIE  ·  CYAN VISOR  ·  LAPTOP", font=ImageFont.truetype(F_MONO_B, 21), fill=MUTED)
     d.line([(64, 274), (W - 64, 274)], fill=(92, 30, 36), width=2)
 
     # hero sprite
@@ -123,7 +123,7 @@ def make_reference_sheet():
     f_call = ImageFont.truetype(F_MONO_B, 22)
     f_body = ImageFont.truetype(F_SANS, 19)
     callouts = [
-        ("RED HOODIE", "Signature slop-red hoodie with dark trim."),
+        ("RED HOODIE", "Signature draccula-red hoodie with dark trim."),
         ("CYAN VISOR", "Two-pixel glowing eyes on a black visor."),
         ("PIXEL LAPTOP", "Closed on the back; open on the lap."),
         ("RED SNEAKERS", "White shoes with red pixel accents."),
@@ -139,7 +139,7 @@ def make_reference_sheet():
     # palette (left bottom, clear of the callout column)
     d.text((70, 742), "PALETTE", font=f_eye, fill=RED)
     swatches = [
-        ("SLOP RED", RED), ("DEEP RED", DEEP_RED), ("PINK", PINK), ("SKIN", SKIN),
+        ("DRACCULA RED", RED), ("DEEP RED", DEEP_RED), ("PINK", PINK), ("SKIN", SKIN),
         ("VISOR", VISOR), ("CYAN", CYAN), ("PANTS", PANTS), ("SHOE", SHOE),
     ]
     sx = 70
@@ -149,7 +149,7 @@ def make_reference_sheet():
         sx += 80
 
     # footer
-    d.text((70, 870), "Reference sheet  ·  front view  ·  original pixel art  ·  SLOP C2", font=ImageFont.truetype(F_MONO, 16), fill=(140, 112, 118))
+    d.text((70, 870), "Reference sheet  ·  front view  ·  original pixel art  ·  DRACCULA", font=ImageFont.truetype(F_MONO, 16), fill=(140, 112, 118))
 
     out = os.path.join(OUT_DIR, "clot-reference-sheet.png")
     im.convert("RGB").save(out)
@@ -173,7 +173,7 @@ def make_portrait():
     d = ImageDraw.Draw(im)
     glow_text(im, (S // 2, 856), "CLOT", ImageFont.truetype(F_NOS, 128), FG, radius=18, stroke=4, stroke_fill=(38, 5, 8))
     d = ImageDraw.Draw(im)
-    d.text((S // 2, 954), "SLOP C2  ·  SLOP CLOT", font=ImageFont.truetype(F_MONO_B, 26), fill=RED, anchor="mm")
+    d.text((S // 2, 954), "DRACCULA  ·  CLOT", font=ImageFont.truetype(F_MONO_B, 26), fill=RED, anchor="mm")
     out = os.path.join(OUT_DIR, "clot-portrait.png")
     im.convert("RGB").save(out)
     return out
@@ -184,7 +184,7 @@ def make_pose_sheet():
     im = background(W, H)
     d = ImageDraw.Draw(im)
     f_eye = ImageFont.truetype(F_MONO_B, 22)
-    d.text((64, 30), "SLOP C2  ·  CLOT POSE SHEET", font=f_eye, fill=RED)
+    d.text((64, 30), "DRACCULA  ·  CLOT POSE SHEET", font=f_eye, fill=RED)
     glow_text(im, (64, 62), "CLOT", ImageFont.truetype(F_NOS, 124), FG, radius=18, anchor="lt", stroke=4, stroke_fill=(38, 5, 8))
     d = ImageDraw.Draw(im)
     d.text((70, 228), "ANIMATION POSES  ·  STAND  /  SIT  /  JUMP  /  CHEER  /  LAND", font=ImageFont.truetype(F_MONO_B, 21), fill=MUTED)

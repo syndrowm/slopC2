@@ -1,13 +1,19 @@
-# SLOP C2 Roadmap
+# DRACCULA Roadmap
 
 ## 0.0.3 — Engagement Operations (in progress)
 
-The goal is to move SLOP C2 from a strong lab/demo C2 to an engagement-ready
+The goal is to move DRACCULA from a strong lab/demo C2 to an engagement-ready
 operator platform.
 
 - [x] **Application-level chunking** — large tasks and results are split into
       `CHUNK` frames and reassembled on the other side. Lifts the KCP
       single-message limit; beacon download and `exec` output cap is now 4 MB.
+- [x] **Blood PIC emitter** — `pic/emit.blood` compiles Blood packages to raw
+      Linux/Windows PIC blobs and manifests without a Python emitter.
+- [x] **Process injection** — `inject <beacon> <pid> <blob>` runs PIC inside a
+      remote process: Linux `ptrace` + remote `mmap`, Windows
+      `CreateRemoteThread`.
+- [x] **Rebrand** — project, UI, docs, and assets renamed to DRACCULA.
 - [ ] **Pivoting** — SOCKS5 proxy and TCP port forwarding through a beacon,
       plus internal port scan.
 - [ ] **Engagement profiles / beacon builder** — per-engagement PSK, server
@@ -36,4 +42,4 @@ operator platform.
 | Version | Theme | Notes |
 |---|---|---|
 | 0.0.2 | PIC release | Blood → raw PIC payloads, memory-only loader, Linux + Windows beacons, web/native UI, release film. |
-| 0.0.3 | Engagement Operations | In progress; chunked transfer landed. |
+| 0.0.3 | Engagement Operations | Chunked transfer, Blood PIC emitter, process injection, DRACCULA rebrand. |

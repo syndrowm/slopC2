@@ -42,7 +42,7 @@ def make(out, subtitle, tagline, logo_size, sub_size):
     d=ImageDraw.Draw(im)
     draw_bat(d,140,150,80,0.8); draw_bat(d,1130,170,95,0.55); draw_bat(d,1060,700,60,0.9); draw_bat(d,200,680,70,0.4)
     # logo in Nosifer with gradient/glow
-    logo=text_layers(['SLOP C2'], F_NOS, logo_size, stroke=10, drips=False)
+    logo=text_layers(['DRACCULA'], F_NOS, logo_size, stroke=10, drips=False)
     # scale to fit width 1080
     if logo.width>1120:
         sc=1120/logo.width

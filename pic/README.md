@@ -9,7 +9,7 @@ manifest format are defined in [`../abi/abi.md`](../abi/abi.md) and
 
 | Path | Purpose |
 |---|---|
-| `emit.py` | CLI that emits a raw blob and manifest for Linux or Windows x86_64. |
+| `emit.blood` | Blood CLI that emits a raw blob and manifest for Linux or Windows x86_64. |
 | `runtime/pic_rt.c` | Freestanding `memcpy`, `memset`, and `memmove` helpers linked only if needed. |
 | `linker/pic.ld` | Linux linker script placing `pic_entry` at address 0. |
 | `examples/hello/` | Reference Blood package exporting `pic_entry`. |
@@ -19,7 +19,7 @@ manifest format are defined in [`../abi/abi.md`](../abi/abi.md) and
 ## Requirements
 
 - Blood 0.0.30 on `PATH` (for example `export PATH="$HOME/.blood/bin:$PATH"`).
-- `clang-19`, `ld.lld-19`, `lld-link-19`, and Python 3.
+- `clang-19`, `ld.lld-19`, `lld-link-19`, and Python 3 for the test harness.
 - For the Windows test: `/usr/lib/wine/wine64` and `kernel32.lib` from xwin
   (`~/.local/xwin/sdk/lib/um/x86_64/kernel32.lib`, or set `XWIN_DIR` or
   `PIC_KERNEL32_LIB`).
@@ -31,10 +31,12 @@ From the repository root:
 ```sh
 export PATH="$HOME/.blood/bin:$PATH"
 
-python3 pic/emit.py --package pic/examples/hello --target linux \
+blood build c2.pic_emit.main -o bin/pic-emit --release
+
+./bin/pic-emit --package pic/examples/hello --target linux \
   --out bin/hello-linux.bin --manifest bin/hello-linux.json
 
-python3 pic/emit.py --package pic/examples/hello --target windows \
+./bin/pic-emit --package pic/examples/hello --target windows \
   --out bin/hello-win.bin --manifest bin/hello-win.json
 ```
 

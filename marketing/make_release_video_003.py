@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Render the SLOP C2 0.0.3 release film.
+"""Render the DRACCULA 0.0.3 release film.
 
 Storyboard (140 BPM London drill/grime score, 12 bars / 20.571 s):
   0.00- 1.20  Halloween disclaimer card
-  1.20- 3.43  SLOP C2 0.0.3 / ENGAGEMENT OPERATIONS title
+  1.20- 3.43  DRACCULA 0.0.3 / ENGAGEMENT OPERATIONS title
   3.43- 6.86  CHUNKED TRANSPORT: 1.2 MB -> 64 KiB CHUNK frames -> KCP -> reassembly
   6.86-10.29  operator upload: 1.2 MB in, 19 chunks, task result
  10.29-13.71  operator download: 1.2 MB out, SHA-256 match
@@ -23,7 +23,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 ASSETS = HERE / "bloodshot" / "assets"
 OUT = ROOT / "media" / "release-0.0.3.mp4"
-AUDIO = ASSETS / "slop_drill_grime.wav"
+AUDIO = ASSETS / "draccula_drill_grime.wav"
 FPS = 30
 DURATION = 20.5714
 W, H = 1920, 1080
@@ -69,7 +69,7 @@ def draw_title(im: Image.Image, t: float, local: float, outro: bool = False) -> 
         mrv.text_center(d, 430, "0.0.3", mrv.font(mrv.F_CREEP, 118), mrv.WHITE, 3, (40, 6, 8))
         mrv.text_center(d, 580, "ENGAGEMENT OPERATIONS", mrv.font(mrv.F_CREEP, 68), (255, 176, 120), 3, (40, 6, 8))
         mrv.text_center(d, 690, "CHUNKED TRANSPORT  ·  LINUX + WINDOWS  ·  BLOOD PIC", mrv.font(mrv.F_BOLD, 34), mrv.FG)
-        mrv.text_center(d, 770, "github.com/syndrowm/slopC2", mrv.font(mrv.F_BOLD, 38), mrv.FG)
+        mrv.text_center(d, 770, "github.com/syndrowm/draccula", mrv.font(mrv.F_BOLD, 38), mrv.FG)
         mrv.text_center(d, 832, "for authorized red-team use only", mrv.font(mrv.F_SANS, 27), mrv.MUTED)
         mrv.dancing_sprite(im, t, 1620, 1030, 0.44)
     else:
@@ -160,7 +160,7 @@ def draw_prompt(d: ImageDraw.ImageDraw, x: int, y: int, text: str, fnt, typed: i
 
 
 def draw_upload(im: Image.Image, t: float, local: float) -> None:
-    d = mrv.draw_terminal(im, "alpha ❯ slop operator  —  127.0.0.1:4401")
+    d = mrv.draw_terminal(im, "alpha ❯ draccula operator  —  127.0.0.1:4401")
     f = mrv.font(mrv.F_MONO, 25)
     fb = mrv.font(mrv.F_MONO_B, 25)
     x, y, lh = 140, 175, 48
@@ -188,7 +188,7 @@ def draw_upload(im: Image.Image, t: float, local: float) -> None:
 
 
 def draw_download(im: Image.Image, t: float, local: float) -> None:
-    d = mrv.draw_terminal(im, "alpha ❯ slop operator  —  127.0.0.1:4401")
+    d = mrv.draw_terminal(im, "alpha ❯ draccula operator  —  127.0.0.1:4401")
     f = mrv.font(mrv.F_MONO, 25)
     fb = mrv.font(mrv.F_MONO_B, 25)
     x, y, lh = 140, 175, 48
@@ -217,7 +217,7 @@ def draw_download(im: Image.Image, t: float, local: float) -> None:
 
 
 def draw_exec(im: Image.Image, t: float, local: float) -> None:
-    d = mrv.draw_terminal(im, "alpha ❯ slop operator  —  127.0.0.1:4401")
+    d = mrv.draw_terminal(im, "alpha ❯ draccula operator  —  127.0.0.1:4401")
     f = mrv.font(mrv.F_MONO, 22)
     fb = mrv.font(mrv.F_MONO_B, 25)
     x, y, lh = 140, 175, 44

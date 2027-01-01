@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Render the SLOP C2 0.0.2 release film.
+"""Render the DRACCULA 0.0.2 release film.
 
 Storyboard (aligned to the 140 BPM dubstep score, 12 bars / 20.571 s):
   0.00- 1.20  Halloween disclaimer card
-  1.20- 3.43  original-style animated SLOP C2 intro (no circle), bats + glow
+  1.20- 3.43  original-style animated DRACCULA intro (no circle), bats + glow
   3.43- 5.63  high-level overview: MEMORY-ONLY PAYLOADS loader pipeline
   5.63- 8.23  hello.blood editor; pixel hacker jumps from line to line
   8.23- 9.43  package.blood editor; sprite jumps from line to line
@@ -27,7 +27,7 @@ ROOT = HERE.parent
 ASSETS = HERE / "bloodshot" / "assets"
 FONTS = ROOT / "media" / "fonts"
 OUT = ROOT / "media" / "release-0.0.2.mp4"
-AUDIO = ASSETS / "slop_dubstep.wav"
+AUDIO = ASSETS / "draccula_dubstep.wav"
 FPS = 30
 DURATION = 20.5714
 W, H = 1920, 1080
@@ -118,7 +118,7 @@ def make_radial_glow(rgb: tuple[int, int, int]) -> Image.Image:
 
 DISC_GLOW = make_radial_glow((255, 70, 20))
 DISC_TEXT = text_layers(["FOR EDUCATIONAL", "PURPOSES ONLY"], F_NOS, 136, stroke=8, drips=False)
-INTRO_LOGO = text_layers(["SLOP C2"], F_NOS, 176, stroke=10, drips=False)
+INTRO_LOGO = text_layers(["DRACCULA"], F_NOS, 176, stroke=10, drips=False)
 MEM_TITLE = text_layers(["MEMORY-ONLY PAYLOADS"], F_CREEP, 104, stroke=6, drips=False)
 
 
@@ -138,7 +138,7 @@ _resized_sprite_cache: dict[tuple[str, int, bool], Image.Image] = {}
 
 def sprite_img(pose: str) -> Image.Image:
     if pose not in _sprite_cache:
-        _sprite_cache[pose] = Image.open(ASSETS / f"slop_sprite_{pose}.png").convert("RGBA")
+        _sprite_cache[pose] = Image.open(ASSETS / f"clot_sprite_{pose}.png").convert("RGBA")
     return _sprite_cache[pose]
 
 
@@ -290,7 +290,7 @@ def draw_original_title(im: Image.Image, t: float, local: float, outro: bool = F
     if outro:
         text_center(d, 520, "0.0.2", font(F_CREEP, 104), WHITE, 3, (40, 6, 8))
         text_center(d, 660, "MEMORY-ONLY PAYLOADS", font(F_CREEP, 68), (255, 176, 120), 3, (40, 6, 8))
-        text_center(d, 780, "github.com/syndrowm/slopC2", font(F_BOLD, 38), FG)
+        text_center(d, 780, "github.com/syndrowm/draccula", font(F_BOLD, 38), FG)
         text_center(d, 842, "for authorized red-team use only", font(F_SANS, 27), MUTED)
         dancing_sprite(im, t, 1620, 1030, 0.44)
     else:
@@ -391,7 +391,7 @@ def draw_editor(
     tokens: list[list[tuple[str, tuple[int, int, int]]]],
     active_tab: str,
 ) -> None:
-    d = draw_window(im, (70, 70, 1850, 1010), f"{filename}  —  SLOP C2 PIC example")
+    d = draw_window(im, (70, 70, 1850, 1010), f"{filename}  —  DRACCULA PIC example")
     # tabs
     tabs = ["hello.blood", "package.blood"]
     tx = 86
@@ -467,16 +467,16 @@ def draw_term_line(d: ImageDraw.ImageDraw, x: int, y: int, text: str, fnt: Image
 
 
 def draw_emit_terminal(im: Image.Image, t: float, local: float) -> None:
-    d = draw_terminal(im, "slopC2  —  pic/emit.py  —  Blood → PIC")
+    d = draw_terminal(im, "draccula  —  pic/emit.blood  —  Blood → PIC")
     f = font(F_MONO, 24)
     fb = font(F_MONO_B, 24)
     x = 140
     y = 170
     lh = 48
     cmds = [
-        ("$ ", "python3 pic/emit.py --package pic/examples/hello --target linux --out hello-linux.bin", OK),
+        ("$ ", "./bin/pic-emit --package pic/examples/hello --target linux --out hello-linux.bin", OK),
         ("", "wrote hello-linux.bin (384 bytes, entry offset 0, x86_64-unknown-linux-musl)", OK),
-        ("$ ", "python3 pic/emit.py --package pic/examples/hello --target windows --out hello-win.bin", OK),
+        ("$ ", "./bin/pic-emit --package pic/examples/hello --target windows --out hello-win.bin", OK),
         ("", "wrote hello-win.bin (412 bytes, entry offset 0, x86_64-pc-windows-msvc)", OK),
     ]
     # schedule: type command 1, output, type command 2, output, then manifest note
@@ -518,7 +518,7 @@ def draw_cli_terminal(
     zoom_dur: float = 0.9,
 ) -> None:
     src = Image.new("RGBA", (W, H), (0, 0, 0, 255))
-    d = draw_terminal(src, "alpha ❯ slop operator  —  127.0.0.1:4301")
+    d = draw_terminal(src, "alpha ❯ draccula operator  —  127.0.0.1:4301")
     f = font(F_MONO, 24)
     fb = font(F_MONO_B, 24)
     x = 140
@@ -526,7 +526,7 @@ def draw_cli_terminal(
     lh = 44
     # operator banner
     d.text((x, y), "╭────────────────────────────────────────────────────╮", font=f, fill=(150, 54, 62))
-    d.text((x, y + lh), "│  SLOP C2  ·  operator console                      │", font=f, fill=RED_TEXT)
+    d.text((x, y + lh), "│  DRACCULA  ·  operator console                      │", font=f, fill=RED_TEXT)
     d.text((x, y + lh * 2), "│  operator: alpha    server: 127.0.0.1:4301          │", font=f, fill=MUTED)
     d.text((x, y + lh * 3), "╰────────────────────────────────────────────────────╯", font=f, fill=(150, 54, 62))
     d.text((x, y + lh * 4), "◆ operator alpha joined", font=f, fill=RED)

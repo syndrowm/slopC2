@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SLOP C2 0.0.3-dev — Chunked transport — multiplayer command &amp; control in Blood</title>
-<meta name="description" content="SLOP C2 0.0.3-dev: multiplayer command &amp; control written in Blood. Application-level CHUNK framing lifts KCP's single-message limit for large uploads, downloads, PIC payloads, and command output. KCP/UDP transport, ChaCha20-Poly1305, operator CLI, web UI, and native GPU console.">
+<title>DRACCULA 0.0.3-dev — Engagement operations — multiplayer command &amp; control in Blood</title>
+<meta name="description" content="DRACCULA 0.0.3-dev: multiplayer command &amp; control written in Blood. Chunked KCP transport, Blood PIC emitter, process injection, Linux + Windows beacons, operator CLI, web UI, and native GPU console.">
 <meta name="theme-color" content="#0d0a0b">
 <meta property="og:type" content="website">
-<meta property="og:title" content="SLOP C2 0.0.3-dev — Chunked transport">
+<meta property="og:title" content="DRACCULA 0.0.3-dev — Chunked transport">
 <meta property="og:description" content="Large tasks and results over KCP: 64 KiB CHUNK frames, 1.2 MB roundtrip verified, 540 KB exec output. KCP-over-UDP teamserver, ChaCha20-Poly1305, and a native Blood operator UI.">
 <meta property="og:image" content="media/poster.png">
 <meta name="twitter:card" content="summary_large_image">
@@ -61,19 +61,20 @@ footer { color:var(--muted); font-size:13px; border-top:1px solid var(--border);
 <body>
 <div class="wrap">
   <header>
-    <h1>SLOP <span>C2</span></h1>
-    <p class="tag">Multiplayer command &amp; control written in Blood. KCP over UDP, ChaCha20-Poly1305, Linux + Windows beacons, native GPU operator UI, raw position-independent payloads, and chunked large-message transport.</p>
+    <h1>DRAC<span>CULA</span></h1>
+    <p class="tag">Multiplayer command &amp; control written in Blood. KCP over UDP, ChaCha20-Poly1305, Linux + Windows beacons, native GPU operator UI, raw position-independent payloads, process injection, and chunked large-message transport.</p>
     <div class="badges">
-      <span class="pill"><b>0.0.3-dev</b> chunked transport</span>
+      <span class="pill"><b>0.0.3-dev</b> engagement operations</span>
       <span class="pill"><b>CHUNK</b> 64 KiB frames</span>
       <span class="pill"><b>BLOOD → PIC</b> raw x86_64</span>
+      <span class="pill"><b>process injection</b> remote PID</span>
       <span class="pill"><b>Linux + Windows</b> beacons</span>
       <span class="pill"><b>KCP/UDP</b> transport</span>
       <span class="pill"><b>ChaCha20-Poly1305</b> wire crypto</span>
-      <span class="pill"><b>484 KB</b> ELF · <b>577 KB</b> PE</span>
+      <span class="pill"><b>490 KB</b> ELF · <b>582 KB</b> PE</span>
       <span class="pill"><b>Blood 0.0.30</b></span>
     </div>
-    <p class="links"><a href="https://github.com/syndrowm/slopC2">GitHub</a> · <a href="https://x.com/syndrowm">@syndrowm on X</a></p>
+    <p class="links"><a href="https://github.com/syndrowm/draccula">GitHub</a> · <a href="https://x.com/syndrowm">@syndrowm on X</a></p>
   </header>
 
   <div class="video-card">
@@ -81,16 +82,18 @@ footer { color:var(--muted); font-size:13px; border-top:1px solid var(--border);
   </div>
 
   <section>
-    <h2>New in 0.0.3 · Chunked transport</h2>
+    <h2>New in 0.0.3 · Engagement operations</h2>
     <div class="cols">
       <div class="card">
         <h3>Large tasks and results over KCP</h3>
-        <p>SLOP C2 0.0.3 splits application messages larger than 64 KiB into ordered <code>CHUNK</code> frames and reassembles them on the other side, lifting KCP's single-message limit for uploads, downloads, PIC payloads, and command output.</p>
+        <p>DRACCULA 0.0.3 splits application messages larger than 64 KiB into ordered <code>CHUNK</code> frames and reassembles them on the other side, lifting KCP's single-message limit for uploads, downloads, PIC payloads, and command output.</p>
         <ul class="feat">
           <li><b>64 KiB CHUNK frames</b> — keyed by transfer ID, reassembled before decoding</li>
           <li><b>1.2 MB roundtrip</b> — upload/download verified with matching SHA-256</li>
           <li><b>540,515-byte exec result</b> — large output returned through chunked results</li>
           <li><b>4 MB transfer cap</b> — beacon download and exec output limit</li>
+          <li><b>Blood PIC emitter</b> — <code>pic/emit.blood</code> builds Linux + Windows blobs without Python</li>
+          <li><b>Process injection</b> — inject PIC into a remote PID (Windows <code>CreateRemoteThread</code>, Linux <code>ptrace</code>)</li>
         </ul>
       </div>
       <div class="card">
@@ -105,7 +108,7 @@ footer { color:var(--muted); font-size:13px; border-top:1px solid var(--border);
     <div class="cols">
       <div class="card">
         <h3>Blood source → raw position-independent code</h3>
-        <p>SLOP C2 0.0.2 compiles Blood source to a flat raw PIC blob for Linux x86_64 and Windows x86_64. The beacon loads the blob in-memory, flips it to executable, and calls the C ABI entry point directly.</p>
+        <p>DRACCULA 0.0.2 compiles Blood source to a flat raw PIC blob for Linux x86_64 and Windows x86_64. The beacon loads the blob in-memory, flips it to executable, and calls the C ABI entry point directly.</p>
         <ul class="feat">
           <li><b>raw x86_64 PIC</b> — flat blob, entry at offset 0</li>
           <li><b>C ABI</b> — <code>int32_t pic_entry(uint8_t *out_ptr, size_t out_len)</code></li>
@@ -120,8 +123,8 @@ footer { color:var(--muted); font-size:13px; border-top:1px solid var(--border);
     </div>
     <div style="margin-top:14px">
 <pre><span class="c"># compile Blood source to a raw x86_64 PIC blob (see pic/ + abi/)</span>
-python3 pic/emit.py --package pic/examples/hello --target linux --out payload-linux.bin
-python3 pic/emit.py --package pic/examples/hello --target windows --out payload-win.bin
+./bin/pic-emit --package pic/examples/hello --target linux --out payload-linux.bin
+./bin/pic-emit --package pic/examples/hello --target windows --out payload-win.bin
 
 <span class="c"># then run it in-memory on a beacon from the operator CLI</span>
 <span class="b">alpha ❯</span> pic <beacon_id> payload-linux.bin
@@ -136,17 +139,17 @@ python3 pic/emit.py --package pic/examples/hello --target windows --out payload-
       <div class="card"><h3>Blood → PIC payloads</h3><p>Compile Blood source to raw position-independent code for Linux and Windows x86_64. The beacon allocates executable memory, copies the blob in, and calls <code>pic_entry</code> — no file written to disk.</p></div>
       <div class="card"><h3>Multi-operator teamserver</h3><p>Authenticated operators share live beacon state, task queue, and event feed. Every task is attributed to the operator who ran it.</p></div>
       <div class="card"><h3>KCP/UDP beacon protocol</h3><p>Reliable ordered UDP with retransmit, fast resend, windowing, and fragmentation. Encrypted per-session envelopes with random nonces.</p></div>
-      <div class="card"><h3>Cross-platform beacons</h3><p>474 KB static stripped musl ELF for Linux and 568 KB PE32+ for Windows. Same KCP/wire protocol; <code>cmd.exe</code>, <code>tasklist</code>, HKCU Run persistence on Windows.</p></div>
+      <div class="card"><h3>Cross-platform beacons</h3><p>490 KB static stripped musl ELF for Linux and 582 KB PE32+ for Windows. Same KCP/wire protocol; <code>cmd.exe</code>, <code>tasklist</code>, HKCU Run persistence on Windows.</p></div>
       <div class="card"><h3>Native Blood UI</h3><p>GPU-rendered operator console built with <code>pkg/ui</code>: beacon sidebar, session actions, framed output, live events.</p></div>
       <div class="card"><h3>Web UI + API</h3><p>Browser console served by the teamserver on <code>:8080</code> for remote operators over the tunnel.</p></div>
-      <div class="card"><h3>Styled operator CLI</h3><p>Colored tables, event icons, framed results, pretty prompt, plus machine-readable one-shot <code>--exec</code> mode, and <code>pic &lt;beacon_id&gt; &lt;local_blob_path&gt;</code> to run PIC payloads.</p></div>
+      <div class="card"><h3>Styled operator CLI</h3><p>Colored tables, event icons, framed results, pretty prompt, plus machine-readable one-shot <code>--exec</code> mode, <code>pic &lt;beacon_id&gt; &lt;local_blob_path&gt;</code> to run PIC payloads, and <code>inject &lt;beacon_id&gt; &lt;pid&gt; &lt;local_blob_path&gt;</code> for remote process injection.</p></div>
     </div>
   </section>
 
   <section>
     <h2>Architecture</h2>
     <div class="arch">
-      <div class="box"><h3>Beacon (Linux + Windows)</h3><ul><li>KCP session over UDP/4000</li><li>ChaCha20-Poly1305 envelopes</li><li>exec / ls / cat / upload / download</li><li>sysinfo / ps / netstat / env</li><li>pic — in-memory raw x86_64 PIC loader</li><li>sleep + jitter / persist / exit</li><li>static ELF + PE32+ builds</li></ul></div>
+      <div class="box"><h3>Beacon (Linux + Windows)</h3><ul><li>KCP session over UDP/4000</li><li>ChaCha20-Poly1305 envelopes</li><li>exec / ls / cat / upload / download</li><li>sysinfo / ps / netstat / env</li><li>pic — in-memory raw x86_64 PIC loader</li><li>inject — remote-process PIC injection</li><li>sleep + jitter / persist / exit</li><li>static ELF + PE32+ builds</li></ul></div>
       <div class="box"><h3>Teamserver</h3><ul><li>UDP 4000 — KCP beacons</li><li>TCP 4001 — operator line API</li><li>HTTP 8080 — web UI + JSON API</li><li>Task queue, events, operator auth</li><li>Beacon recovery after restart</li></ul></div>
       <div class="box"><h3>Operators</h3><ul><li>Native <code>bin/c2ui</code> (pkg/ui)</li><li>Browser UI at <code>:8080</code></li><li>CLI <code>bin/operator</code></li><li>Multiple concurrent sessions</li><li>Shared live event feed</li></ul></div>
     </div>
@@ -169,7 +172,10 @@ python3 pic/emit.py --package pic/examples/hello --target windows --out payload-
   --user alpha --pass alphapass
 
 <span class="c"># run a raw PIC blob in-memory on a beacon</span>
-<span class="b">alpha ❯</span> pic &lt;beacon_id&gt; payload-linux.bin</pre>
+<span class="b">alpha ❯</span> pic &lt;beacon_id&gt; payload-linux.bin
+
+<span class="c"># inject a raw PIC blob into a remote process</span>
+<span class="b">alpha ❯</span> inject &lt;beacon_id&gt; &lt;pid&gt; payload-linux.bin</pre>
       </div>
       <div>
 <pre><span class="c"># beacon (single static binary)</span>
@@ -182,6 +188,7 @@ blood build c2.server.main   -o bin/server   --release
 blood build c2.operator.main -o bin/operator --release
 blood build c2.beacon.main   -o bin/beacon   --release \
   --target x86_64-unknown-linux-musl
+blood build c2.pic_emit.main -o bin/pic-emit --release
 scripts/build-windows.sh   <span class="c"># -> bin/beacon.exe</span>
 cd native-ui &amp;&amp; BLOOD_CC=$HOME/.local/bin/wgpu-clang \
   blood build c2ui.main -o ../bin/c2ui --release</pre>
@@ -206,7 +213,7 @@ arch: x86_64
 id: uid=0(root) gid=0(root) groups=0(root)</pre>
   </section>
 
-  <footer>SLOP C2 0.0.3-dev · built with Blood 0.0.30 · <a href="https://github.com/syndrowm/slopC2#readme">README</a> · <a href="https://x.com/syndrowm">@syndrowm</a> · for authorized red-team use only</footer>
+  <footer>DRACCULA 0.0.3-dev · built with Blood 0.0.30 · <a href="https://github.com/syndrowm/draccula#readme">README</a> · <a href="https://x.com/syndrowm">@syndrowm</a> · for authorized red-team use only</footer>
 </div>
 </body>
 </html>

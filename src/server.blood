@@ -122,6 +122,7 @@ fn op_from_name(s: str) -> u8 {
         "cat" => c2.msg.OP_CAT,
         "env" => c2.msg.OP_ENV,
         "pic" => c2.msg.OP_PIC,
+        "inject" => c2.msg.OP_INJECT,
         _ => parse_u64_or(s, 0u64).to_u8(),
     }
 }
@@ -854,7 +855,7 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.os.Errno } {
         let psk = arg_value(args, "--psk", "blood-c2-lab-psk-2026")
         let users_path = arg_value(args, "--users", "ops.txt")
         let users = load_users(users_path)
-        let index_html = std.sys.Fs.read_text("web/index.html") catch { _ => "<h1>SLOP C2</h1><p>web/index.html not found</p>" }
+        let index_html = std.sys.Fs.read_text("web/index.html") catch { _ => "<h1>DRACCULA</h1><p>web/index.html not found</p>" }
 
         let udp_addr = std.sys.SocketAddr.parse("0.0.0.0:$udp_port")?
         let udp_fd = std.sys.bind_udp(udp_addr)?

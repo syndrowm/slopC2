@@ -43,6 +43,27 @@ test "pic op mapping and binary arg roundtrip" {
     }
 }
 
+test "inject op mapping and binary arg roundtrip" {
+    assert c2.msg.OP_INJECT == 14u8
+    assert c2.msg.op_name(c2.msg.OP_INJECT) == "inject"
+    let pid = std.bytes.of_str("1234")
+    let blob = [0x48u8, 0x31u8, 0xc0u8, 0xccu8]
+    let t = c2.msg.TaskMsg { task_id: 10u64, op: c2.msg.OP_INJECT, arg1: pid, arg2: blob.to_vec() }
+    let enc = c2.msg.encode_task(t)
+    let dec = c2.msg.decode(move enc)
+    assert dec.is_some()
+    match dec.unwrap_or(c2.msg.Message.Poll(0u64)) {
+        c2.msg.Message.Task(x) => {
+            assert x.op == c2.msg.OP_INJECT
+            assert x.arg1.to_str()? == "1234"
+            assert x.arg2.len() == 4
+            assert x.arg2[0] == 0x48u8
+            assert x.arg2[3] == 0xccu8
+        },
+        _ => assert false,
+    }
+}
+
 test "hello roundtrip" {
     let h = c2.msg.Hello { beacon_id: 7u64, hostname: "h", username: "u", os: "linux", arch: "x86_64", pid: 99u32, ips: "10.0.0.1", info: "ok", sleep_ms: 5000u32, jitter: 20u8 }
     let enc = c2.msg.encode_hello(h)

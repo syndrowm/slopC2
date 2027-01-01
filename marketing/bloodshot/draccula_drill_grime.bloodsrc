@@ -1,12 +1,12 @@
-/// `slop_drill_grime`: 12-bar (`20.571 s` @ `140 BPM`) London drill/grime score for the
-/// SLOP C2 0.0.3 release film. Half-time drill claps and sliding 808s meet syncopated grime
-/// kicks, 16th hats, icy FM stabs and a 56% MPC swing pocket. Renders `target/slop_drill_grime.wav`
+/// `draccula_drill_grime`: 12-bar (`20.571 s` @ `140 BPM`) London drill/grime score for the
+/// DRACCULA 0.0.3 release film. Half-time drill claps and sliding 808s meet syncopated grime
+/// kicks, 16th hats, icy FM stabs and a 56% MPC swing pocket. Renders `target/draccula_drill_grime.wav`
 /// (`48 kHz` 24-bit stereo).
-namespace sounds_examples.slop_drill_grime
+namespace sounds_examples.draccula_drill_grime
 
 priv fn ms(x: f64) -> u64 { sounds.ms_to_ns(x) }
 
-priv fn compose_slop_drill_grime() -> sounds.Score {
+priv fn compose_draccula_drill_grime() -> sounds.Score {
     let g = sounds.Groove.mpc(140.0, 56.0).with_humanize_ms(0.8).with_seed(0x51_0F_30_03u64)
     let key = sounds.Key.minor(7u8) // G minor: London dark, icy and spacious
     let grid = g.grid
@@ -118,6 +118,6 @@ priv fn compose_slop_drill_grime() -> sounds.Score {
 
 pub fn main() -> u8 {
     provide { std.sys.SystemFs, std.sys.SystemEnv, std.sys.SystemStdio, std.sys.Clock.Live } {
-        sounds_examples.runner.render_example("slop_drill_grime", "target/slop_drill_grime.wav", compose_slop_drill_grime())
+        sounds_examples.runner.render_example("draccula_drill_grime", "target/draccula_drill_grime.wav", compose_draccula_drill_grime())
     }
 }

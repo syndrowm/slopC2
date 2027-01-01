@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://slopc2.invalid/abi/pic-manifest-v1.schema.json",
-  "title": "SLOP C2 PIC manifest v1",
+  "$id": "https://draccula.invalid/abi/pic-manifest-v1.schema.json",
+  "title": "DRACCULA PIC manifest v1",
   "description": "Metadata emitted alongside a raw Blood PIC payload blob.",
   "type": "object",
   "additionalProperties": false,
@@ -17,7 +17,7 @@
   ],
   "properties": {
     "schema": {
-      "const": "slopc2.pic.manifest.v1"
+      "const": "draccula.pic.manifest.v1"
     },
     "abi_version": {
       "const": 1

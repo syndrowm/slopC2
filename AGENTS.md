@@ -1,10 +1,10 @@
 # AGENTS.md
 
-Developer notes for working in the SLOP C2 repository. Keep this file free of deployment-specific hosts, credentials, and lab details.
+Developer notes for working in the DRACCULA repository. Keep this file free of deployment-specific hosts, credentials, and lab details.
 
 ## Project
 
-SLOP C2 is a multiplayer command-and-control teamserver and beacon suite written in **Blood 0.0.30**. Current release: **0.0.2 "PIC release"**; **0.0.3 "Engagement Operations"** is in development (application-level chunking has landed; see `docs/roadmap.md`).
+DRACCULA is a multiplayer command-and-control teamserver and beacon suite written in **Blood 0.0.30**. Current release: **0.0.2 "PIC release"**; **0.0.3 "Engagement Operations"** is in development (application-level chunking, the Blood PIC emitter, and process injection have landed; see `docs/roadmap.md`).
 
 - **Teamserver:** KCP over UDP for beacons, TCP line protocol for operators, HTTP JSON API + web UI.
 - **Beacons:** static Linux x86_64 musl ELF and Windows x86_64 MSVC PE; same KCP/wire protocol, plus an in-memory raw PIC loader.
@@ -25,9 +25,9 @@ The repo is intentionally small and dependency-light. Keep changes boring, cross
 | `src/server.blood` | Teamserver event loop, beacon handling, operator TCP API, HTTP API. |
 | `src/web.blood` | Minimal HTTP request/response helpers used by the teamserver. |
 | `src/beacon.blood` | Beacon implementation, task execution, persistence, platform branches. |
-| `src/operator.blood` | Operator CLI (interactive and `--exec`), including `pic <beacon_id> <local_blob_path>`. |
+| `src/operator.blood` | Operator CLI (interactive and `--exec`), including `pic <beacon_id> <local_blob_path>` and `inject <beacon_id> <pid> <local_blob_path>`. |
 | `src/*_tests.blood` | Blood unit tests for KCP, messages, wire, and HTTP helpers. |
-| `pic/` | PIC emitter (`pic/emit.py`) and package: Blood source → raw flat x86_64 PIC blob (linker script, freestanding runtime, hello-world example, tests). |
+| `pic/` | PIC emitter (`pic/emit.blood`) and package: Blood source → raw flat x86_64 PIC blob (linker script, freestanding runtime, hello-world example, tests). |
 | `abi/` | Shared PIC ABI contract: flat raw blob, entry at offset 0, `pic_entry(out_ptr, out_len)`. |
 | `native-ui/` | Native `pkg/ui` operator console; talks to the teamserver HTTP API. |
 | `web/index.html` | Browser operator UI served by the teamserver. |
@@ -49,14 +49,16 @@ blood test
 blood build c2.server.main   -o bin/server   --release
 blood build c2.operator.main -o bin/operator --release
 blood build c2.beacon.main   -o bin/beacon   --release --target x86_64-unknown-linux-musl
+blood build c2.pic_emit.main -o bin/pic-emit --release
 scripts/build-windows.sh
 ```
 
 - `blood test` runs the `src/*_tests.blood` suites. Run it after protocol or parsing changes.
 - `blood check <file>` is useful for fast syntax/type checks while editing.
 - The Linux beacon is a static musl build; verify with `file bin/beacon`.
-- PIC payloads are emitted from Blood source by `pic/emit.py` and linked against the flat-blob ABI in `abi/` (entry at offset 0). Example: `python3 pic/emit.py --package pic/examples/hello --target linux --out payload-linux.bin` (or `--target windows`). Keep the hello example and both target outputs in sync with the ABI; the hello-world payload prints `hello from Blood PIC`.
+- PIC payloads are emitted from Blood source by `pic/emit.blood` and linked against the flat-blob ABI in `abi/` (entry at offset 0). Example: `./bin/pic-emit --package pic/examples/hello --target linux --out payload-linux.bin` (or `--target windows`). Keep the hello example and both target outputs in sync with the ABI; the hello-world payload prints `hello from Blood PIC`.
 - The beacon PIC loader receives the blob as a `pic` task, allocates RW memory, copies the blob, flips it RX, calls `pic_entry` indirectly, and returns up to 64 KiB of output.
+- Process injection: `inject` tasks carry a target PID and a raw flat blob. Linux uses `ptrace` + remote `mmap` + a trampoline and restores the target registers; Windows uses `OpenProcess` / `VirtualAllocEx` / `WriteProcessMemory` / `CreateRemoteThread`. Keep both paths building for their targets.
 - Windows build requires `clang-19`/`lld-19` and the `xwin` MSVC/SDK libraries plus the wrapper described in `README.md`.
 - Native UI build (Linux) requires Clang 19+, wgpu-native v29, Vulkan, and Wayland/XCB/FreeType/HarfBuzz/Fontconfig dev packages:
 
@@ -82,7 +84,7 @@ If you change KCP, wire, or message formats, update the server, beacon, operator
 ## Platform notes
 
 - Supported beacon targets are Linux x86_64 (static musl) and Windows x86_64 (MSVC PE).
-- `src/beacon.blood` has platform branches for shell execution, process listing, network info, persistence, and the PIC loader (`mmap`/`mprotect` on Linux, `VirtualAlloc`/`VirtualProtect` on Windows). Test Windows-specific branches carefully; Linux builds must not regress.
+- `src/beacon.blood` has platform branches for shell execution, process listing, network info, persistence, the PIC loader (`mmap`/`mprotect` on Linux, `VirtualAlloc`/`VirtualProtect` on Windows), and process injection (`ptrace`/`/proc/<pid>/mem` on Linux, `CreateRemoteThread` on Windows). Test Windows-specific branches carefully; Linux builds must not regress.
 - PIC payload targets are Linux x86_64 and Windows x86_64; blobs are raw flat code with entry at offset 0 and no ELF/PE headers.
 - The native UI is Linux-targeted in this repo and uses `pkg/ui`; do not add heavy dependencies to the core server/beacon.
 
@@ -91,7 +93,7 @@ If you change KCP, wire, or message formats, update the server, beacon, operator
 - `web/index.html` is the operator UI served by the teamserver on `:8080`; it is separate from the public landing page.
 - Root `index.html` is the GitHub Pages landing page. It must use relative paths into `media/` and the root favicon files. `.nojekyll` must remain present.
 - `media/` contains committed demo videos, `release-0.0.2.mp4` and `release-0.0.3.mp4` (20.6 s release films), poster/title cards, `pic-release.png` / `release-0.0.3.png` release cards, and bundled OFL fonts.
-- `marketing/` contains the generators (`make_cards.py`, `make_sprite.py`, `sprite_anim.py`, `make_disclaimer.py`, `disclaimer_card.py`, `make_favicon.py`, `make_pic_card.py`, `make_clot_refs.py`, `make_clot_gif.py`, `make_release_video.py`, `make_release_video_003.py`), plus `bloodshot/` (release film sprite/audio assets, blood-sound scores `slop_dubstep.bloodsrc` and `slop_drill_grime.bloodsrc`, and render notes). The score sources use a `.bloodsrc` extension so the Blood workspace loader does not treat them as project package sources. Re-running generators overwrites tracked media; inspect `git diff` and commit intentional asset changes only.
+- `marketing/` contains the generators (`make_cards.py`, `make_sprite.py`, `sprite_anim.py`, `make_disclaimer.py`, `disclaimer_card.py`, `make_favicon.py`, `make_pic_card.py`, `make_clot_refs.py`, `make_clot_gif.py`, `make_release_video.py`, `make_release_video_003.py`), plus `bloodshot/` (release film sprite/audio assets, blood-sound scores `draccula_dubstep.bloodsrc` and `draccula_drill_grime.bloodsrc`, and render notes). The score sources use a `.bloodsrc` extension so the Blood workspace loader does not treat them as project package sources. Re-running generators overwrites tracked media; inspect `git diff` and commit intentional asset changes only.
 - Keep `README.md` and `AGENTS.md` free of lab-specific IPs, hostnames, account credentials, and deployment notes.
 
 ## Git workflow
@@ -104,4 +106,4 @@ If you change KCP, wire, or message formats, update the server, beacon, operator
 
 ## Security and scope
 
-Use SLOP C2 only on systems you own or have explicit written authorization to test. Do not add real secrets, live target data, or deployment-specific identifiers to the repository.
+Use DRACCULA only on systems you own or have explicit written authorization to test. Do not add real secrets, live target data, or deployment-specific identifiers to the repository.

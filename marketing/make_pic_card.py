@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate media/pic-release.png: Twitter card for SLOP C2 0.0.2 "PIC release"."""
+"""Generate media/pic-release.png: Twitter card for DRACCULA 0.0.2 "PIC release"."""
 import math
 import os
 
@@ -133,11 +133,11 @@ def main():
 
     # eyebrow
     f_eye = ImageFont.truetype(F_MONO_B, 22)
-    d.text((W // 2, 62), "SLOP C2 0.0.2  \u00b7  PIC RELEASE", font=f_eye, fill=RED, anchor="mm")
+    d.text((W // 2, 62), "DRACCULA 0.0.2  \u00b7  PIC RELEASE", font=f_eye, fill=RED, anchor="mm")
 
     # headline
     f_head = ImageFont.truetype(F_NOS, 92)
-    glow_text(im, (W // 2, 152), "SLOP C2 0.0.2", f_head, FG, (255, 40, 20), 20,
+    glow_text(im, (W // 2, 152), "DRACCULA 0.0.2", f_head, FG, (255, 40, 20), 20,
               stroke=3, stroke_fill=(40, 6, 8))
 
     # BLOOD -> PIC (Creepster has no arrow glyph; compose the wordmark with a drawn arrow)

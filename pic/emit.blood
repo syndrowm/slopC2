@@ -1,0 +1,582 @@
+// Blood PIC emitter: compile a Blood package to a raw flat position-independent
+// code (PIC) blob for Linux or Windows x86_64.
+namespace c2.pic_emit
+
+const SYMBOL: str = "pic_entry"
+const ABI_VERSION: u64 = 1u64
+const MANIFEST_SCHEMA: str = "draccula.pic.manifest.v1"
+
+pub struct EmitError {
+    pub message: str,
+}
+
+struct Section {
+    name: str,
+    typ: u32,
+    flags: u64,
+    addr: u64,
+    offset: u64,
+    size: u64,
+    link: u32,
+    entsize: u64,
+}
+
+struct PeSection {
+    name: str,
+    vsize: u64,
+    vaddr: u64,
+    rawsize: u64,
+    rawptr: u64,
+}
+
+fn arg_value(args: Vec<str>, name: str, fallback: str) -> str {
+    for i in 0..args.len() {
+        if args[i] == name && i + 1 < args.len() {
+            return args[i + 1].clone()
+        }
+    }
+    fallback.clone()
+}
+
+fn has_arg(args: Vec<str>, name: str) -> bool {
+    for a in args {
+        if a == name { return true }
+    }
+    false
+}
+
+fn u16_le(data: [u8], off: u64) -> u16 {
+    if off + 2 > data.len() { return 0u16 }
+    data[off].to_u16() | (data[off + 1].to_u16() << 8)
+}
+
+fn u32_le(data: [u8], off: u64) -> u32 {
+    if off + 4 > data.len() { return 0u32 }
+    data[off].to_u32()
+        | (data[off + 1].to_u32() << 8)
+        | (data[off + 2].to_u32() << 16)
+        | (data[off + 3].to_u32() << 24)
+}
+
+fn u64_le(data: [u8], off: u64) -> u64 {
+    if off + 8 > data.len() { return 0u64 }
+    let v: u64 = 0
+    for i in 0..8 {
+        v = v | (data[off + i].to_u64() << (i * 8))
+    }
+    v
+}
+
+fn cstr_at(data: [u8], off: u64, max_end: u64) -> str {
+    let end = off
+    while end < max_end && end < data.len() && data[end] != 0u8 {
+        end += 1
+    }
+    if end <= off { return "".clone() }
+    let bs = data[off..end].to_vec()
+    std.text.from_utf8(bs) catch { _ => "" }
+}
+
+fn run_checked(program: str, args: Vec<str>, cwd: str) -> std.sys.Output needs { std.sys.Process } fails { EmitError } {
+    let cmd = std.sys.command(program)
+    for a in args {
+        std.sys.arg(mut cmd, a)
+    }
+    if cwd.len() > 0 {
+        std.sys.in_dir(mut cmd, cwd)
+    }
+    std.sys.timeout(mut cmd, 120_000_000_000u64)
+    let out: std.sys.Output = try {
+        std.sys.Process.run_status(cmd)?
+    } catch { _ => {
+        fail EmitError { message: "failed to run $program" }
+    } }
+    match out.status {
+        std.sys.Exit.Code { code } => if code != 0 {
+            let detail = if out.stderr.len() > 0 { out.stderr.clone() } else { out.stdout.clone() }
+            fail EmitError { message: "command failed ($code): $program\n$detail" }
+        },
+        std.sys.Exit.Signal { number } => fail EmitError { message: "command killed by signal $number: $program" },
+        std.sys.Exit.Unknown => fail EmitError { message: "command failed: $program" },
+    }
+    out
+}
+
+fn package_entry(package: str) -> str needs { std.sys.Fs } fails { EmitError } {
+    let manifest = std.path.join(package, "package.blood")
+    let text: str = try {
+        std.sys.Fs.read_text(manifest)?
+    } catch { _ => {
+        fail EmitError { message: "missing package manifest: $manifest" }
+    } }
+    for line in text.lines() {
+        let t = line.trim()
+        if t.starts_with("entry:") {
+            let rest = t[6..].trim()
+            let parts = rest.split("\"")
+            if parts.len() >= 2 {
+                return parts[1].clone()
+            }
+        }
+    }
+    fail EmitError { message: "no entry found in $manifest" }
+}
+
+fn patch_target_cpu(text: str) -> str {
+    let needle = "\"target-cpu\"=\""
+    let b = std.bytes.Bytes.with_capacity(text.len() + 32)
+    let i: u64 = 0
+    let found = false
+    while i < text.len() {
+        let pos_opt: Option<u64> = try { .Some(text.find_from(needle, i)?) } catch { _ => .None }
+        match pos_opt {
+            .Some(pos) => {
+                b.push_str(text[i..pos + needle.len()])
+                b.push_str("x86-64\"")
+                let j = pos + needle.len()
+                while j < text.len() && text.byte(j) != '"' {
+                    j += 1
+                }
+                if j < text.len() { j += 1 }
+                i = j
+                found = true
+            },
+            .None => {
+                b.push_str(text[i..])
+                i = text.len()
+            },
+        }
+    }
+    let out = b.to_str() catch { _ => text.clone() }
+    if found { return out }
+    let attr = "attributes #0 = {"
+    let pos_opt: Option<u64> = try { .Some(out.find(attr)?) } catch { _ => .None }
+    match pos_opt {
+        .Some(pos) => {
+            let nb = std.bytes.Bytes.with_capacity(out.len() + 32)
+            nb.push_str(out[0..pos + attr.len()])
+            nb.push_str(" \"target-cpu\"=\"x86-64\"")
+            nb.push_str(out[pos + attr.len()..])
+            nb.to_str() catch { _ => out }
+        },
+        .None => out,
+    }
+}
+
+fn find_shard(ir_dir: str, work: str) -> str needs { std.sys.Fs } fails { EmitError } {
+    let entries: Vec<std.sys.DirEntry> = try {
+        std.sys.Fs.list(ir_dir)?
+    } catch { _ => {
+        fail EmitError { message: "cannot list IR directory: $ir_dir" }
+    } }
+    let shard = ""
+    let count: u64 = 0
+    for e in entries {
+        if e.name.ends_with(".ll") {
+            let path = std.path.join(ir_dir, e.name)
+            let text: str = try { std.sys.Fs.read_text(path)? } catch { _ => "" }
+            if text.contains("define hidden ccc i32 @pic_entry") {
+                shard = path.clone()
+                count += 1
+            }
+        }
+    }
+    if count != 1u64 {
+        fail EmitError { message: "expected exactly one shard defining pic_entry, found $count" }
+    }
+    let text: str = try {
+        std.sys.Fs.read_text(shard)?
+    } catch { _ => {
+        fail EmitError { message: "cannot read shard: $shard" }
+    } }
+    let patched = patch_target_cpu(text)
+    let out = std.path.join(work, "pic_shard.ll")
+    try {
+        std.sys.Fs.write(out, std.bytes.of_str(patched))?
+    } catch { _ => {
+        fail EmitError { message: "cannot write patched shard: $out" }
+    } }
+    out
+}
+
+fn emit_ir(package: str, entry: str, triple: str, ir_dir: str, work: str) -> str needs { std.sys.Fs, std.sys.Process } fails { EmitError } {
+    try {
+        std.sys.Fs.make_dir_all(ir_dir)?
+    } catch { _ => {
+        fail EmitError { message: "cannot create IR directory: $ir_dir" }
+    } }
+    let args = Vec.new<str>()
+    args.push("build")
+    args.push(entry.clone())
+    args.push("--emit")
+    args.push("ir")
+    args.push("--release")
+    args.push("--target")
+    args.push(triple.clone())
+    args.push("-o")
+    args.push(ir_dir.clone())
+    let _ = run_checked("blood", args, package)?
+    find_shard(ir_dir, work)?
+}
+
+fn compile_objects(shard_ll: str, triple: str, work: str, pic_dir: str) -> (str, str) needs { std.sys.Process } fails { EmitError } {
+    let shard_o = std.path.join(work, "shard.o")
+    let rt_o = std.path.join(work, "pic_rt.o")
+    let common = Vec.new<str>()
+    common.push("-ffunction-sections")
+    common.push("-fdata-sections")
+    common.push("-fno-stack-protector")
+    common.push("-fno-builtin")
+    common.push("-fno-asynchronous-unwind-tables")
+    common.push("-fno-unwind-tables")
+    common.push("-Wno-override-module")
+    common.push("--target=$triple")
+
+    let sargs = Vec.new<str>()
+    sargs.push("-c")
+    sargs.push(shard_ll.clone())
+    sargs.push("-o")
+    sargs.push(shard_o.clone())
+    sargs.push("-O3")
+    for a in common { sargs.push(a.clone()) }
+    let _ = run_checked("clang-19", sargs, "")?
+
+    let runtime = std.path.join(std.path.join(pic_dir, "runtime"), "pic_rt.c")
+    let rargs = Vec.new<str>()
+    rargs.push("-c")
+    rargs.push(runtime)
+    rargs.push("-o")
+    rargs.push(rt_o.clone())
+    rargs.push("-O2")
+    rargs.push("-ffreestanding")
+    for a in common { rargs.push(a.clone()) }
+    let _ = run_checked("clang-19", rargs, "")?
+    (shard_o, rt_o)
+}
+
+fn link_linux(shard_o: str, rt_o: str, work: str, pic_dir: str) -> str needs { std.sys.Process } fails { EmitError } {
+    let linker = std.path.join(std.path.join(pic_dir, "linker"), "pic.ld")
+    let elf = std.path.join(work, "payload.elf")
+    let args = Vec.new<str>()
+    args.push("-T")
+    args.push(linker)
+    args.push("--gc-sections")
+    args.push("--no-undefined")
+    args.push("--build-id=none")
+    args.push("-z")
+    args.push("noexecstack")
+    args.push("-o")
+    args.push(elf.clone())
+    args.push(shard_o.clone())
+    args.push(rt_o.clone())
+    let _ = run_checked("ld.lld-19", args, "")?
+    elf
+}
+
+fn link_windows(shard_o: str, rt_o: str, work: str) -> str needs { std.sys.Process } fails { EmitError } {
+    let pe = std.path.join(work, "payload.exe")
+    let args = Vec.new<str>()
+    args.push("/nologo")
+    args.push("/machine:x64")
+    args.push("/entry:pic_entry")
+    args.push("/nodefaultlib")
+    args.push("/subsystem:console")
+    args.push("/merge:.rdata=.text")
+    args.push("/opt:ref")
+    args.push("/out:$pe")
+    args.push(shard_o.clone())
+    args.push(rt_o.clone())
+    let _ = run_checked("lld-link-19", args, "")?
+    pe
+}
+
+fn extract_elf(path: str) -> (Vec<u8>, u64) needs { std.sys.Fs } fails { EmitError } {
+    let data: Vec<u8> = try {
+        std.sys.Fs.read(path)?
+    } catch { _ => {
+        fail EmitError { message: "cannot read ELF: $path" }
+    } }
+    if data.len() < 64 || data[0] != 0x7fu8 || data[1] != 69u8 || data[2] != 76u8 || data[3] != 70u8 || data[4] != 2u8 || data[5] != 1u8 {
+        fail EmitError { message: "$path is not a 64-bit little-endian ELF" }
+    }
+    let shoff = u64_le(data.view_of(), 0x28)
+    let shentsize = u16_le(data.view_of(), 0x3A).to_u64()
+    let shnum = u16_le(data.view_of(), 0x3C).to_u64()
+    let shstrndx = u16_le(data.view_of(), 0x3E).to_u64()
+    if shentsize != 64u64 || shnum == 0u64 {
+        fail EmitError { message: "$path has an unsupported section header table" }
+    }
+    let sections = Vec.new<Section>()
+    for i in 0..shnum {
+        let off = shoff + i * shentsize
+        if off + 64 > data.len() {
+            fail EmitError { message: "$path has a truncated section header table" }
+        }
+        let s = Section {
+            name: "".clone(),
+            typ: u32_le(data.view_of(), off + 4),
+            flags: u64_le(data.view_of(), off + 8),
+            addr: u64_le(data.view_of(), off + 16),
+            offset: u64_le(data.view_of(), off + 24),
+            size: u64_le(data.view_of(), off + 32),
+            link: u32_le(data.view_of(), off + 40),
+            entsize: u64_le(data.view_of(), off + 56),
+        }
+        sections.push(s)
+    }
+    if shstrndx >= sections.len() {
+        fail EmitError { message: "$path has an invalid section string table" }
+    }
+    let shstr_off = sections[shstrndx].offset
+    let shstr_size = sections[shstrndx].size
+    let shstr_end = shstr_off + shstr_size
+    for i in 0..sections.len() {
+        let noff = u32_le(data.view_of(), shoff + i * shentsize).to_u64()
+        let name = cstr_at(data.view_of(), shstr_off + noff, shstr_end)
+        sections[i].name = name.clone()
+        if sections[i].typ == 4u32 || sections[i].typ == 9u32 || name.starts_with(".rel") {
+            fail EmitError { message: "linked ELF still contains relocations" }
+        }
+        if sections[i].typ == 6u32 || name == ".dynamic" {
+            fail EmitError { message: "linked ELF contains dynamic linking metadata" }
+        }
+    }
+    let image_end: u64 = 0
+    let initialized = Vec.new<u64>()
+    for i in 0..sections.len() {
+        let s = sections[i]
+        if (s.flags & 2u64) != 0u64 && s.typ != 8u32 && s.size > 0u64 {
+            let end = s.addr + s.size
+            if end > image_end { image_end = end }
+            initialized.push(i)
+        }
+    }
+    if initialized.len() == 0u64 {
+        fail EmitError { message: "linked ELF has no allocated sections" }
+    }
+    let symtab_opt: Option<u64> = .None
+    for i in 0..sections.len() {
+        if sections[i].typ == 2u32 { symtab_opt = .Some(i) }
+    }
+    let entry_opt: Option<u64> = .None
+    if symtab_opt is .Some(si) {
+        let symtab = sections[si]
+        if symtab.link >= sections.len() {
+            fail EmitError { message: "linked ELF has an invalid symbol table link" }
+        }
+        let strtab = sections[symtab.link]
+        let str_end = strtab.offset + strtab.size
+        let entsize = if symtab.entsize > 0u64 { symtab.entsize } else { 24u64 }
+        let off = symtab.offset
+        while off + entsize <= symtab.offset + symtab.size && off + 24 <= data.len() {
+            let st_name = u32_le(data.view_of(), off).to_u64()
+            let st_shndx = u16_le(data.view_of(), off + 6)
+            let st_value = u64_le(data.view_of(), off + 8)
+            let name = cstr_at(data.view_of(), strtab.offset + st_name, str_end)
+            if st_shndx == 0u16 && name.len() > 0 {
+                fail EmitError { message: "linked ELF has undefined symbol: $name" }
+            }
+            if name == SYMBOL {
+                entry_opt = .Some(st_value)
+            }
+            off += entsize
+        }
+    }
+    let entry_offset: u64 = match entry_opt {
+        .Some(v) => v,
+        .None => fail EmitError { message: "linked ELF does not define $SYMBOL" },
+    }
+    if entry_offset != 0u64 {
+        fail EmitError { message: "$SYMBOL is at offset $entry_offset, expected 0" }
+    }
+    let image = Vec.filled<u8>(image_end, 0u8)
+    for si in initialized {
+        let s = sections[si]
+        if s.offset + s.size > data.len() {
+            fail EmitError { message: "linked ELF section extends beyond file" }
+        }
+        for j in 0..s.size {
+            image[s.addr + j] = data[s.offset + j]
+        }
+    }
+    (image, 0u64)
+}
+
+fn extract_pe(path: str) -> (Vec<u8>, u64) needs { std.sys.Fs } fails { EmitError } {
+    let data: Vec<u8> = try {
+        std.sys.Fs.read(path)?
+    } catch { _ => {
+        fail EmitError { message: "cannot read PE: $path" }
+    } }
+    if data.len() < 0x40 || data[0] != 77u8 || data[1] != 90u8 {
+        fail EmitError { message: "$path is not a PE image" }
+    }
+    let pe_off = u32_le(data.view_of(), 0x3C).to_u64()
+    if pe_off + 24 > data.len() || data[pe_off] != 80u8 || data[pe_off + 1] != 69u8 || data[pe_off + 2] != 0u8 || data[pe_off + 3] != 0u8 {
+        fail EmitError { message: "$path has no PE signature" }
+    }
+    let coff = pe_off + 4u64
+    let nsections = u16_le(data.view_of(), coff + 2).to_u64()
+    let opt_size = u16_le(data.view_of(), coff + 16).to_u64()
+    let opt = coff + 20u64
+    if opt + 20 > data.len() || u16_le(data.view_of(), opt) != 0x20Bu16 {
+        fail EmitError { message: "$path is not a PE32+ image" }
+    }
+    let entry_rva = u32_le(data.view_of(), opt + 16).to_u64()
+    let sections_off = opt + opt_size
+    let sections = Vec.new<PeSection>()
+    for i in 0..nsections {
+        let off = sections_off + i * 40u64
+        if off + 40 > data.len() {
+            fail EmitError { message: "$path has a truncated PE section table" }
+        }
+        let name = cstr_at(data.view_of(), off, off + 8)
+        let s = PeSection {
+            name: name.clone(),
+            vsize: u32_le(data.view_of(), off + 8).to_u64(),
+            vaddr: u32_le(data.view_of(), off + 12).to_u64(),
+            rawsize: u32_le(data.view_of(), off + 16).to_u64(),
+            rawptr: u32_le(data.view_of(), off + 20).to_u64(),
+        }
+        sections.push(s)
+    }
+    let text_opt: Option<u64> = .None
+    for i in 0..sections.len() {
+        if sections[i].name == ".text" { text_opt = .Some(i) }
+        if sections[i].name == ".reloc" && sections[i].vsize > 0u64 {
+            fail EmitError { message: "PE image has base relocations; blob is not position independent" }
+        }
+    }
+    let ti: u64 = match text_opt {
+        .Some(i) => i,
+        .None => fail EmitError { message: "PE image has no .text section" },
+    }
+    let tvaddr = sections[ti].vaddr
+    let tvsize = sections[ti].vsize
+    let trawsize = sections[ti].rawsize
+    let trawptr = sections[ti].rawptr
+    let span = if tvsize > trawsize { tvsize } else { trawsize }
+    if !(entry_rva >= tvaddr && entry_rva < tvaddr + span) {
+        fail EmitError { message: "PE entry RVA is outside .text" }
+    }
+    let entry_offset = entry_rva - tvaddr
+    if entry_offset != 0u64 {
+        fail EmitError { message: "$SYMBOL is at offset $entry_offset, expected 0" }
+    }
+    let size = if tvsize > 0u64 { tvsize } else { trawsize }
+    let size = if size < trawsize { size } else { trawsize }
+    if trawptr + size > data.len() {
+        fail EmitError { message: "PE .text section extends beyond the file" }
+    }
+    let blob = data[trawptr..trawptr + size].to_vec()
+    (blob, entry_offset)
+}
+
+fn ensure_parent(path: str) needs { std.sys.Fs } fails { EmitError } {
+    let parent_opt: Option<str> = try { .Some(std.path.parent(path)?) } catch { _ => .None }
+    match parent_opt {
+        .Some(p) => {
+            if p.len() > 0 {
+                try {
+                    std.sys.Fs.make_dir_all(p)?
+                } catch { _ => {
+                    fail EmitError { message: "cannot create output directory: $p" }
+                } }
+            }
+        },
+        .None => { },
+    }
+}
+
+fn remove_tree(path: str) needs { std.sys.Process } {
+    let cmd = if std.os.windows() { std.sys.command("cmd.exe") } else { std.sys.command("rm") }
+    if std.os.windows() {
+        std.sys.arg(mut cmd, "/C")
+        std.sys.arg(mut cmd, "rmdir")
+        std.sys.arg(mut cmd, "/S")
+        std.sys.arg(mut cmd, "/Q")
+        std.sys.arg(mut cmd, path)
+    } else {
+        std.sys.arg(mut cmd, "-rf")
+        std.sys.arg(mut cmd, path)
+    }
+    let _ = std.sys.Process.run_status(cmd) catch { _ => return }
+}
+
+fn emit(package: str, target: str, out: str, manifest: str, work_arg: str, pic_dir: str) -> (u64, str, str, u64) needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { EmitError } {
+    let triple = if target == "linux" {
+        "x86_64-unknown-linux-musl".clone()
+    } else if target == "windows" {
+        "x86_64-pc-windows-msvc".clone()
+    } else {
+        fail EmitError { message: "unsupported target: $target" }
+    }
+    let entry = package_entry(package)?
+    let pid = std.sys.Process.pid()
+    let temp = work_arg.len() == 0
+    let work = if temp { "/tmp/draccula-pic-$pid".clone() } else { work_arg.clone() }
+    try {
+        std.sys.Fs.make_dir_all(work)?
+    } catch { _ => {
+        fail EmitError { message: "cannot create work directory: $work" }
+    } }
+    let ir_dir = std.path.join(work, "ir")
+    let shard = emit_ir(package, entry, triple, ir_dir, work)?
+    let (shard_o, rt_o) = compile_objects(shard, triple, work, pic_dir)?
+    let blob_and_entry: (Vec<u8>, u64) = if target == "linux" {
+        let artifact = link_linux(shard_o, rt_o, work, pic_dir)?
+        extract_elf(artifact)?
+    } else {
+        let artifact = link_windows(shard_o, rt_o, work)?
+        extract_pe(artifact)?
+    }
+    let blob = blob_and_entry.0
+    let entry_offset = blob_and_entry.1
+    ensure_parent(out)?
+    try {
+        std.sys.Fs.write(out, blob)?
+    } catch { _ => {
+        fail EmitError { message: "cannot write output: $out" }
+    } }
+    let digest = std.enc.hex_str(std.crypto.sha256(blob.view_of()))
+    let manifest_json = "{\n  \"schema\": \"$MANIFEST_SCHEMA\",\n  \"abi_version\": $ABI_VERSION,\n  \"target\": \"$triple\",\n  \"platform\": \"$target\",\n  \"symbol\": \"$SYMBOL\",\n  \"entry_offset\": $entry_offset,\n  \"size\": ${blob.len()},\n  \"sha256\": \"$digest\"\n}\n"
+    if manifest.len() > 0 {
+        ensure_parent(manifest)?
+        try {
+            std.sys.write_text(manifest, manifest_json)?
+        } catch { _ => {
+            fail EmitError { message: "cannot write manifest: $manifest" }
+        } }
+    }
+    if temp { remove_tree(work) }
+    (blob.len(), digest, triple, entry_offset)
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        let package = arg_value(args, "--package", "")
+        let target = arg_value(args, "--target", "")
+        let out = arg_value(args, "--out", "")
+        let manifest = arg_value(args, "--manifest", "")
+        let work_dir = arg_value(args, "--work-dir", "")
+        let pic_dir = arg_value(args, "--pic-dir", "pic")
+        if package.len() == 0 || target.len() == 0 || out.len() == 0 {
+            let _ = std.sys.Stdio.write_out("usage: pic-emit --package DIR --target linux|windows --out FILE [--manifest FILE] [--work-dir DIR] [--pic-dir DIR]\n") catch { _ => () }
+            return 2u8
+        }
+        let result: Option<(u64, str, str, u64)> = try {
+            .Some(emit(package, target, out, manifest, work_dir, pic_dir)?)
+        } catch { err => {
+            let _ = std.sys.Stdio.write_out("pic-emit: error: ${err.message}\n") catch { _ => () }
+            .None
+        } }
+        match result {
+            .Some(info) => {
+                let _ = std.sys.Stdio.write_out("wrote $out (${info.0} bytes, sha256 ${info.1}, entry offset ${info.3}, target ${info.2})\n") catch { _ => () }
+                0u8
+            },
+            .None => 1u8,
+        }
+    }
+}

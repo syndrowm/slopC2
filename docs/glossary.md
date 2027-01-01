@@ -1,13 +1,13 @@
-# SLOP C2 Glossary
+# DRACCULA Glossary
 
-Terms used across the SLOP C2 codebase, docs, UI, and release media.
+Terms used across the DRACCULA codebase, docs, UI, and release media.
 
 ## Brand and lore
 
 | Term | Meaning |
 |---|---|
-| **SLOP C2** | The project: a multiplayer command-and-control teamserver and beacon suite written in Blood. |
-| **Clot** | The SLOP C2 pixel-hacker mascot. Full name **Slop Clot**. A red-hoodie, visor-wearing hacker with a laptop; named for a blood clot and the messy, chaotic “slop” aesthetic. Appears in the release films, favicon, and reference sheets. |
+| **DRACCULA** | The project: a multiplayer command-and-control teamserver and beacon suite written in Blood. |
+| **Clot** | The DRACCULA pixel-hacker mascot. A red-hoodie, visor-wearing hacker with a laptop; named for a blood clot. Appears in the release films, favicon, and reference sheets. |
 | **Hemostat** | Optional name for the teamserver/control plane. A hemostat is a surgical clamp used to control bleeding — a blood-and-control pun. Not a required component name; “teamserver” is the neutral technical term. |
 
 ## Architecture
@@ -45,14 +45,17 @@ Terms used across the SLOP C2 codebase, docs, UI, and release media.
 
 | Term | Meaning |
 |---|---|
-| **PIC** | Position-independent code. In SLOP C2, a raw flat x86_64 blob with no ELF/PE headers, no imports, and entry at offset 0. |
+| **PIC** | Position-independent code. In DRACCULA, a raw flat x86_64 blob with no ELF/PE headers, no imports, and entry at offset 0. |
 | **Blood PIC** | The `pic/` toolchain that compiles Blood source to a raw flat PIC blob for Linux or Windows. |
-| **PIC emitter** | `pic/emit.py`: turns a Blood package into a raw flat PIC blob using the freestanding runtime and linker script. |
+| **PIC emitter** | `pic/emit.blood`: turns a Blood package into a raw flat PIC blob using the freestanding runtime and linker script. |
 | **Flat blob** | A headerless raw binary containing position-independent machine code and data. Loaded directly into memory. |
 | **`pic_entry`** | The PIC ABI entry point: `int32_t pic_entry(uint8_t *out_ptr, size_t out_len)`. Writes output into the buffer and returns the byte count. |
 | **PIC loader** | Beacon code that allocates RW memory, copies the blob, changes protection to RX, calls `pic_entry` indirectly, copies the output, and frees the memory. Nothing is written to disk. |
-| **BOF / COFF** | Beacon Object File / Common Object File Format. A Windows tradecraft payload format used by Cobalt Strike-style loaders. SLOP C2 does not currently load BOFs; PIC is its native memory-only payload path. |
-| **Loader** | Code that maps or invokes a payload in memory. SLOP C2's current loader is the beacon PIC loader. |
+| **Process injection** | Running a PIC payload inside another live process. Linux attaches with `ptrace`, maps RWX memory in the target, calls a trampoline with an aligned scratch stack, and restores registers. Windows uses `OpenProcess` / `VirtualAllocEx` / `WriteProcessMemory` / `CreateRemoteThread`. |
+| **Inject** | Operator task/op (`inject <beacon> <pid> <blob>`) that asks a beacon to run a PIC blob inside a remote process. |
+| **Trampoline** | Small injected stub that sets up the `pic_entry(out_ptr, out_len)` call inside the target process and traps back to the debugger/loader. |
+| **BOF / COFF** | Beacon Object File / Common Object File Format. A Windows tradecraft payload format used by Cobalt Strike-style loaders. DRACCULA does not currently load BOFs; PIC is its native memory-only payload path. |
+| **Loader** | Code that maps or invokes a payload in memory. DRACCULA's current loader is the beacon PIC loader. |
 
 ## Engagement and operations
 

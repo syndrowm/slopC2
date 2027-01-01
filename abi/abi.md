@@ -1,7 +1,7 @@
 # Blood PIC ABI (version 1)
 
 This document defines the contract between a Blood PIC payload blob and the
-loader that executes it (for example the SLOP C2 beacon).
+loader that executes it (for example the DRACCULA beacon).
 
 ## Blob contract
 
@@ -54,7 +54,7 @@ Each emitted blob is accompanied by a JSON manifest conforming to
 
 | Field | Type | Description |
 |---|---|---|
-| `schema` | string | Always `"slopc2.pic.manifest.v1"`. |
+| `schema` | string | Always `"draccula.pic.manifest.v1"`. |
 | `abi_version` | integer | PIC ABI version, currently `1`. |
 | `target` | string | Target triple used to build the blob. |
 | `platform` | string | `"linux"` or `"windows"`. |

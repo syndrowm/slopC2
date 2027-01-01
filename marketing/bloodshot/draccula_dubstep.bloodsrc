@@ -1,12 +1,12 @@
-/// `slop_dubstep`: 12-bar (`20.571 s` @ `140 BPM`) heavy-bass dubstep score for the
-/// SLOP C2 0.0.2 release film. Two drops land at bar 3 (3.429 s) and bar 9 (13.714 s):
+/// `draccula_dubstep`: 12-bar (`20.571 s` @ `140 BPM`) heavy-bass dubstep score for the
+/// DRACCULA 0.0.2 release film. Two drops land at bar 3 (3.429 s) and bar 9 (13.714 s):
 /// half-time kick/clap, 16th hats, step-locked Reese wobble, sub-heavy drops, tension
-/// risers, and a filtered FM lead. Renders `target/slop_dubstep.wav` (`48 kHz` 24-bit stereo).
-namespace sounds_examples.slop_dubstep
+/// risers, and a filtered FM lead. Renders `target/draccula_dubstep.wav` (`48 kHz` 24-bit stereo).
+namespace sounds_examples.draccula_dubstep
 
 priv fn ms(x: f64) -> u64 { sounds.ms_to_ns(x) }
 
-priv fn compose_slop_dubstep() -> sounds.Score {
+priv fn compose_draccula_dubstep() -> sounds.Score {
     let g = sounds.Groove.straight(140.0).with_humanize_ms(0.8).with_seed(0x51_0F_D0_02u64)
     let key = sounds.Key.d_minor()
     let grid = g.grid
@@ -127,6 +127,6 @@ priv fn compose_slop_dubstep() -> sounds.Score {
 
 pub fn main() -> u8 {
     provide { std.sys.SystemFs, std.sys.SystemEnv, std.sys.SystemStdio, std.sys.Clock.Live } {
-        sounds_examples.runner.render_example("slop_dubstep", "target/slop_dubstep.wav", compose_slop_dubstep())
+        sounds_examples.runner.render_example("draccula_dubstep", "target/draccula_dubstep.wav", compose_draccula_dubstep())
     }
 }
