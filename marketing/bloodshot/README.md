@@ -8,14 +8,17 @@ Final output: [`media/release-0.0.2.mp4`](../../media/release-0.0.2.mp4) — 20.
 - 0.00–1.20 s: `FOR EDUCATIONAL PURPOSES ONLY` Halloween disclaimer card.
 - 1.20–3.43 s: original-style animated `SLOP C2` intro (orange Nosifer logo,
   bats, red radial glow, no circle) announcing `0.0.2` and memory-only payloads.
-- 3.43–8.10 s: editor view of `pic/examples/hello` — `hello.blood` and
-  `package.blood`; the pixel hacker jumps from line to line.
-- 8.10–10.50 s: terminal build: `pic/emit.py` emits Linux (384 B) and Windows
+- 3.43–5.63 s: high-level overview of the memory-only payload loader (RW
+  allocate → copy → RX protect → indirect `pic_entry` call → free).
+- 5.63–8.23 s: editor view of `pic/examples/hello` — `hello.blood`; the pixel
+  hacker jumps from line to line.
+- 8.23–9.43 s: editor view of `package.blood`; the pixel hacker jumps from line
+  to line.
+- 9.43–11.83 s: terminal build: `pic/emit.py` emits Linux (384 B) and Windows
   (412 B) raw PIC blobs.
-- 10.50–13.71 s: real operator CLI recording — `alpha ❯ pic <beacon> hello-linux.bin`,
-  queued task, and the `hello from Blood PIC` result.
-- 13.71–17.14 s: drop: memory-only loader pipeline (RW allocate → copy → RX
-  protect → indirect `pic_entry` call → free) and CLI result; sprite dances.
+- 11.83–17.14 s: real operator CLI recording — `alpha ❯ pic <beacon> hello-linux.bin`,
+  queued task, and the `hello from Blood PIC` result; the result lingers for a
+  second and the frame zooms in on the output.
 - 17.14–20.57 s: original-style outro with repo link and legal line.
 
 ## Assets and generators

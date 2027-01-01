@@ -4,11 +4,12 @@
 Storyboard (aligned to the 140 BPM dubstep score, 12 bars / 20.571 s):
   0.00- 1.20  Halloween disclaimer card
   1.20- 3.43  original-style animated SLOP C2 intro (no circle), bats + glow
-  3.43- 6.90  hello.blood editor; pixel hacker jumps from line to line
-  6.90- 8.10  package.blood editor; sprite jumps from line to line
-  8.10-10.50  build terminal: Blood -> raw PIC blobs (Linux + Windows)
- 10.50-13.71  real operator CLI recording: pic <beacon> hello-linux.bin
- 13.71-17.14  drop: MEMORY-ONLY PAYLOADS pipeline + CLI result, sprite dancing
+  3.43- 5.63  high-level overview: MEMORY-ONLY PAYLOADS loader pipeline
+  5.63- 8.23  hello.blood editor; pixel hacker jumps from line to line
+  8.23- 9.43  package.blood editor; sprite jumps from line to line
+  9.43-11.83  build terminal: Blood -> raw PIC blobs (Linux + Windows)
+ 11.83-17.14  real operator CLI recording: pic <beacon> hello-linux.bin;
+              result lingers 1 s, then zooms in on the output
  17.14-20.57  original-style outro
 """
 from __future__ import annotations
@@ -30,6 +31,14 @@ AUDIO = ASSETS / "slop_dubstep.wav"
 FPS = 30
 DURATION = 20.5714
 W, H = 1920, 1080
+
+DISCLAIMER_END = 1.2
+TITLE_END = 3.4286
+MEMORY_END = 5.6286
+HELLO_END = 8.2286
+PACKAGE_END = 9.4286
+EMIT_END = 11.8286
+CLI_END = 17.1429
 
 sys.path.insert(0, str(HERE))
 from disclaimer_card import BG as HORROR_BG, draw_bat, text_layers  # noqa: E402
@@ -500,8 +509,16 @@ def draw_emit_terminal(im: Image.Image, t: float, local: float) -> None:
     dancing_sprite(im, t, 1710, 1000, 0.38)
 
 
-def draw_cli_terminal(im: Image.Image, t: float, local: float, start: float, result_reveal: float) -> None:
-    d = draw_terminal(im, "alpha ❯ slop operator  —  127.0.0.1:4301")
+def draw_cli_terminal(
+    im: Image.Image,
+    t: float,
+    local: float,
+    result_reveal: float = 3.0,
+    zoom_start: float = 4.0,
+    zoom_dur: float = 0.9,
+) -> None:
+    src = Image.new("RGBA", (W, H), (0, 0, 0, 255))
+    d = draw_terminal(src, "alpha ❯ slop operator  —  127.0.0.1:4301")
     f = font(F_MONO, 24)
     fb = font(F_MONO_B, 24)
     x = 140
@@ -527,12 +544,22 @@ def draw_cli_terminal(im: Image.Image, t: float, local: float, start: float, res
         d.text((x, cy + lh * 2), "▶ task 1 3385218263862899004 pic by alpha", font=f, fill=RED_TEXT)
     if local >= 2.15:
         d.text((x, cy + lh * 3), "waiting for result ...", font=f, fill=(140, 118, 124))
-    # result appears just before the drop, then the drop cuts to the loader visual
-    if t >= result_reveal:
+    # result appears, lingers for a second, then the frame zooms in on the output
+    if local >= result_reveal:
         d.text((x, cy + lh * 4 + 10), "✔ result 1 3385218263862899004 pic 0 21", font=fb, fill=OK)
         d.text((x, cy + lh * 5 + 20), "┌─ result #1  ·  status 0  ·  21 B", font=f, fill=MUTED)
         d.text((x + 40, cy + lh * 6 + 30), "hello from Blood PIC", font=fb, fill=OK)
-    # sprite dancing on bottom edge
+    zt = clamp01((local - zoom_start) / zoom_dur)
+    if zt > 0.0:
+        zoom = 1.0 + 0.75 * ease_out(zt)
+        cw = W / zoom
+        ch = H / zoom
+        focus_x, focus_y = 520.0, 690.0
+        x0 = min(max(0.0, focus_x - cw / 2.0), W - cw)
+        y0 = min(max(0.0, focus_y - ch / 2.0), H - ch)
+        src = src.resize((W, H), Image.Resampling.LANCZOS, box=(x0, y0, x0 + cw, y0 + ch))
+    im.alpha_composite(src)
+    # sprite stays full-frame and keeps dancing on the bottom edge
     dancing_sprite(im, t, 1700, 1000, 0.40)
 
 
@@ -594,28 +621,28 @@ def draw_memory_section(im: Image.Image, t: float, local: float) -> None:
 
 def draw_frame(im: Image.Image, t: float) -> None:
     # timeline
-    if t < 1.2:
+    if t < DISCLAIMER_END:
         draw_disclaimer(im, t)
         return
-    if t < 3.4286:
-        draw_original_title(im, t, t - 1.2, outro=False)
+    if t < TITLE_END:
+        draw_original_title(im, t, t - DISCLAIMER_END, outro=False)
         return
-    if t < 6.9:
-        draw_editor(im, t, t - 3.4286, "hello.blood", HELLO_TOKENS, "hello.blood")
+    if t < MEMORY_END:
+        draw_memory_section(im, t, t - TITLE_END)
         return
-    if t < 8.1:
-        draw_editor(im, t, t - 6.9, "package.blood", PKG_TOKENS, "package.blood")
+    if t < HELLO_END:
+        draw_editor(im, t, t - MEMORY_END, "hello.blood", HELLO_TOKENS, "hello.blood")
         return
-    if t < 10.5:
-        draw_emit_terminal(im, t, t - 8.1)
+    if t < PACKAGE_END:
+        draw_editor(im, t, t - HELLO_END, "package.blood", PKG_TOKENS, "package.blood")
         return
-    if t < 13.7143:
-        draw_cli_terminal(im, t, t - 10.5, 10.5, 13.45)
+    if t < EMIT_END:
+        draw_emit_terminal(im, t, t - PACKAGE_END)
         return
-    if t < 17.1429:
-        draw_memory_section(im, t, t - 13.7143)
+    if t < CLI_END:
+        draw_cli_terminal(im, t, t - EMIT_END)
         return
-    draw_original_title(im, t, t - 17.1429, outro=True)
+    draw_original_title(im, t, t - CLI_END, outro=True)
 
 
 def main() -> int:

@@ -20,7 +20,7 @@
 
 [![Watch the 0.0.2 release film](media/pic-release.png)](media/release-0.0.2.mp4)
 
-- **0.0.2 release film** — 20.6 s, 1920×1080, 30 fps. Original-style animated intro, hello-world Blood editor (the pixel hacker jumps line to line), real operator CLI PIC run, and the memory-only payload loader; heavy-bass 140 BPM dubstep with two drops (blood-sound score). Source: [`marketing/make_release_video.py`](marketing/make_release_video.py) and [`marketing/bloodshot/slop_dubstep.blood`](marketing/bloodshot/slop_dubstep.blood).
+- **0.0.2 release film** — 20.6 s, 1920×1080, 30 fps. Original-style animated intro, memory-only payload overview, hello-world Blood editor (the pixel hacker jumps line to line), PIC build/emit, and a real operator CLI PIC run that lingers and zooms in on the output; heavy-bass 140 BPM dubstep with two drops (blood-sound score). Source: [`marketing/make_release_video.py`](marketing/make_release_video.py) and [`marketing/bloodshot/slop_dubstep.blood`](marketing/bloodshot/slop_dubstep.blood).
 
 ## PIC release (0.0.2)
 
