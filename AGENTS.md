@@ -87,7 +87,7 @@ If you change KCP, wire, or message formats, update the server, beacon, operator
 - `web/index.html` is the operator UI served by the teamserver on `:8080`; it is separate from the public landing page.
 - Root `index.html` is the GitHub Pages landing page. It must use relative paths into `media/` and the root favicon files. `.nojekyll` must remain present.
 - `media/` contains committed demo videos, `release-0.0.2.mp4` (20.6 s release film), poster/title cards, `pic-release.png` (1600×900 PIC release card), and bundled OFL fonts.
-- `marketing/` contains the generators (`make_dubstep.py`, `make_cards.py`, `make_sprite.py`, `sprite_anim.py`, `make_disclaimer.py`, `disclaimer_card.py`, `make_favicon.py`, `make_pic_card.py`, `make_release_video.py`), plus `bloodshot/` (release film sprite/audio assets and render notes). Re-running them overwrites tracked media; inspect `git diff` and commit intentional asset changes only.
+- `marketing/` contains the generators (`make_cards.py`, `make_sprite.py`, `sprite_anim.py`, `make_disclaimer.py`, `disclaimer_card.py`, `make_favicon.py`, `make_pic_card.py`, `make_release_video.py`), plus `bloodshot/` (release film sprite/audio assets, the blood-sound score `slop_dubstep.blood`, and render notes). Re-running them overwrites tracked media; inspect `git diff` and commit intentional asset changes only.
 - Keep `README.md` and `AGENTS.md` free of lab-specific IPs, hostnames, account credentials, and deployment notes.
 
 ## Git workflow

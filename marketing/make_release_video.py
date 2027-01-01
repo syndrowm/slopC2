@@ -633,7 +633,7 @@ def main() -> int:
         "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
         "-i", str(audio),
         *enc,
-        "-pix_fmt", "yuv420p", "-filter:a", "volume=-4.8dB", "-c:a", "aac", "-b:a", "256k",
+        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "256k",
         "-shortest", "-movflags", "+faststart", str(out),
     ]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
