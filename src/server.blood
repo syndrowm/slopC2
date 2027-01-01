@@ -675,6 +675,18 @@ fn handle_http(method: str, path: str, query: str, body: Vec<u8>, users: Vec<(st
     if method == "GET" && (path == "/" || path == "/index.html") {
         return (c2.web.response(200, "text/html; charset=utf-8", std.bytes.of_str(index_html)), nid)
     }
+    if method == "GET" && (path == "/media/fonts/Creepster-Regular.ttf" || path == "/media/fonts/Nosifer-Regular.ttf") {
+        let fp = if path == "/media/fonts/Creepster-Regular.ttf" {
+            "media/fonts/Creepster-Regular.ttf".clone()
+        } else {
+            "media/fonts/Nosifer-Regular.ttf".clone()
+        }
+        let data = std.sys.Fs.read(fp) catch { _ => Vec.new<u8>() }
+        if data.len() > 0 {
+            return (c2.web.response(200, "font/ttf", data), nid)
+        }
+        return (c2.web.json_response(404, "{\"error\":\"font_not_found\"}"), nid)
+    }
     if method == "POST" && path == "/api/login" {
         let body_s = body.to_str() catch { _ => "" }
         let req_opt: Option<c2.web.LoginBody> = try { .Some(std.json.decode<c2.web.LoginBody>(body_s)?) } catch { _ => .None }

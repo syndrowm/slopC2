@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DRACCULA</title>
 <style>
+@font-face { font-family:'Creepster'; src:url('../media/fonts/Creepster-Regular.ttf') format('truetype'); }
+@font-face { font-family:'Nosifer'; src:url('../media/fonts/Nosifer-Regular.ttf') format('truetype'); }
 :root { --bg:#0d0a0b; --panel:#151012; --panel2:#1e1417; --border:#3a2429; --fg:#d7e0ee; --muted:#7f8ea8; --accent:#ff4d4d; --ok:#38d39f; --warn:#f5b942; --err:#ff5c72; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 * { box-sizing:border-box; }
 body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; }
@@ -20,13 +22,15 @@ a { color:var(--accent); }
 #login { min-height:100vh; display:flex; align-items:center; justify-content:center; }
 .card { background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:20px; }
 #login .card { width:340px; }
-#login h1 { margin:0 0 4px; font-size:26px; letter-spacing:1px; font-family:'Creepster','Nosifer',cursive; font-weight:400; }
+#login h1 { margin:0 0 4px; font-size:26px; letter-spacing:1px; font-family:'Creepster','Nosifer',cursive; font-weight:400; color:var(--fg); }
+#login h1 span { color:var(--accent); }
 .sub { color:var(--muted); font-size:12px; margin-bottom:16px; }
 .field { display:flex; flex-direction:column; gap:4px; margin-bottom:10px; }
 .field label { color:var(--muted); font-size:12px; }
 .err { color:var(--err); font-size:12px; min-height:16px; margin-top:6px; }
 header { display:flex; align-items:center; gap:14px; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--border); }
-header h1 { font-size:20px; margin:0; letter-spacing:1px; font-family:'Creepster','Nosifer',cursive; font-weight:400; }
+header h1 { font-size:20px; margin:0; letter-spacing:1px; font-family:'Creepster','Nosifer',cursive; font-weight:400; color:var(--fg); }
+header h1 span { color:var(--accent); }
 header .spacer { flex:1; }
 .pill { font-size:12px; padding:2px 8px; border-radius:999px; border:1px solid var(--border); color:var(--muted); }
 .pill.ok { color:var(--ok); border-color:#1f5c47; }
@@ -70,7 +74,7 @@ td.state { white-space:nowrap; }
 
 <div id="login">
   <form class="card" id="loginForm">
-    <h1>DRACCULA</h1>
+    <h1>DRA<span>CC</span>ULA</h1>
     <div class="sub">KCP/UDP teamserver · operator console</div>
     <div class="field"><label>Operator</label><input id="user" type="text" autocomplete="username" value="alpha" required></div>
     <div class="field"><label>Password</label><input id="pass" type="password" autocomplete="current-password" required></div>
@@ -81,7 +85,7 @@ td.state { white-space:nowrap; }
 
 <div id="app" class="hidden">
   <header>
-    <h1>DRACCULA</h1>
+    <h1>DRA<span>CC</span>ULA</h1>
     <span class="pill" id="who"></span>
     <span class="pill ok" id="connState">live</span>
     <span class="spacer"></span>
