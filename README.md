@@ -22,9 +22,9 @@
 
 [![Watch the 0.0.3 release film](media/release-0.0.3.png)](media/release-0.0.3.mp4)
 
-[![Watch the 0.0.2 release film](media/pic-release.png)](media/release-0.0.2.mp4)
+[![Watch the 0.0.2 release film](media/poster.png)](media/release-0.0.2.mp4)
 
-[![Watch the DRACCULA demo](media/poster.png)](media/demo.mp4)
+[![Watch the DRACCULA demo](media/demo-poster.png)](media/demo.mp4)
 
 - **0.0.4 release film** — 20.6 s, 1920×1080, 30 fps. 0.0.3 SLOP C2 gets stomped by the 0.0.4 DRACCULA logo, then Blood PIC emitter, modular process injection (`pic/modules/inject`), operator CLI injection, module manifest/source editors, 0.0.4 feature recap, and Clot mascot, with an original 140 BPM industrial groove-metal score from blood-sound. Source: [`marketing/make_release_video_004.py`](marketing/make_release_video_004.py) and [`marketing/bloodshot/draccula_metal.bloodsrc`](marketing/bloodshot/draccula_metal.bloodsrc).
 - **0.0.3 release film** — 20.6 s, 1920×1080, 30 fps. Chunked transport overview (1.2 MB → 64 KiB CHUNK frames → KCP → reassembled), operator upload/download with SHA-256 match, 540,515-byte exec result, Clot mascot, and the 140 BPM London drill/grime score. Source: [`marketing/make_release_video_003.py`](marketing/make_release_video_003.py) and [`marketing/bloodshot/draccula_drill_grime.bloodsrc`](marketing/bloodshot/draccula_drill_grime.bloodsrc).
