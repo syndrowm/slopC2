@@ -20,7 +20,7 @@
 
 [![Watch the 0.0.2 release film](media/pic-release.png)](media/release-0.0.2.mp4)
 
-- **0.0.2 release film** — 9.6 s, 1920×1080, 60 fps. Bloodshot 3D + blood-sound dark Reese score; the pixel hacker powers up into a Super Saiyan 3D hero. Source: [`marketing/bloodshot/`](marketing/bloodshot/).
+- **0.0.2 release film** — 19.2 s, 1920×1080, 30 fps. Jump-cut demo of hello world in Blood and the implant PIC loader, with the pixel hacker hopping across panels and powering up into an anime Super Saiyan. Soundtrack by blood-sound (`bgrep_dark_sub` dark Reese dubstep, two drops). Source: [`marketing/bloodshot/`](marketing/bloodshot/).
 
 ## PIC release (0.0.2)
 

@@ -1,17 +1,18 @@
-/// SLOP C2 0.0.2 PIC release film. Red/black motion card with a pixel hacker
-/// powering up into a Super Saiyan 3D hero and Blood PIC hello-world terminals.
+/// SLOP C2 0.0.2 PIC release film. Jump-cut demo: hello world in Blood,
+/// implant PIC load/exec, sprite hacker hopping, and a Super Saiyan anime drop.
 namespace bloodshot.slop_release
 
 priv const BG: ui.Color = ui.Color.srgb(8u8, 3u8, 5u8, 1.0)
 priv const PANEL: ui.Color = ui.Color.srgb(18u8, 12u8, 13u8, 1.0)
-priv const BORDER: ui.Color = ui.Color.srgb(90u8, 32u8, 38u8, 1.0)
+priv const BORDER: ui.Color = ui.Color.srgb(100u8, 36u8, 42u8, 1.0)
 priv const RED: ui.Color = ui.Color.srgb(255u8, 77u8, 77u8, 1.0)
-priv const RED_TEXT: ui.Color = ui.Color.srgb(255u8, 150u8, 150u8, 1.0)
+priv const RED_TEXT: ui.Color = ui.Color.srgb(255u8, 155u8, 155u8, 1.0)
 priv const RED_DEEP: ui.Color = ui.Color.srgb(190u8, 24u8, 32u8, 1.0)
 priv const FG: ui.Color = ui.Color.srgb(240u8, 221u8, 224u8, 1.0)
 priv const MUTED: ui.Color = ui.Color.srgb(205u8, 185u8, 190u8, 1.0)
 priv const OK: ui.Color = ui.Color.srgb(56u8, 211u8, 159u8, 1.0)
 priv const GOLD: ui.Color = ui.Color.srgb(255u8, 214u8, 84u8, 1.0)
+priv const CYAN: ui.Color = ui.Color.srgb(120u8, 245u8, 255u8, 1.0)
 
 priv const F_NOS: u8 = 20u8
 priv const F_CREEP: u8 = 21u8
@@ -45,90 +46,144 @@ priv fn line(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, k
     })
 }
 
+priv fn sprite(mut stage: bloodshot.Stage, slot: u32, cx: f32, cy: f32, scale: f32, alpha: f32) {
+    if alpha <= 0.001 { return }
+    let w = 150.0 * scale
+    let h = 178.0 * scale
+    stage.image(slot, ui.Rect.new(cx - w * 0.5, cy - h * 0.5, w, h), alpha)
+}
+
+priv fn hop(t: u64, hz: f32, amp: f32) -> f32 {
+    std.f32.abs(std.f32.sin(bloodshot.secs(t) * hz)) * amp
+}
+
 priv fn draw_frame(t: u64, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
     let g = grid()
     let root_st = v.style(ui.Style { bg: .Some(BG) })
     v.stack("root", ui.Box { style: root_st, w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
-        let glow_a = 0.10 + 0.04 * bloodshot.ramp(t, g.beat_ns(8), bloodshot.ms(400))
-        let _ = bloodshot.draw_panel(mut v, "glow", ui.Rect.new(0.0, 0.0, 960.0, 540.0), bloodshot.PanelSpec { fill: a(RED_DEEP, glow_a) })
-        let _ = bloodshot.draw_panel(mut v, "glow2", ui.Rect.new(120.0, 0.0, 720.0, 540.0), bloodshot.PanelSpec { radius: 270.0, fill: a(RED, 0.05) })
+        let anime_phase = t >= bloodshot.ms(13440) && t < bloodshot.ms(17280)
+        let glow = if anime_phase { 0.09 } else { 0.11 }
+        let _ = bloodshot.draw_panel(mut v, "glow", ui.Rect.new(0.0, 0.0, 960.0, 540.0), bloodshot.PanelSpec { fill: a(if anime_phase { GOLD } else { RED_DEEP }, glow) })
+        let _ = bloodshot.draw_panel(mut v, "glow2", ui.Rect.new(120.0, 0.0, 720.0, 540.0), bloodshot.PanelSpec { radius: 270.0, fill: a(if anime_phase { GOLD } else { RED }, 0.045) })
 
-        // ---- intro title (0 .. 2.4 s) ----
-        let title_in = bloodshot.ramp(t, 0u64, bloodshot.ms(400))
-        let title_out = 1.0 - bloodshot.ramp(t, g.beat_ns(5) - bloodshot.ms(100), bloodshot.ms(320))
-        let ta = title_in * title_out
-        if ta > 0.001 {
-            centered(mut v, mut stage, "eyebrow", "SLOP C2  ·  0.0.2  ·  PIC RELEASE", 66.0, 18.0, ui.FACE_SEMIBOLD, RED_TEXT, ta)
-            centered(mut v, mut stage, "title", "SLOP C2", 104.0, 78.0, F_NOS, FG, ta)
-            centered(mut v, mut stage, "ver", "0.0.2", 214.0, 62.0, F_NOS, RED_TEXT, ta * bloodshot.ramp(t, bloodshot.ms(180), bloodshot.ms(350)))
-            let pic_a = bloodshot.ramp(t, g.beat_ns(3), bloodshot.ms(320)) * title_out
-            centered(mut v, mut stage, "blood", "BLOOD → PIC", 316.0, 54.0, F_CREEP, RED_TEXT, pic_a)
-            centered(mut v, mut stage, "sub", "raw x86_64 position-independent payloads", 394.0, 18.0, ui.FACE_MEDIUM, MUTED, pic_a * bloodshot.ramp(t, g.beat_ns(4), bloodshot.ms(280)))
-        }
-
-        // ---- pixel hacker powers up into 3D hero (2.4 .. 3.84 s) ----
-        let drop = g.beat_ns(8)
-        let sprite_a = bloodshot.ramp(t, g.beat_ns(5) - bloodshot.ms(100), bloodshot.ms(240)) * (1.0 - bloodshot.ramp(t, drop - bloodshot.ms(120), bloodshot.ms(140)))
-        if sprite_a > 0.001 {
-            let u = bloodshot.ramp(t, g.beat_ns(6), drop - g.beat_ns(6))
-            let pulse = 1.0 + 0.05 * std.f32.sin(bloodshot.secs(t) * 26.0) * u
-            let s = (1.0 + 0.45 * u) * pulse
-            let w = 150.0 * s
-            let h = 178.0 * s
-            let glow = 0.10 + 0.22 * u
-            let _ = bloodshot.draw_panel(mut v, "sprite_glow", ui.Rect.new(480.0 - 150.0 * s, 250.0 - 150.0 * s, 300.0 * s, 300.0 * s), bloodshot.PanelSpec { radius: 150.0 * s, fill: a(GOLD, glow * 0.35) })
-            let _ = bloodshot.draw_panel(mut v, "sprite_glow2", ui.Rect.new(480.0 - 115.0 * s, 270.0 - 115.0 * s, 230.0 * s, 230.0 * s), bloodshot.PanelSpec { radius: 115.0 * s, fill: a(RED, glow) })
-            stage.image(1u32, ui.Rect.new(480.0 - w * 0.5, 300.0 - h * 0.5, w, h), sprite_a)
-            let cap_a = sprite_a * bloodshot.ramp(t, g.beat_ns(6) + bloodshot.ms(200), bloodshot.ms(250))
-            centered(mut v, mut stage, "power", "POWERING UP  ·  3D UPDATE", 478.0, 18.0, ui.FACE_BOLD, GOLD, cap_a)
-        }
-
-        // ---- 3D Super Saiyan hero (3.84 .. 5.76 s) ----
-        let hero_a = bloodshot.ramp(t, drop, bloodshot.ms(160)) * (1.0 - bloodshot.ramp(t, g.beat_ns(12) - bloodshot.ms(100), bloodshot.ms(180)))
-        if hero_a > 0.001 {
-            stage.image(2u32, ui.Rect.new(0.0, 0.0, 960.0, 540.0), hero_a)
-            let flash = bloodshot.flash(t, drop, bloodshot.ms(260))
-            if flash > 0.001 {
-                let _ = bloodshot.draw_panel(mut v, "flash", ui.Rect.new(0.0, 0.0, 960.0, 540.0), bloodshot.PanelSpec { fill: a(FG, flash * 0.35) })
+        if t < bloodshot.ms(1200) {
+            // 0.00 .. 1.20 disclaimer
+            centered(mut v, mut stage, "disc1", "FOR EDUCATIONAL", 160.0, 62.0, F_NOS, FG, 1.0)
+            centered(mut v, mut stage, "disc2", "PURPOSES ONLY", 286.0, 54.0, F_NOS, RED, 1.0)
+            centered(mut v, mut stage, "disc3", "SLOP C2  ·  0.0.2  ·  PIC RELEASE", 426.0, 18.0, ui.FACE_SEMIBOLD, RED_TEXT, 1.0)
+        } else if t < bloodshot.ms(3840) {
+            // 1.20 .. 3.84 title + sprite hopping
+            centered(mut v, mut stage, "eyebrow", "SLOP C2  ·  0.0.2  ·  PIC RELEASE", 58.0, 18.0, ui.FACE_SEMIBOLD, RED_TEXT, 1.0)
+            centered(mut v, mut stage, "title", "SLOP C2", 94.0, 76.0, F_NOS, FG, 1.0)
+            centered(mut v, mut stage, "ver", "0.0.2", 198.0, 58.0, F_NOS, RED_TEXT, 1.0)
+            centered(mut v, mut stage, "blood", "BLOOD → PIC", 294.0, 52.0, F_CREEP, RED_TEXT, 1.0)
+            centered(mut v, mut stage, "sub", "raw x86_64 position-independent payloads", 368.0, 17.0, ui.FACE_MEDIUM, MUTED, 1.0)
+            let u = bloodshot.ramp(t, bloodshot.ms(1200), bloodshot.ms(2200))
+            let x = 150.0 + 660.0 * u
+            let y = 470.0 - hop(t, 9.0, 44.0)
+            let slot = if hop(t, 9.0, 44.0) > 18.0 { 2u32 } else { 5u32 }
+            sprite(mut stage, slot, x, y, 0.70, 1.0)
+        } else if t < bloodshot.ms(5280) {
+            // 3.84 .. 5.28 hello.blood source
+            centered(mut v, mut stage, "hdr", "HELLO WORLD  ·  BLOOD", 44.0, 22.0, ui.FACE_SEMIBOLD, RED_TEXT, 1.0)
+            pane(mut v, "codepane", ui.Rect.new(56.0, 96.0, 848.0, 360.0), 1.0)
+            line(mut v, mut stage, "fname", "pic/examples/hello/src/hello.blood", 78.0, 112.0, 12.0, MUTED, 1.0)
+            line(mut v, mut stage, "c1", "@c_fn(\"pic_entry\", signal_safe: true)", 78.0, 152.0, 14.0, RED_TEXT, 1.0)
+            line(mut v, mut stage, "c2", "pub fn entry(mut out: [u8]) -> i32 {", 78.0, 184.0, 14.0, FG, 1.0)
+            line(mut v, mut stage, "c3", "    let msg = [104u8, 101u8, 108u8, 108u8, 111u8, ...]", 78.0, 216.0, 14.0, GOLD, 1.0)
+            line(mut v, mut stage, "c4", "    let n = if out.len() < msg.len() { out.len() } else { msg.len() }", 78.0, 248.0, 13.0, FG, 1.0)
+            line(mut v, mut stage, "c5", "    for i in 0..n { out[i] = msg[i] }", 78.0, 280.0, 14.0, FG, 1.0)
+            line(mut v, mut stage, "c6", "    n.to_i32()", 78.0, 312.0, 14.0, FG, 1.0)
+            line(mut v, mut stage, "c7", "}", 78.0, 344.0, 14.0, FG, 1.0)
+            line(mut v, mut stage, "c8", "// returns 21 bytes: hello from Blood PIC\\n", 78.0, 390.0, 12.0, MUTED, 1.0)
+            let y = 76.0 - hop(t, 7.0, 12.0)
+            let slot = if hop(t, 7.0, 12.0) > 5.0 { 2u32 } else { 4u32 }
+            sprite(mut stage, slot, 806.0, y, 0.52, 1.0)
+        } else if t < bloodshot.ms(6720) {
+            // 5.28 .. 6.72 emit PIC blobs
+            centered(mut v, mut stage, "hdr", "EMIT  ·  BLOOD → PIC", 44.0, 22.0, ui.FACE_SEMIBOLD, RED_TEXT, 1.0)
+            pane(mut v, "emitpane", ui.Rect.new(56.0, 110.0, 848.0, 330.0), 1.0)
+            line(mut v, mut stage, "e0", "$ python3 pic/emit.py --package pic/examples/hello --target linux", 78.0, 136.0, 12.0, FG, 1.0)
+            line(mut v, mut stage, "e1", "  --out hello-linux.bin --manifest hello-linux.json", 78.0, 166.0, 12.0, FG, 1.0)
+            line(mut v, mut stage, "e2", "wrote hello-linux.bin (384 bytes, entry offset 0, x86_64-unknown-linux-musl)", 78.0, 208.0, 12.0, OK, 1.0)
+            line(mut v, mut stage, "e3", "$ python3 pic/emit.py --package pic/examples/hello --target windows", 78.0, 250.0, 12.0, FG, 1.0)
+            line(mut v, mut stage, "e4", "  --out hello-win.bin --manifest hello-win.json", 78.0, 280.0, 12.0, FG, 1.0)
+            line(mut v, mut stage, "e5", "wrote hello-win.bin (412 bytes, entry offset 0, x86_64-pc-windows-msvc)", 78.0, 322.0, 12.0, OK, 1.0)
+            line(mut v, mut stage, "e6", "raw flat x86_64 blob · no imports · no relocations", 78.0, 374.0, 12.0, MUTED, 1.0)
+            let y = 84.0 - hop(t, 8.0, 18.0)
+            let slot = if hop(t, 8.0, 18.0) > 8.0 { 2u32 } else { 5u32 }
+            sprite(mut stage, slot, 800.0, y, 0.56, 1.0)
+        } else if t < bloodshot.ms(7680) {
+            // 6.72 .. 7.68 hello from Blood PIC
+            centered(mut v, mut stage, "bighello", "hello from Blood PIC", 190.0, 46.0, ui.FACE_BOLD, OK, 1.0)
+            centered(mut v, mut stage, "bigsub", "21 bytes · returned by pic_entry(out_ptr, out_len)", 278.0, 18.0, ui.FACE_MEDIUM, MUTED, 1.0)
+            let y = 420.0 - hop(t, 10.0, 36.0)
+            sprite(mut stage, 3u32, 480.0, y, 0.90, 1.0)
+        } else if t < bloodshot.ms(9600) {
+            // 7.68 .. 9.60 implant loader
+            centered(mut v, mut stage, "hdr", "IMPLANT  ·  PIC LOADER", 44.0, 22.0, ui.FACE_SEMIBOLD, RED_TEXT, 1.0)
+            pane(mut v, "loadpane", ui.Rect.new(56.0, 100.0, 848.0, 360.0), 1.0)
+            line(mut v, mut stage, "l0", "OP_PIC 13  ·  raw blob in task.arg1  ·  64 KiB output buffer", 78.0, 124.0, 12.0, MUTED, 1.0)
+            line(mut v, mut stage, "l1", "1. mmap / VirtualAlloc  RW  (page-rounded code buffer)", 78.0, 176.0, 16.0, FG, 1.0)
+            line(mut v, mut stage, "l2", "2. copy blob bytes  ->  code", 78.0, 222.0, 16.0, FG, 1.0)
+            line(mut v, mut stage, "l3", "3. mprotect / VirtualProtect  RX", 78.0, 268.0, 16.0, GOLD, 1.0)
+            line(mut v, mut stage, "l4", "4. call pic_entry(outmem, 65536)  via indirect call", 78.0, 314.0, 16.0, CYAN, 1.0)
+            line(mut v, mut stage, "l5", "5. read result  ·  munmap / VirtualFree", 78.0, 360.0, 16.0, FG, 1.0)
+            line(mut v, mut stage, "l6", "nothing written to disk  ·  Linux + Windows beacon", 78.0, 414.0, 12.0, MUTED, 1.0)
+            let y = 72.0 - hop(t, 7.5, 16.0)
+            let slot = if hop(t, 7.5, 16.0) > 7.0 { 2u32 } else { 4u32 }
+            sprite(mut stage, slot, 802.0, y, 0.56, 1.0)
+        } else if t < bloodshot.ms(11520) {
+            // 9.60 .. 11.52 operator runs PIC
+            centered(mut v, mut stage, "hdr", "OPERATOR  ·  RUN PIC", 44.0, 22.0, ui.FACE_SEMIBOLD, RED_TEXT, 1.0)
+            pane(mut v, "lpane", ui.Rect.new(56.0, 108.0, 408.0, 250.0), 1.0)
+            pane(mut v, "rpane", ui.Rect.new(496.0, 108.0, 408.0, 250.0), 1.0)
+            line(mut v, mut stage, "lt", "linux x86_64  ·  pic", 76.0, 122.0, 12.0, MUTED, 1.0)
+            line(mut v, mut stage, "rt", "windows x86_64  ·  pic", 516.0, 122.0, 12.0, MUTED, 1.0)
+            line(mut v, mut stage, "lc", "alpha ❯ pic <beacon_id> hello-linux.bin", 76.0, 160.0, 12.0, FG, 1.0)
+            line(mut v, mut stage, "rc", "alpha ❯ pic <beacon_id> hello-win.bin", 516.0, 160.0, 12.0, FG, 1.0)
+            line(mut v, mut stage, "lr", "┌─ result #12 · status 0 · 21 B", 76.0, 204.0, 12.0, MUTED, 1.0)
+            line(mut v, mut stage, "rr", "┌─ result #13 · status 0 · 21 B", 516.0, 204.0, 12.0, MUTED, 1.0)
+            line(mut v, mut stage, "lo", "hello from Blood PIC", 92.0, 244.0, 16.0, OK, 1.0)
+            line(mut v, mut stage, "ro", "hello from Blood PIC", 532.0, 244.0, 16.0, OK, 1.0)
+            line(mut v, mut stage, "lm", "beacon executes raw blob in-memory", 76.0, 306.0, 11.0, MUTED, 1.0)
+            line(mut v, mut stage, "rm", "same ABI · Linux + Windows", 516.0, 306.0, 11.0, MUTED, 1.0)
+            let y = 462.0 - hop(t, 9.0, 28.0)
+            let slot = if hop(t, 9.0, 28.0) > 12.0 { 2u32 } else { 3u32 }
+            sprite(mut stage, slot, 480.0, y, 0.70, 1.0)
+        } else if t < bloodshot.ms(13440) {
+            // 11.52 .. 13.44 power up
+            let u = bloodshot.ramp(t, bloodshot.ms(11520), bloodshot.ms(1920))
+            let pulse = 1.0
+            let s = std.num.min((0.95 + 0.42 * u) * pulse, 1.36)
+            let _ = bloodshot.draw_panel(mut v, "pglow", ui.Rect.new(480.0 - 190.0 * s, 270.0 - 190.0 * s, 380.0 * s, 380.0 * s), bloodshot.PanelSpec { radius: 190.0 * s, fill: a(GOLD, 0.20 + 0.18 * u) })
+            let _ = bloodshot.draw_panel(mut v, "pglow2", ui.Rect.new(480.0 - 145.0 * s, 270.0 - 145.0 * s, 290.0 * s, 290.0 * s), bloodshot.PanelSpec { radius: 145.0 * s, fill: a(RED, 0.24 + 0.20 * u) })
+            sprite(mut stage, if u > 0.55 { 2u32 } else { 1u32 }, 480.0, 300.0, 0.95 * s, 1.0)
+            let _ = bloodshot.draw_panel(mut v, "pwbg", ui.Rect.new(300.0, 50.0, 360.0, 52.0), bloodshot.PanelSpec { radius: 10.0, fill: a(BG, 0.92) })
+            centered(mut v, mut stage, "pw1", "POWERING UP", 62.0, 26.0, ui.FACE_BOLD, FG, 1.0)
+            let _ = bloodshot.draw_panel(mut v, "pw2bg", ui.Rect.new(270.0, 464.0, 420.0, 42.0), bloodshot.PanelSpec { radius: 10.0, fill: a(BG, 0.92) })
+            centered(mut v, mut stage, "pw2", "SUPER SAIYAN  ·  ANIME UPDATE", 474.0, 20.0, F_CREEP, GOLD, u)
+        } else if t < bloodshot.ms(17280) {
+            // 13.44 .. 17.28 anime Super Saiyan, two jump-cut scales
+            let zoom = t >= bloodshot.ms(15360)
+            let sz = if zoom { 540.0 } else { 486.0 }
+            let y0 = if zoom { 0.0 } else { 22.0 }
+            stage.image(6u32, ui.Rect.new(480.0 - sz * 0.5, y0, sz, sz), 1.0)
+            let fl = bloodshot.flash(t, bloodshot.ms(13440), bloodshot.ms(320))
+            if fl > 0.001 {
+                let _ = bloodshot.draw_panel(mut v, "aflash", ui.Rect.new(0.0, 0.0, 960.0, 540.0), bloodshot.PanelSpec { fill: a(FG, fl * 0.42) })
             }
-            let cap = bloodshot.ramp(t, drop + bloodshot.ms(180), bloodshot.ms(240))
-            centered(mut v, mut stage, "herolabel", "SUPER SAIYAN 3D UPDATE", 486.0, 24.0, F_CREEP, GOLD, cap * hero_a)
-        }
-
-        // ---- Blood PIC terminals (5.76 .. 7.68 s) ----
-        let term_a = bloodshot.ramp(t, g.beat_ns(12), bloodshot.ms(180)) * (1.0 - bloodshot.ramp(t, g.beat_ns(16) - bloodshot.ms(100), bloodshot.ms(180)))
-        if term_a > 0.001 {
-            centered(mut v, mut stage, "hdr", "SLOP C2 0.0.2  ·  BLOOD → PIC", 54.0, 20.0, ui.FACE_SEMIBOLD, RED_TEXT, term_a)
-            pane(mut v, "lpane", ui.Rect.new(62.0, 150.0, 408.0, 204.0), term_a)
-            pane(mut v, "rpane", ui.Rect.new(490.0, 150.0, 408.0, 204.0), term_a)
-            line(mut v, mut stage, "ltitle", "linux x86_64  ·  pic", 82.0, 164.0, 12.0, MUTED, term_a)
-            line(mut v, mut stage, "rtitle", "windows x86_64  ·  pic", 510.0, 164.0, 12.0, MUTED, term_a)
-
-            let l1 = bloodshot.ramp(t, g.beat_ns(12) + bloodshot.ms(80), bloodshot.ms(180))
-            let l2 = bloodshot.ramp(t, g.beat_ns(12) + bloodshot.ms(220), bloodshot.ms(180))
-            let l3 = bloodshot.ramp(t, g.beat_ns(12) + bloodshot.ms(400), bloodshot.ms(180))
-            line(mut v, mut stage, "lcmd", "alpha ❯ pic 1010101010101010101 payload-linux.bin", 82.0, 198.0, 12.0, FG, term_a * l1)
-            line(mut v, mut stage, "rmsg", "hello from Blood PIC", 510.0, 232.0, 14.0, OK, term_a * l2)
-            line(mut v, mut stage, "lout", "hello from Blood PIC", 82.0, 232.0, 14.0, OK, term_a * l2)
-            line(mut v, mut stage, "lmeta", "raw flat x86_64 blob · loaded in-memory", 82.0, 266.0, 11.0, MUTED, term_a * l3)
-            line(mut v, mut stage, "rmeta", "entry offset 0 · pic_entry(out_ptr, out_len)", 510.0, 266.0, 11.0, MUTED, term_a * l3)
-
-            let b1 = bloodshot.ramp(t, g.beat_ns(12) + bloodshot.ms(560), bloodshot.ms(180))
-            let b2 = bloodshot.ramp(t, g.beat_ns(12) + bloodshot.ms(680), bloodshot.ms(180))
-            let b3 = bloodshot.ramp(t, g.beat_ns(12) + bloodshot.ms(800), bloodshot.ms(180))
-            centered(mut v, mut stage, "b1", "raw x86_64 PIC", 392.0, 18.0, ui.FACE_BOLD, FG, term_a * b1)
-            centered(mut v, mut stage, "b2", "Linux + Windows", 424.0, 18.0, ui.FACE_BOLD, RED_TEXT, term_a * b2)
-            centered(mut v, mut stage, "b3", "in-memory beacon loader", 456.0, 18.0, ui.FACE_BOLD, FG, term_a * b3)
-        }
-
-        // ---- outro (7.68 .. 9.6 s) ----
-        let out_a = bloodshot.ramp(t, g.beat_ns(16), bloodshot.ms(400))
-        if out_a > 0.001 {
-            let _ = bloodshot.draw_panel(mut v, "outbg", ui.Rect.new(0.0, 0.0, 960.0, 540.0), bloodshot.PanelSpec { fill: a(BG, out_a * 0.94) })
-            centered(mut v, mut stage, "otitle", "SLOP C2 0.0.2", 170.0, 58.0, F_NOS, FG, out_a)
-            centered(mut v, mut stage, "opic", "BLOOD → PIC", 252.0, 48.0, F_CREEP, RED_TEXT, out_a)
-            centered(mut v, mut stage, "ourl", "github.com/syndrowm/slopC2", 356.0, 20.0, ui.FACE_SEMIBOLD, FG, out_a)
-            centered(mut v, mut stage, "olegal", "for authorized red-team use only", 398.0, 14.0, ui.FACE_MEDIUM, MUTED, out_a)
+            let _ = bloodshot.draw_panel(mut v, "alabelbg", ui.Rect.new(250.0, 472.0, 460.0, 46.0), bloodshot.PanelSpec { radius: 10.0, fill: a(BG, 0.86) })
+            centered(mut v, mut stage, "alabel", "SUPER SAIYAN  ·  ANIME UPDATE", 486.0, 24.0, F_CREEP, GOLD, 1.0)
+            if zoom {
+                centered(mut v, mut stage, "azoom", "SLOP C2 0.0.2", 38.0, 26.0, F_NOS, FG, 1.0)
+            }
+        } else {
+            // 17.28 .. 19.20 outro
+            centered(mut v, mut stage, "otitle", "SLOP C2 0.0.2", 150.0, 58.0, F_NOS, FG, 1.0)
+            centered(mut v, mut stage, "opic", "BLOOD → PIC", 236.0, 48.0, F_CREEP, RED_TEXT, 1.0)
+            centered(mut v, mut stage, "ourl", "github.com/syndrowm/slopC2", 342.0, 20.0, ui.FACE_SEMIBOLD, FG, 1.0)
+            centered(mut v, mut stage, "olegal", "for authorized red-team use only", 388.0, 14.0, ui.FACE_MEDIUM, MUTED, 1.0)
         }
     }
 }
@@ -148,35 +203,52 @@ priv fn build_scene() -> bloodshot.Scene<ReleaseRig> needs { std.sys.Fs, bloodsh
     let _ = bloodshot.register_font_file(FONT_CREEP, F_CREEP)
     let g = grid()
     let seq = bloodshot.Seq.new()
-    let _ = seq.beat("Intro")
-    seq.seek(g.beat_ns(3))
-    let _ = seq.beat("BLOOD → PIC")
-    seq.seek(g.beat_ns(6))
-    let _ = seq.beat("Power up")
+    let _ = seq.beat("Disclaimer")
+    seq.seek(g.beat_ns(2))
+    let _ = seq.beat("Title")
     seq.seek(g.beat_ns(8))
-    let _ = seq.beat("3D hero")
-    seq.seek(g.beat_ns(12))
-    let _ = seq.beat("PIC terminals")
+    let _ = seq.beat("Drop 1 / hello.blood")
+    seq.seek(g.beat_ns(11))
+    let _ = seq.beat("Emit")
+    seq.seek(g.beat_ns(14))
+    let _ = seq.beat("Hello result")
     seq.seek(g.beat_ns(16))
+    let _ = seq.beat("Implant loader")
+    seq.seek(g.beat_ns(20))
+    let _ = seq.beat("Operator pic")
+    seq.seek(g.beat_ns(24))
+    let _ = seq.beat("Power up")
+    seq.seek(g.beat_ns(28))
+    let _ = seq.beat("Drop 2 / anime")
+    seq.seek(g.beat_ns(32))
+    let _ = seq.beat("Anime zoom")
+    seq.seek(g.beat_ns(36))
     let _ = seq.beat("Outro")
     let clips: Vec<bloodshot.AudioClip> = [bloodshot.AudioClip.single("assets/slop_release.wav")]
     bloodshot.Scene<ReleaseRig> {
         title: "SLOP C2 0.0.2 PIC release"
-        duration_ns: g.beat_ns(20)
+        duration_ns: g.beat_ns(40)
         tl: seq.compile_timeline()?
-        spec: bloodshot.CanvasSpec.hd1080p60()
+        spec: bloodshot.CanvasSpec { fps: bloodshot.Fps(30u32), ..bloodshot.CanvasSpec.hd1080p60() }
         rig: ReleaseRig {}
         auto_glide: true
         audio: clips
+        cuts: [
+            bloodshot.ms(1200), bloodshot.ms(3840), bloodshot.ms(5280), bloodshot.ms(6720),
+            bloodshot.ms(7680), bloodshot.ms(9600), bloodshot.ms(11520), bloodshot.ms(13440),
+            bloodshot.ms(15360), bloodshot.ms(17280)
+        ]
         fonts: [
             bloodshot.FontSpec { slot: F_NOS, spec: FONT_NOS },
             bloodshot.FontSpec { slot: F_CREEP, spec: FONT_CREEP },
         ]
-        cuts: [g.beat_ns(8)]
-        whips: [bloodshot.Span.new(g.beat_ns(8) - bloodshot.ms(120), g.beat_ns(8) + bloodshot.ms(320))]
         images: [
-            bloodshot.ImageSpec { slot: 1u32, path: "assets/slop_sprite.png" },
-            bloodshot.ImageSpec { slot: 2u32, path: "assets/slop_hero.png" },
+            bloodshot.ImageSpec { slot: 1u32, path: "assets/slop_sprite_stand.png" },
+            bloodshot.ImageSpec { slot: 2u32, path: "assets/slop_sprite_jump.png" },
+            bloodshot.ImageSpec { slot: 3u32, path: "assets/slop_sprite_cheer.png" },
+            bloodshot.ImageSpec { slot: 4u32, path: "assets/slop_sprite_sit.png" },
+            bloodshot.ImageSpec { slot: 5u32, path: "assets/slop_sprite_land.png" },
+            bloodshot.ImageSpec { slot: 6u32, path: "assets/slop_anime.png" },
         ]
     }
 }
