@@ -24,6 +24,8 @@ alpha ❯ pic <beacon_id> payload-linux.bin
   hello from Blood PIC
 ```
 
+Release film: [`media/release-0.0.2.mp4`](media/release-0.0.2.mp4) (9.6 s, 1080p60 — Bloodshot 3D + blood-sound dark Reese score; pixel hacker powers up into a Super Saiyan 3D hero)
+
 Release card: [`media/pic-release.png`](media/pic-release.png) (1600×900)
 Demo: [`media/demo.mp4`](media/demo.mp4) (21.6s, 1080p, heavy-bass dubstep)
 Social cut: [`media/demo-twitter.mp4`](media/demo-twitter.mp4) (20s, 1080x1080)

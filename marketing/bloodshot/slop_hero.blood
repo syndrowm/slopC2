@@ -1,0 +1,174 @@
+/// Super Saiyan 3D hero for the SLOP C2 0.0.2 release film.
+namespace bloodshot.slop_hero
+
+priv fn v(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
+priv fn p(radius: f32, height: f32) -> bloodshot.Profile3D { bloodshot.profile3d(radius, height) }
+
+priv fn spike_mesh() -> bloodshot.Mesh3D {
+    bloodshot.Mesh3D.lathe([
+        p(0.0, 0.0), p(0.16, 0.0), p(0.14, 0.12), p(0.10, 0.30), p(0.055, 0.48), p(0.0, 0.62)
+    ], 16)
+}
+
+@derive(Copy)
+pub struct HeroRig {
+    head: bloodshot.MeshId,
+    hood: bloodshot.MeshId,
+    torso: bloodshot.MeshId,
+    arm: bloodshot.MeshId,
+    hand: bloodshot.MeshId,
+    leg: bloodshot.MeshId,
+    shoe: bloodshot.MeshId,
+    visor: bloodshot.MeshId,
+    eye: bloodshot.MeshId,
+    hair: bloodshot.MeshId,
+    laptop: bloodshot.MeshId,
+    floor: bloodshot.MeshId,
+    card: bloodshot.MeshId,
+}
+
+priv fn build_rig() -> (HeroRig, bloodshot.Geometry3D) {
+    let g = bloodshot.Geometry3D {}
+    let rig = HeroRig {
+        head: g.add(bloodshot.Mesh3D.sphere(0.34, 5u64)),
+        hood: g.add(bloodshot.Mesh3D.sphere(0.43, 4u64)),
+        torso: g.add(bloodshot.Mesh3D.slab(v(0.78, 0.95, 0.44), 0.14)),
+        arm: g.add(bloodshot.Mesh3D.cylinder(0.13, 0.70, 20u64, true)),
+        hand: g.add(bloodshot.Mesh3D.sphere(0.145, 4u64)),
+        leg: g.add(bloodshot.Mesh3D.cylinder(0.15, 0.55, 20u64, true)),
+        shoe: g.add(bloodshot.Mesh3D.slab(v(0.30, 0.15, 0.50), 0.06)),
+        visor: g.add(bloodshot.Mesh3D.slab(v(0.58, 0.14, 0.10), 0.04)),
+        eye: g.add(bloodshot.Mesh3D.sphere(0.040, 3u64)),
+        hair: g.add(spike_mesh()),
+        laptop: g.add(bloodshot.Mesh3D.slab(v(0.55, 0.055, 0.36), 0.02)),
+        floor: g.add(bloodshot.Mesh3D.cyclorama(30.0, 10.0, -8.0, 3.6, 12.0)),
+        card: g.add(bloodshot.Mesh3D.panel()),
+    }
+    (rig, g)
+}
+
+priv fn hero_material() -> bloodshot.Material3D {
+    bloodshot.Material3D { albedo: bloodshot.V3.srgb(185u8, 22u8, 30u8), roughness: 0.72 }
+}
+
+priv fn skin_material() -> bloodshot.Material3D {
+    bloodshot.Material3D { albedo: bloodshot.V3.srgb(242u8, 190u8, 150u8), roughness: 0.55, clearcoat: 0.18 }
+}
+
+priv fn dark_material() -> bloodshot.Material3D {
+    bloodshot.Material3D { albedo: bloodshot.V3.srgb(24u8, 20u8, 24u8), roughness: 0.62 }
+}
+
+priv fn gold_material() -> bloodshot.Material3D {
+    bloodshot.Material3D {
+        albedo: bloodshot.V3.srgb(255u8, 208u8, 64u8), roughness: 0.28, metallic: 0.35
+        emission: v(1.8, 1.05, 0.10)
+    }
+}
+
+priv fn floor_material() -> bloodshot.Material3D {
+    bloodshot.Material3D { albedo: bloodshot.V3.srgb(28u8, 5u8, 7u8), roughness: 0.80 }
+}
+
+priv fn expose(rig: HeroRig, mut s: bloodshot.Scene3D) {
+    let cam = bloodshot.Camera3D.photograph(v(0.0, 1.30, 5.40), v(0.0, 1.18, 0.0), 5.40, 0.24, 0.42, 5.6)
+    s.begin_shutter(cam, cam, bloodshot.Trace3D {
+        spp: 16u32, bounces: 3u32, sample_key: .Some(202u64)
+        denoise_passes: 1u32, coverage_filter: 0.55
+        environment: v(0.018, 0.004, 0.006), exposure: 1.15
+    })
+    let hero = hero_material()
+    let skin = skin_material()
+    let dark = dark_material()
+    let gold = gold_material()
+    let floor = floor_material()
+
+    s.instance(rig.floor, bloodshot.Transform3D {}, floor)
+    // torso + hood
+    s.instance(rig.torso, bloodshot.Transform3D.at(v(0.0, 0.98, 0.0)), hero)
+    s.instance(rig.hood, bloodshot.Transform3D.at(v(0.0, 1.54, -0.17)).scaled(0.94, 1.04, 0.86), hero)
+    // head and visor
+    s.instance(rig.head, bloodshot.Transform3D.at(v(0.0, 1.64, 0.0)), skin)
+    s.instance(rig.visor, bloodshot.Transform3D.at(v(0.0, 1.68, 0.30)), dark)
+    s.instance(rig.eye, bloodshot.Transform3D.at(v(-0.14, 1.68, 0.36)), bloodshot.Material3D {
+        albedo: v(1.0, 0.05, 0.03), roughness: 0.2, emission: v(5.0, 0.18, 0.10)
+    })
+    s.instance(rig.eye, bloodshot.Transform3D.at(v(0.14, 1.68, 0.36)), bloodshot.Material3D {
+        albedo: v(1.0, 0.05, 0.03), roughness: 0.2, emission: v(5.0, 0.18, 0.10)
+    })
+    // arms
+    s.instance(rig.arm, bloodshot.Transform3D.at(v(-0.54, 1.10, 0.0)).rotated_about(v(0.0, 0.0, 1.0), 0.26), hero)
+    s.instance(rig.arm, bloodshot.Transform3D.at(v(0.54, 1.10, 0.0)).rotated_about(v(0.0, 0.0, 1.0), -0.26), hero)
+    s.instance(rig.hand, bloodshot.Transform3D.at(v(-0.66, 0.73, 0.02)), skin)
+    s.instance(rig.hand, bloodshot.Transform3D.at(v(0.66, 0.73, 0.02)), skin)
+    // legs + shoes
+    s.instance(rig.leg, bloodshot.Transform3D.at(v(-0.22, 0.34, 0.0)), dark)
+    s.instance(rig.leg, bloodshot.Transform3D.at(v(0.22, 0.34, 0.0)), dark)
+    s.instance(rig.shoe, bloodshot.Transform3D.at(v(-0.22, 0.075, 0.13)), hero)
+    s.instance(rig.shoe, bloodshot.Transform3D.at(v(0.22, 0.075, 0.13)), hero)
+    // laptop
+    s.instance(rig.laptop, bloodshot.Transform3D.at(v(0.0, 0.86, 0.42)), dark)
+    // Super Saiyan spikes: fan out from the crown.
+    let crown = v(0.0, 1.92, -0.02)
+    let angles = [-0.65f32, -0.55, -0.30, -0.25, 0.0, 0.0, 0.30, 0.25, 0.65]
+    for i in 0..9u64 {
+        let ax = if i % 2 == 0 { v(1.0, 0.0, 0.0) } else { v(0.0, 0.0, 1.0) }
+        let rot = if i % 2 == 0 { angles[i] } else { angles[i] * 0.85 }
+        let base = v((i.to_f32() - 4.0) * 0.055, 0.0, 0.0)
+        s.instance(rig.hair, bloodshot.Transform3D.at(crown.add(base)).rotated_about(ax, rot), gold)
+    }
+    // lights
+    let up = v(0.0, 1.0, 0.0)
+    let target = v(0.0, 1.2, 0.0)
+    s.area_light(rig.card, v(-2.4, 3.4, 3.0), target, up, 3.2, 3.2, v(145.0, 120.0, 96.0))
+    s.area_light(rig.card, v(2.7, 2.8, -2.4), target, up, 2.0, 2.0, v(180.0, 24.0, 26.0))
+    s.area_light(rig.card, v(0.0, 4.2, 0.6), v(0.0, 1.8, 0.0), up, 1.4, 1.4, v(150.0, 110.0, 30.0))
+}
+
+impl bloodshot.Painter for HeroRig {
+    fn draw(r: HeroRig, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+        v.stack("hero", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut _v =>
+            expose(r, mut stage.scene3d)
+            stage.set_cinema_grade(bloodshot.gpu.CinemaGrade {
+                log_contrast: 1.06, bloom_threshold: 1.25, bloom_intensity: 0.08
+                bloom_radius_px: 22.0, vignette: 0.18
+            })
+            let _ = sample
+        }
+    }
+}
+
+pub fn slop_hero_scene() -> bloodshot.Scene<HeroRig> fails { bloodshot.Error } {
+    let (rig, g) = build_rig()
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Hero")
+    bloodshot.Scene<HeroRig> {
+        title: "SLOP C2 0.0.2 Super Saiyan 3D hero"
+        duration_ns: bloodshot.ms(1000)
+        rig: move rig
+        geometry: move g
+        spec: bloodshot.CanvasSpec.hd1080p60()
+        tl: seq.compile_timeline()?
+        audio: []
+    }
+}
+
+pub fn run(args: Vec<str>) -> u8 needs {
+    std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.Clock,
+    ui.WindowHost, bloodshot.Host, bloodshot.TextHost
+} {
+    let params = try { bloodshot.FilmParams.parse(args)? } catch { u => return cli.report(u) }
+    try {
+        params.apply_cli_overrides()?
+        let .Some(opts) = params.finish()? else { return 0u8 }
+        bloodshot.run_scene_cli(slop_hero_scene()?, opts)
+    } catch {
+        e => { std.sys.Stdio.eprintln("SLOP hero: ${e.detail}"); 1u8 }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        run(std.os.args())
+    }
+}

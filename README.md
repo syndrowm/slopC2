@@ -18,6 +18,10 @@
 
 [![Watch the SLOP C2 demo](media/poster.png)](media/demo.mp4)
 
+[![Watch the 0.0.2 release film](media/pic-release.png)](media/release-0.0.2.mp4)
+
+- **0.0.2 release film** — 9.6 s, 1920×1080, 60 fps. Bloodshot 3D + blood-sound dark Reese score; the pixel hacker powers up into a Super Saiyan 3D hero. Source: [`marketing/bloodshot/`](marketing/bloodshot/).
+
 ## PIC release (0.0.2)
 
 SLOP C2 0.0.2 compiles Blood source to **raw position-independent code (PIC)** for Linux x86_64 and Windows x86_64. The output is a flat raw blob with its entry point at offset 0, using the C ABI:
@@ -72,8 +76,8 @@ alpha ❯ pic <beacon_id> payload-linux.bin
 | `native-ui/` | Native Blood `pkg/ui` desktop operator console source. |
 | `scripts/build-windows.sh` | Windows cross-compile helper. |
 | `ops.txt` | Operator accounts in `user:password` form (`admin:redteam`, `alpha:alphapass`, `bravo:bravopass`). |
-| `media/` | Demo videos, poster/title cards, `pic-release.png` release card, and bundled OFL fonts. |
-| `marketing/` | Generator scripts (including `make_pic_card.py`) and launch-post draft for media assets. |
+| `media/` | Demo videos, `release-0.0.2.mp4` release film, poster/title cards, `pic-release.png` release card, and bundled OFL fonts. |
+| `marketing/` | Generator scripts (including `make_pic_card.py`), `bloodshot/` release-film sources, and launch-post draft. |
 
 Build outputs go to `bin/` (`server`, `beacon`, `beacon.exe`, `operator`, `c2ui`) and are not committed; build them with the commands below.
 
