@@ -1,6 +1,6 @@
 # Blood PIC emitter
 
-`pic/` compiles a Blood 0.0.29 package into a raw position-independent code
+`pic/` compiles a Blood 0.0.30 package into a raw position-independent code
 (PIC) blob that a loader can map and call directly. The blob contract and
 manifest format are defined in [`../abi/abi.md`](../abi/abi.md) and
 [`../abi/manifest.schema.json`](../abi/manifest.schema.json).
@@ -18,7 +18,7 @@ manifest format are defined in [`../abi/abi.md`](../abi/abi.md) and
 
 ## Requirements
 
-- Blood 0.0.29 on `PATH` (for example `export PATH="$HOME/.blood/bin:$PATH"`).
+- Blood 0.0.30 on `PATH` (for example `export PATH="$HOME/.blood/bin:$PATH"`).
 - `clang-19`, `ld.lld-19`, `lld-link-19`, and Python 3.
 - For the Windows test: `/usr/lib/wine/wine64` and `kernel32.lib` from xwin
   (`~/.local/xwin/sdk/lib/um/x86_64/kernel32.lib`, or set `XWIN_DIR` or

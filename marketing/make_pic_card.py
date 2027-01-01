@@ -193,7 +193,7 @@ def main():
         x += bw + gap
 
     # footer
-    d.text((W // 2, 806), "Blood 0.0.29  \u00b7  source \u2192 flat PIC blob  \u00b7  pic_entry(out_ptr, out_len)",
+    d.text((W // 2, 806), "Blood 0.0.30  \u00b7  source \u2192 flat PIC blob  \u00b7  pic_entry(out_ptr, out_len)",
            font=f_small, fill=MUTED, anchor="mm")
     d.text((W // 2, 846), "for authorized red-team use only", font=f_small, fill=(120, 96, 102), anchor="mm")
 

@@ -1,10 +1,10 @@
 # SLOP C2 0.0.3-dev
 
-**Multiplayer command & control written in [Blood](https://bloodlang.com) 0.0.29 — KCP over UDP, ChaCha20-Poly1305, Linux + Windows beacons, raw Blood PIC payloads, operator CLI, web UI, and a native GPU operator console.**
+**Multiplayer command & control written in [Blood](https://bloodlang.com) 0.0.30 — KCP over UDP, ChaCha20-Poly1305, Linux + Windows beacons, raw Blood PIC payloads, operator CLI, web UI, and a native GPU operator console.**
 
 ![SLOP C2 0.0.3-dev](https://img.shields.io/badge/SLOP%20C2-0.0.3%20dev-ff4d4d)
 ![Blood PIC](https://img.shields.io/badge/payloads-Blood%20PIC-ff4d4d)
-![Blood 0.0.29](https://img.shields.io/badge/Blood-0.0.29-ff4d4d)
+![Blood 0.0.30](https://img.shields.io/badge/Blood-0.0.30-ff4d4d)
 ![Linux + Windows](https://img.shields.io/badge/beacons-Linux%20%2B%20Windows-ff4d4d)
 ![Transport](https://img.shields.io/badge/transport-KCP%2FUDP-ff4d4d)
 ![License: Unlicense](https://img.shields.io/badge/license-Unlicense-ff4d4d)
@@ -81,9 +81,9 @@ alpha ❯ pic <beacon_id> payload-linux.bin
 | `scripts/build-windows.sh` | Windows cross-compile helper. |
 | `ops.txt` | Operator accounts in `user:password` form (`admin:redteam`, `alpha:alphapass`, `bravo:bravopass`). |
 | `media/` | Demo videos, `release-0.0.2.mp4` release film, poster/title cards, `pic-release.png` release card, and bundled OFL fonts. |
-| `marketing/` | Generator scripts (including `make_pic_card.py` and `make_clot_refs.py`), `bloodshot/` release-film sources, and launch-post draft. |
+| `marketing/` | Generator scripts (including `make_pic_card.py`, `make_clot_refs.py`, and `make_clot_gif.py`), `bloodshot/` release-film sources, and launch-post draft. |
 | `docs/` | Project glossary and 0.0.3 roadmap. |
-| `media/clot/` | Clot mascot reference sheet, pose sheet, and portrait. |
+| `media/clot/` | Clot mascot reference sheet, pose sheet, portrait, and looping GIF. |
 
 Build outputs go to `bin/` (`server`, `beacon`, `beacon.exe`, `operator`, `c2ui`) and are not committed; build them with the commands below.
 

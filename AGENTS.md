@@ -4,7 +4,7 @@ Developer notes for working in the SLOP C2 repository. Keep this file free of de
 
 ## Project
 
-SLOP C2 is a multiplayer command-and-control teamserver and beacon suite written in **Blood 0.0.29**. Current release: **0.0.2 "PIC release"**; **0.0.3 "Engagement Operations"** is in development (application-level chunking has landed; see `docs/roadmap.md`).
+SLOP C2 is a multiplayer command-and-control teamserver and beacon suite written in **Blood 0.0.30**. Current release: **0.0.2 "PIC release"**; **0.0.3 "Engagement Operations"** is in development (application-level chunking has landed; see `docs/roadmap.md`).
 
 - **Teamserver:** KCP over UDP for beacons, TCP line protocol for operators, HTTP JSON API + web UI.
 - **Beacons:** static Linux x86_64 musl ELF and Windows x86_64 MSVC PE; same KCP/wire protocol, plus an in-memory raw PIC loader.
@@ -34,9 +34,9 @@ The repo is intentionally small and dependency-light. Keep changes boring, cross
 | `scripts/build-windows.sh` | Windows cross-compile helper. |
 | `ops.txt` | Operator accounts (`user:password`); demo defaults only. |
 | `index.html`, `media/`, `favicon.*` | Public landing page and assets. |
-| `marketing/` | Scripts that generate media assets, including `make_pic_card.py` → `media/pic-release.png` and `make_clot_refs.py` → `media/clot/`. |
+| `marketing/` | Scripts that generate media assets, including `make_pic_card.py` → `media/pic-release.png`, `make_clot_refs.py` → `media/clot/*.png`, and `make_clot_gif.py` → `media/clot/clot.gif`. |
 | `docs/` | `glossary.md` (project/protocol/payload/mascot terms) and `roadmap.md` (0.0.3 checklist). |
-| `media/clot/` | Clot mascot reference sheet, pose sheet, and portrait. |
+| `media/clot/` | Clot mascot reference sheet, pose sheet, portrait, and looping GIF. |
 
 ## Build and test
 

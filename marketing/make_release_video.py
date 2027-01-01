@@ -449,7 +449,7 @@ def draw_editor(
     paste_sprite_feet(im, pose, 1778, feet_y, 0.30, 1.0, flip=(curr_i % 2 == 1))
     # bottom status bar
     d.line([72, 972, 1848, 972], fill=(48, 28, 32), width=2)
-    d.text((190, 978), "Blood 0.0.29  ·  x86_64  ·  UTF-8  ·  Ln " + str(curr_i + 1), font=font(F_MONO, 18), fill=MUTED)
+    d.text((190, 978), "Blood 0.0.30  ·  x86_64  ·  UTF-8  ·  Ln " + str(curr_i + 1), font=font(F_MONO, 18), fill=MUTED)
     d.text((1500, 978), "raw flat blob  ·  entry @ 0", font=font(F_MONO, 18), fill=(255, 130, 120))
 
 

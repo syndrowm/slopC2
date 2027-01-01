@@ -80,3 +80,4 @@ Terms used across the SLOP C2 codebase, docs, UI, and release media.
 | **Clot reference sheet** | `media/clot/clot-reference-sheet.png` — front-view mascot reference with palette and callouts. |
 | **Clot pose sheet** | `media/clot/clot-poses.png` — stand, sit, jump, cheer, land, and blink poses. |
 | **Clot portrait** | `media/clot/clot-portrait.png` — 1024×1024 mascot portrait. |
+| **Clot GIF** | `media/clot/clot.gif` — looping animation: idle, blink, jump, sit/type, cheer, land. |
