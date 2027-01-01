@@ -1,0 +1,335 @@
+/// `draccula_metal`: original 12-bar (`20.571 s` @ `140 BPM`) industrial groove-metal
+/// score for the DRACCULA 0.0.4 release film. Heavy palm-muted power-chord riff,
+/// double-tracked high-gain guitars, picked bass, metal kit, and a pinch-harmonic lead.
+namespace sounds_examples.draccula_metal
+
+priv const DM_BPM: f64 = 140.0
+priv const DM_S16: f64 = 60.0 / DM_BPM / 4.0
+priv const DM_BAR: f64 = 16.0 * DM_S16
+priv const DM_DUR_S: f64 = 12.0 * DM_BAR
+priv const DM_TARGET_LUFS: f32 = -14.0
+priv const DM_CEIL_DBTP: f32 = -1.8
+
+@inline
+priv fn dm_t(bar: u64, step: f64) -> f64 {
+    bar.to_f64() * DM_BAR + step * DM_S16
+}
+
+@inline
+priv fn dm_jit(mut rng: u64, amt_s: f64) -> f64 {
+    sounds.rng_bipolar(mut rng).to_f64() * amt_s
+}
+
+priv fn dm_gn(mut tl: sounds.Timeline, at: f64, dur: f64, key: u8, vel: f32, pm: f32, bright: f32) {
+    let t = if at < 0.002 { 0.002 } else { at }
+    tl.note(t, dur, key, vel)
+    if pm > 0.01 { tl.touch(key, .Pressure, t, 0.0, pm) }
+    if (bright - 0.5).abs() > 0.01 { tl.touch(key, .Bright, t, 0.0, bright) }
+}
+
+priv fn dm_pc(mut tl: sounds.Timeline, at: f64, dur: f64, root: u8, vel: f32, pm: f32, oct: bool, stagger: f64) {
+    dm_gn(mut tl, at, dur, root, vel, pm, 0.58)
+    dm_gn(mut tl, at + stagger, dur, (root + 7u8), vel * 0.94, pm, 0.56)
+    if oct { dm_gn(mut tl, at + 2.0 * stagger, dur, (root + 12u8), vel * 0.88, pm, 0.54) }
+}
+
+priv fn dm_tri(mut tl: sounds.Timeline, at: f64, dur: f64, root: u8, vel: f32, pm: f32) {
+    dm_gn(mut tl, at, dur, root, vel, pm, 0.62)
+    dm_gn(mut tl, at + 0.0025, dur, (root + 6u8), vel * 0.94, pm, 0.62)
+}
+
+priv fn dm_build_rhythm(is_right: bool, seed: u64) -> sounds.Timeline {
+    let tl = sounds.Timeline.new()
+    let rng = seed
+    let jit = 0.0020
+
+    // Bars 0-1: menacing industrial groove intro. Left starts alone, right joins on bar 1.
+    for b in 0..2 {
+        if is_right && b == 0 { continue }
+        dm_pc(mut tl, dm_t(b, 0.0) + dm_jit(mut rng, jit), DM_S16 * 3.1, 40u8, 0.97, 0.0, true, 0.003)
+        for s in [4u64, 6, 7, 8, 10, 11] {
+            dm_gn(mut tl, dm_t(b, s.to_f64()) + dm_jit(mut rng, jit), DM_S16 * 0.86, 40u8, 0.90, 0.86, 0.58)
+        }
+        dm_tri(mut tl, dm_t(b, 12.0) + dm_jit(mut rng, jit), DM_S16 * 1.7, 40u8, 0.96, 0.0)
+        dm_pc(mut tl, dm_t(b, 14.0) + dm_jit(mut rng, jit), DM_S16 * 1.55, 41u8, 0.94, 0.15, false, 0.002)
+    }
+
+    // Bars 2-5: main syncopated groove riff in E with chromatic/tritone lift.
+    let roots: [u8; 4] = [40u8, 40u8, 45u8, 43u8]
+    for bi in 0..4 {
+        let b = 2 + bi
+        let rt = roots[bi]
+        dm_pc(mut tl, dm_t(b, 0.0) + dm_jit(mut rng, jit), DM_S16 * 1.75, rt, 0.97, 0.0, true, 0.003)
+        for s in [2u64, 3, 6, 7] {
+            dm_gn(mut tl, dm_t(b, s.to_f64()) + dm_jit(mut rng, jit), DM_S16 * 0.84, rt, 0.90, 0.87, 0.58)
+        }
+        dm_pc(mut tl, dm_t(b, 8.0) + dm_jit(mut rng, jit), DM_S16 * 1.65, rt, 0.96, 0.08, false, 0.0025)
+        for s in [10u64, 11] {
+            dm_gn(mut tl, dm_t(b, s.to_f64()) + dm_jit(mut rng, jit), DM_S16 * 0.84, rt, 0.88, 0.87, 0.60)
+        }
+        if bi == 3 {
+            dm_tri(mut tl, dm_t(b, 12.0) + dm_jit(mut rng, jit), DM_S16 * 1.7, 40u8, 0.97, 0.0)
+            dm_pc(mut tl, dm_t(b, 14.0) + dm_jit(mut rng, jit), DM_S16 * 1.55, 42u8, 0.94, 0.12, false, 0.002)
+        } else {
+            dm_pc(mut tl, dm_t(b, 12.0) + dm_jit(mut rng, jit), DM_S16 * 1.55, 41u8, 0.95, 0.12, false, 0.002)
+            dm_pc(mut tl, dm_t(b, 14.0) + dm_jit(mut rng, jit), DM_S16 * 1.45, 40u8, 0.92, 0.30, false, 0.002)
+        }
+    }
+
+    // Bars 6-7: half-time breakdown. Long open chords with chug answers.
+    for b in 6..8 {
+        let rt: u8 = if b == 6 { 40u8 } else { 43u8 }
+        dm_pc(mut tl, dm_t(b, 0.0) + dm_jit(mut rng, jit), DM_S16 * 7.2, rt, 0.98, 0.0, true, 0.003)
+        for s in [2u64, 3, 6, 7, 10, 11, 14, 15] {
+            dm_gn(mut tl, dm_t(b, s.to_f64()) + dm_jit(mut rng, jit), DM_S16 * 0.84, rt, 0.89, 0.88, 0.56)
+        }
+        dm_pc(mut tl, dm_t(b, 8.0) + dm_jit(mut rng, jit), DM_S16 * 6.8, rt, 0.97, 0.0, true, 0.003)
+    }
+
+    // Bars 8-11: heavy main riff, octave chords, double-kick drive.
+    let main_roots: [u8; 4] = [40u8, 43u8, 45u8, 41u8]
+    for bi in 0..4 {
+        let b = 8 + bi
+        let rt = main_roots[bi]
+        dm_pc(mut tl, dm_t(b, 0.0) + dm_jit(mut rng, jit), DM_S16 * 1.8, rt, 0.98, 0.0, true, 0.003)
+        for s in [2u64, 3, 6, 7, 10, 11] {
+            dm_gn(mut tl, dm_t(b, s.to_f64()) + dm_jit(mut rng, jit), DM_S16 * 0.84, rt, 0.91, 0.87, 0.60)
+        }
+        dm_pc(mut tl, dm_t(b, 4.0) + dm_jit(mut rng, jit), DM_S16 * 1.55, rt, 0.96, 0.08, false, 0.0025)
+        dm_pc(mut tl, dm_t(b, 8.0) + dm_jit(mut rng, jit), DM_S16 * 1.75, rt, 0.97, 0.0, true, 0.003)
+        dm_pc(mut tl, dm_t(b, 12.0) + dm_jit(mut rng, jit), DM_S16 * 1.65, rt, 0.96, 0.0, false, 0.0025)
+        dm_tri(mut tl, dm_t(b, 14.0) + dm_jit(mut rng, jit), DM_S16 * 1.55, 40u8, 0.96, 0.15)
+    }
+    tl
+}
+
+priv fn dm_build_lead() -> sounds.Timeline {
+    let tl = sounds.Timeline.new()
+    // Sparse screaming lead in the final section.
+    let notes: [(u64, f64, f64, u8); 8] = [
+        (8, 0.0, 6.0, 64u8), (8, 8.0, 3.0, 67u8), (9, 0.0, 7.0, 69u8), (9, 8.0, 4.0, 70u8),
+        (10, 0.0, 6.0, 64u8), (10, 8.0, 4.0, 67u8), (11, 0.0, 5.0, 69u8), (11, 8.0, 7.5, 64u8),
+    ]
+    for (b, s, steps, key) in notes {
+        let t = dm_t(b, s)
+        let d = steps * DM_S16
+        tl.note(t, d, key, 0.90)
+        if steps >= 5.0 { tl.touch(key, .Place, t + 0.12, 0.14, 0.60) }
+        if b == 11 && s == 8.0 { tl.touch(key, .Speed, t, 0.0, 0.72) }
+    }
+    tl
+}
+
+priv fn dm_build_bass() -> sounds.Timeline {
+    let tl = sounds.Timeline.new()
+    // E1 = 28, G1 = 31, A1 = 33, F1 = 29.
+    for b in 0..2 {
+        dm_gn(mut tl, dm_t(b, 0.0), DM_S16 * 3.1, 28u8, 0.96, 0.0, 0.64)
+        for s in [4u64, 6, 7, 8, 10, 11] { dm_gn(mut tl, dm_t(b, s.to_f64()), DM_S16 * 0.86, 28u8, 0.90, 0.50, 0.60) }
+        dm_gn(mut tl, dm_t(b, 12.0), DM_S16 * 1.7, 28u8, 0.95, 0.0, 0.66)
+        dm_gn(mut tl, dm_t(b, 14.0), DM_S16 * 1.55, 29u8, 0.94, 0.0, 0.62)
+    }
+    let roots: [u8; 4] = [28u8, 28u8, 33u8, 31u8]
+    for bi in 0..4 {
+        let b = 2 + bi
+        let rt = roots[bi]
+        dm_gn(mut tl, dm_t(b, 0.0), DM_S16 * 1.75, rt, 0.97, 0.0, 0.66)
+        for s in [2u64, 3, 6, 7] { dm_gn(mut tl, dm_t(b, s.to_f64()), DM_S16 * 0.84, rt, 0.90, 0.35, 0.60) }
+        dm_gn(mut tl, dm_t(b, 8.0), DM_S16 * 1.65, rt, 0.96, 0.0, 0.64)
+        for s in [10u64, 11] { dm_gn(mut tl, dm_t(b, s.to_f64()), DM_S16 * 0.84, rt, 0.88, 0.35, 0.60) }
+        dm_gn(mut tl, dm_t(b, 12.0), DM_S16 * 1.55, rt, 0.94, 0.0, 0.62)
+        dm_gn(mut tl, dm_t(b, 14.0), DM_S16 * 1.45, 28u8, 0.93, 0.0, 0.60)
+    }
+    for b in 6..8 {
+        let rt: u8 = if b == 6 { 28u8 } else { 31u8 }
+        dm_gn(mut tl, dm_t(b, 0.0), DM_S16 * 7.2, rt, 0.98, 0.0, 0.66)
+        for s in [2u64, 3, 6, 7, 10, 11, 14, 15] { dm_gn(mut tl, dm_t(b, s.to_f64()), DM_S16 * 0.84, rt, 0.89, 0.45, 0.58) }
+        dm_gn(mut tl, dm_t(b, 8.0), DM_S16 * 6.8, rt, 0.97, 0.0, 0.64)
+    }
+    let main_roots: [u8; 4] = [28u8, 31u8, 33u8, 29u8]
+    for bi in 0..4 {
+        let b = 8 + bi
+        let rt = main_roots[bi]
+        dm_gn(mut tl, dm_t(b, 0.0), DM_S16 * 1.8, rt, 0.98, 0.0, 0.66)
+        for s in [2u64, 3, 6, 7, 10, 11] { dm_gn(mut tl, dm_t(b, s.to_f64()), DM_S16 * 0.84, rt, 0.91, 0.45, 0.60) }
+        dm_gn(mut tl, dm_t(b, 4.0), DM_S16 * 1.55, rt, 0.96, 0.0, 0.64)
+        dm_gn(mut tl, dm_t(b, 8.0), DM_S16 * 1.75, rt, 0.97, 0.0, 0.66)
+        dm_gn(mut tl, dm_t(b, 12.0), DM_S16 * 1.65, rt, 0.96, 0.0, 0.64)
+        dm_gn(mut tl, dm_t(b, 14.0), DM_S16 * 1.55, 28u8, 0.95, 0.0, 0.62)
+    }
+    tl
+}
+
+priv fn dm_tom_fill(mut h: Vec<sounds.DrumHit>, bar: u64, from_step: u64) {
+    for s in from_step..16 {
+        let idx = s - from_step
+        let pc: sounds.DrumPiece = if idx < 3 { .Snare } else if idx < 6 { .TomHigh } else if idx < 9 { .TomMid } else { .TomLow }
+        h.push(sounds.DrumHit { at_s: dm_t(bar, s.to_f64()), piece: pc, vel: if idx % 2 == 0 { 0.92 } else { 0.78 } })
+        if idx % 4 == 0 { h.push(sounds.DrumHit { at_s: dm_t(bar, s.to_f64()), piece: .Kick, vel: 0.86 }) }
+    }
+}
+
+priv fn dm_build_drums() -> Vec<sounds.DrumHit> {
+    let h: Vec<sounds.DrumHit> = Vec.with_capacity(640)
+    // Bars 0-1: industrial groove intro.
+    for b in 0..2 {
+        if b == 0 { h.push(sounds.DrumHit { at_s: dm_t(b, 0.0), piece: .Crash, vel: 0.92 }) }
+        for s in 0..16 {
+            let at = dm_t(b, s.to_f64())
+            if s % 2 == 0 { h.push(sounds.DrumHit { at_s: at, piece: if s == 14 && b == 1 { .HatOpen } else { .HatClosed }, vel: if s % 4 == 0 { 0.78 } else { 0.60 } }) }
+            if s == 0 || s == 3 || s == 6 || s == 8 || s == 11 || s == 14 { h.push(sounds.DrumHit { at_s: at, piece: .Kick, vel: 0.94 }) }
+            if s == 4 || s == 12 { h.push(sounds.DrumHit { at_s: at, piece: .Snare, vel: 0.93 }) }
+        }
+    }
+    // Bars 2-5: main groove.
+    for b in 2..6 {
+        if b == 5 { h.push(sounds.DrumHit { at_s: dm_t(b, 0.0), piece: .Crash, vel: 0.90 }); dm_tom_fill(mut h, b, 8); }
+        for s in 0..16 {
+            let at = dm_t(b, s.to_f64())
+            if b < 5 {
+                if s == 0 && (b == 2 || b == 4) { h.push(sounds.DrumHit { at_s: at, piece: .Crash, vel: 0.88 }) }
+                if s % 2 == 0 { h.push(sounds.DrumHit { at_s: at, piece: if s == 14 && b % 2 == 1 { .HatOpen } else { .HatClosed }, vel: if s % 4 == 0 { 0.80 } else { 0.62 } }) }
+                if s == 0 || s == 3 || s == 6 || s == 8 || s == 11 || s == 14 { h.push(sounds.DrumHit { at_s: at, piece: .Kick, vel: 0.95 }) }
+                if s == 4 || s == 12 { h.push(sounds.DrumHit { at_s: at, piece: .Snare, vel: 0.94 }) }
+                if s == 15 && b % 2 == 1 { h.push(sounds.DrumHit { at_s: at, piece: .Rimshot, vel: 0.92 }) }
+            }
+        }
+    }
+    // Bars 6-7: half-time breakdown with tom fills.
+    for b in 6..8 {
+        if b == 6 { h.push(sounds.DrumHit { at_s: dm_t(b, 0.0), piece: .Crash, vel: 0.94 }) }
+        for s in [0u64, 6, 8, 14] { h.push(sounds.DrumHit { at_s: dm_t(b, s.to_f64()), piece: .Kick, vel: 0.95 }) }
+        h.push(sounds.DrumHit { at_s: dm_t(b, 8.0), piece: .Snare, vel: 0.96 })
+        for s in [0u64, 4, 8, 12] { h.push(sounds.DrumHit { at_s: dm_t(b, s.to_f64()), piece: if s == 8 { .RideBell } else { .HatOpen }, vel: 0.78 }) }
+        if b == 7 { dm_tom_fill(mut h, b, 8) }
+    }
+    // Bars 8-11: heavy double-kick main riff.
+    for b in 8..12 {
+        if b == 11 { h.push(sounds.DrumHit { at_s: dm_t(b, 0.0), piece: .Crash, vel: 0.92 }); dm_tom_fill(mut h, b, 8); }
+        for s in 0..16 {
+            let at = dm_t(b, s.to_f64())
+            if b < 11 {
+                h.push(sounds.DrumHit { at_s: at, piece: .Kick, vel: if s % 2 == 0 { 0.93 } else { 0.82 } })
+                if s == 0 && (b == 8 || b == 10) { h.push(sounds.DrumHit { at_s: at, piece: .Crash, vel: 0.90 }) }
+                else if s % 2 == 0 { h.push(sounds.DrumHit { at_s: at, piece: if b < 10 { .RideBell } else { .HatOpen }, vel: if s % 4 == 0 { 0.74 } else { 0.54 } }) }
+                if s == 4 || s == 12 { h.push(sounds.DrumHit { at_s: at, piece: .Snare, vel: 0.95 }) }
+                if s == 15 { h.push(sounds.DrumHit { at_s: at, piece: .Rimshot, vel: 0.90 }) }
+            }
+        }
+    }
+    // Final hit.
+    let tf = dm_t(11, 14.0)
+    h.push(sounds.DrumHit { at_s: tf, piece: .Kick, vel: 0.98 })
+    h.push(sounds.DrumHit { at_s: tf, piece: .Gong, vel: 0.72 })
+    h
+}
+
+priv fn dm_fade_tail(mut buf: sounds.AudioBuffer, fade_s: f64) {
+    let n = buf.frames()
+    let fn_cnt = std.num.min(n, (fade_s * buf.sample_rate.to_f64()).to_u64())
+    if fn_cnt < 2 { return }
+    let start = n - fn_cnt
+    for i in 0..fn_cnt {
+        let u = 1.0 - i.to_f64() / (fn_cnt - 1).to_f64()
+        let g = (u * u).to_f32()
+        let idx = (start + i) * 2
+        buf.samples[idx] *= g
+        buf.samples[idx + 1] *= g
+    }
+}
+
+priv fn dm_render_all(out_path: str) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+    let rate = sounds.SampleRate.studio()
+    let res: Result<sounds.AudioBuffer, sounds.SoundError> = try {
+        let gl_spec = sounds.MetalGuitarSpec.rhythm(); gl_spec.dry = true
+        gl_spec.amp.gain = 0.74; gl_spec.amp.boost = 0.78; gl_spec.amp.bass = 0.46
+        gl_spec.amp.mid = 0.56; gl_spec.amp.treble = 0.72; gl_spec.amp.presence = 0.68
+        gl_spec.amp.resonance = 0.44; gl_spec.amp.gate_db = -58.0
+        let gr_spec = sounds.MetalGuitarSpec.rhythm_dark(); gr_spec.dry = true
+        gr_spec.amp.gain = 0.75; gr_spec.amp.boost = 0.78; gr_spec.amp.bass = 0.44
+        gr_spec.amp.mid = 0.58; gr_spec.amp.treble = 0.78; gr_spec.amp.presence = 0.76
+        gr_spec.amp.resonance = 0.43; gr_spec.amp.gate_db = -58.0
+        let lead_spec = sounds.MetalGuitarSpec.lead(); lead_spec.delay_mix = 0.08; lead_spec.room_mix = 0.04
+        lead_spec.amp.bass = 0.42; lead_spec.amp.mid = 0.66; lead_spec.amp.treble = 0.72; lead_spec.amp.presence = 0.70
+
+        let g_l = sounds.render_metal_guitar_with(gl_spec, dm_build_rhythm(false, 1101), DM_DUR_S, sounds.CatalogRenderSpec { rate, seed: 1101, bpm: DM_BPM.to_f32(), dry: true }, -2.0)?
+        let g_r = sounds.render_metal_guitar_with(gr_spec, dm_build_rhythm(true, 2202), DM_DUR_S, sounds.CatalogRenderSpec { rate, seed: 2202, bpm: DM_BPM.to_f32(), dry: true }, 2.0)?
+        let lead = sounds.render_metal_guitar_with(lead_spec, dm_build_lead(), DM_DUR_S, sounds.CatalogRenderSpec { rate, seed: 3303, bpm: DM_BPM.to_f32() }, 0.0)?
+        let bass_raw = sounds.render_picked_bass(dm_build_bass(), DM_DUR_S, sounds.CatalogRenderSpec { rate, seed: 4404, bpm: DM_BPM.to_f32(), dry: true }, 0.0)?
+        let drums = sounds.render_drum_kit(dm_build_drums().view_of(), DM_DUR_S, rate, sounds.DrumKitSpec { style: .Metal, room: 0.05, glue: 0.10, drive: 0.08, seed: 5505 })
+
+        let gtr_bus = sounds.ChainSpec.new()
+        gtr_bus.then(.Eq(sounds.EqSpec {
+            hp_hz: 88.0, low_hz: 148.0, low_db: -2.2,
+            mid1_hz: 155.0, mid1_q: 1.15, mid1_db: -3.6,
+            mid2_hz: 3100.0, mid2_q: 0.85, mid2_db: 1.2,
+            high_hz: 9200.0, high_db: -0.4, lp_hz: 11500.0,
+        }))
+        let gtr_stems: Vec<sounds.Stem> = [
+            sounds.Stem { name: "rhythm_l", audio: g_l, gain_db: -0.2, pan: -0.84 },
+            sounds.Stem { name: "rhythm_r", audio: g_r, gain_db: 0.2, pan: 0.84 },
+        ]
+        let rhythm = sounds.mixdown(gtr_stems.view_of(), gtr_bus, sounds.StreamSpec { rate, seed: 17 }).audio
+
+        let bass_bus = sounds.ChainSpec.new()
+        bass_bus.then(.Eq(sounds.EqSpec {
+            hp_hz: 36.0, low_hz: 85.0, low_db: -0.6,
+            mid1_hz: 175.0, mid1_q: 1.0, mid1_db: -2.2,
+            mid2_hz: 1550.0, mid2_q: 0.9, mid2_db: 2.2,
+            lp_hz: 7000.0,
+        }))
+        let bass_stems: Vec<sounds.Stem> = [sounds.Stem { name: "bass", audio: bass_raw }]
+        let bass = sounds.mixdown(bass_stems.view_of(), bass_bus, sounds.StreamSpec { rate, seed: 19 }).audio
+
+        let drum_bus = sounds.ChainSpec.new()
+        drum_bus.then(.Eq(sounds.EqSpec {
+            hp_hz: 32.0, low_hz: 62.0, low_db: -0.8,
+            mid1_hz: 260.0, mid1_q: 0.95, mid1_db: -2.0,
+            mid2_hz: 3600.0, mid2_q: 0.85, mid2_db: 1.4,
+            high_hz: 10000.0, high_db: -0.4, lp_hz: 16500.0,
+        }))
+        let drum_stems: Vec<sounds.Stem> = [sounds.Stem { name: "drums", audio: drums }]
+        let drums_eq = sounds.mixdown(drum_stems.view_of(), drum_bus, sounds.StreamSpec { rate, seed: 23 }).audio
+
+        let lead_bus = sounds.ChainSpec.new()
+        lead_bus.then(.Eq(sounds.EqSpec { hp_hz: 165.0, mid1_hz: 290.0, mid1_q: 1.0, mid1_db: -2.0, mid2_hz: 2250.0, mid2_q: 0.85, mid2_db: 1.6, lp_hz: 10500.0 }))
+        let lead_stems: Vec<sounds.Stem> = [sounds.Stem { name: "lead", audio: lead }]
+        let lead_eq = sounds.mixdown(lead_stems.view_of(), lead_bus, sounds.StreamSpec { rate, seed: 29 }).audio
+
+        let stems: Vec<sounds.Stem> = [
+            sounds.Stem { name: "rhythm", audio: rhythm, gain_db: 0.4, pan: 0.0 },
+            sounds.Stem { name: "lead", audio: lead_eq, gain_db: -4.2, pan: -0.25 },
+            sounds.Stem { name: "bass", audio: bass, gain_db: -1.0, pan: 0.0 },
+            sounds.Stem { name: "drums", audio: drums_eq, gain_db: 2.0, pan: 0.0 },
+        ]
+        let bus = sounds.ChainSpec.new()
+        bus.then(.Eq(sounds.EqSpec {
+            hp_hz: 30.0, low_hz: 82.0, low_db: -0.8,
+            mid1_hz: 300.0, mid1_q: 1.0, mid1_db: -1.2,
+            mid2_hz: 2600.0, mid2_q: 0.8, mid2_db: 0.4,
+            high_hz: 10500.0, high_db: 0.6, lp_hz: 18500.0,
+        }))
+        bus.blend(.Room(sounds.RoomSpec { t60_s: 0.32, predelay_ms: 6.0, damp: 0.65, size: 0.48, width: 0.78, hp_hz: 190.0 }), 0.05, .DryUnity)
+        bus.then(.Comp(sounds.CompSpec { thresh_db: -13.5, ratio: 2.4, attack_ms: 14.0, release_ms: 110.0, knee_db: 5.0, makeup_db: 1.5, hp_hz: 95.0 }))
+        let mixed = sounds.mixdown(stems.view_of(), bus, sounds.StreamSpec { rate, seed: 99 }).audio
+        let mastered = sounds.master_buffer_lufs(mixed, DM_TARGET_LUFS, DM_CEIL_DBTP)
+        dm_fade_tail(mut mastered, 0.45)
+        .Ok(mastered)
+    } catch {
+        e => .Err(e)
+    }
+    let buf = match res {
+        .Ok(b) => b
+        .Err(e) => { std.sys.Stdio.eprintln("draccula_metal error: ${e.detail}"); return 1u8 }
+    }
+    let _ = try { std.sys.Fs.make_dir_all("target")?; true } catch { std.sys.IoError { .. } => false }
+    if !sounds.stage.io.write_wav_ok(out_path, buf) { return 1u8 }
+    0u8
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let out_path = sounds_examples.runner.resolve_out_path("target/draccula_metal.wav")
+        dm_render_all(out_path)
+    }
+}

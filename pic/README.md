@@ -13,8 +13,8 @@ manifest format are defined in [`../abi/abi.md`](../abi/abi.md) and
 | `runtime/pic_rt.c` | Freestanding `memcpy`, `memset`, and `memmove` helpers linked only if needed. |
 | `runtime/pic_inject.c` | Freestanding Linux `ptrace` / Windows PEB+WinAPI injection helpers used only by the inject module. |
 | `linker/pic.ld` | Linux linker script placing `pic_entry` at address 0. |
-| `examples/hello/` | Reference Blood package exporting a 2-arg `pic_entry` (ABI v1-compatible). |
-| `examples/inject/` | Blood PIC module for process injection (ABI v2 input args: PID + payload). |
+| `examples/hello/` | Simple reference Blood package exporting a 2-arg `pic_entry` (ABI v1-compatible). |
+| `modules/inject/` | Included Blood PIC module for process injection (ABI v2 input args: PID + payload). |
 | `tests/test_pic.py` | End-to-end tests: Linux via mmap/ctypes, Windows via Wine and a no-CRT harness. |
 | `tests/win_harness.c` | No-CRT Windows harness that maps an embedded blob and calls `pic_entry`. |
 
@@ -42,9 +42,9 @@ blood build c2.pic_emit.main -o bin/pic-emit --release
   --out bin/hello-win.bin --manifest bin/hello-win.json
 
 # process-injection module loaded by the teamserver for `inject` tasks
-./bin/pic-emit --package pic/examples/inject --target linux \
+./bin/pic-emit --package pic/modules/inject --target linux \
   --out bin/inject-linux.bin --manifest bin/inject-linux.json
-./bin/pic-emit --package pic/examples/inject --target windows \
+./bin/pic-emit --package pic/modules/inject --target windows \
   --out bin/inject-win.bin --manifest bin/inject-win.json
 ```
 
@@ -84,7 +84,7 @@ contains only the code reachable from `pic_entry` and does not depend on the
 Blood runtime. The loader passes `input` as the ABI v2 input buffer; older
 2-argument payloads simply ignore it.
 
-The `examples/inject/` module accepts `u32 pid` + `u32 payload_len` + payload
+The `modules/inject/` module accepts `u32 pid` + `u32 payload_len` + payload
 bytes in `input` and runs the injection helper for the target OS.
 
 ## Tests

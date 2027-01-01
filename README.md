@@ -1,8 +1,8 @@
-# DRACCULA 0.0.3-dev
+# DRACCULA 0.0.4-dev
 
 **Multiplayer command & control written in [Blood](https://bloodlang.com) 0.0.30 — KCP over UDP, ChaCha20-Poly1305, Linux + Windows beacons, raw Blood PIC payloads, operator CLI, web UI, and a native GPU operator console.**
 
-![DRACCULA 0.0.3-dev](https://img.shields.io/badge/DRACCULA-0.0.3%20dev-ff4d4d)
+![DRACCULA 0.0.4-dev](https://img.shields.io/badge/DRACCULA-0.0.4%20dev-ff4d4d)
 ![Blood PIC](https://img.shields.io/badge/payloads-Blood%20PIC-ff4d4d)
 ![Blood 0.0.30](https://img.shields.io/badge/Blood-0.0.30-ff4d4d)
 ![Linux + Windows](https://img.shields.io/badge/beacons-Linux%20%2B%20Windows-ff4d4d)
@@ -14,17 +14,20 @@
 
 > **For authorized red-team engagements, CTFs, and isolated lab use only.** The default PSK and demo accounts are lab defaults; rebuild and rotate them before real use.
 
-> **0.0.3 in development:** chunked transfer, the Blood PIC emitter, and process injection have landed; see [`docs/roadmap.md`](docs/roadmap.md) for the remaining Engagement Operations work.
+> **0.0.4 in development:** the DRACCULA rebrand, Blood PIC emitter, and modular process injection have landed on top of 0.0.3 chunked transport; see [`docs/roadmap.md`](docs/roadmap.md) for the remaining Engagement Operations work.
 
 ## Demo
 
 [![Watch the DRACCULA demo](media/poster.png)](media/demo.mp4)
 
+[![Watch the 0.0.4 release film](media/release-0.0.4.png)](media/release-0.0.4.mp4)
+
 [![Watch the 0.0.3 release film](media/release-0.0.3.png)](media/release-0.0.3.mp4)
 
 [![Watch the 0.0.2 release film](media/pic-release.png)](media/release-0.0.2.mp4)
 
-- **0.0.3 release film** — 20.6 s, 1920×1080, 30 fps. Chunked transport overview (1.2 MB → 64 KiB CHUNK frames → KCP → reassembled), operator upload/download with SHA-256 match, 540,515-byte exec result through chunked results, Clot mascot, and a 140 BPM London drill/grime score from blood-sound. Source: [`marketing/make_release_video_003.py`](marketing/make_release_video_003.py) and [`marketing/bloodshot/draccula_drill_grime.bloodsrc`](marketing/bloodshot/draccula_drill_grime.bloodsrc).
+- **0.0.4 release film** — 20.6 s, 1920×1080, 30 fps. 0.0.3 SLOP C2 gets stomped by the 0.0.4 DRACCULA logo, then Blood PIC emitter, modular process injection (`pic/modules/inject`), operator CLI injection, module manifest/source editors, 0.0.4 feature recap, and Clot mascot, with an original 140 BPM industrial groove-metal score from blood-sound. Source: [`marketing/make_release_video_004.py`](marketing/make_release_video_004.py) and [`marketing/bloodshot/draccula_metal.bloodsrc`](marketing/bloodshot/draccula_metal.bloodsrc).
+- **0.0.3 release film** — 20.6 s, 1920×1080, 30 fps. Chunked transport overview (1.2 MB → 64 KiB CHUNK frames → KCP → reassembled), operator upload/download with SHA-256 match, 540,515-byte exec result, Clot mascot, and the 140 BPM London drill/grime score. Source: [`marketing/make_release_video_003.py`](marketing/make_release_video_003.py) and [`marketing/bloodshot/draccula_drill_grime.bloodsrc`](marketing/bloodshot/draccula_drill_grime.bloodsrc).
 - **0.0.2 release film** — 20.6 s, 1920×1080, 30 fps. Original-style animated intro, memory-only payload overview, hello-world Blood editor (the pixel hacker jumps line to line), PIC build/emit, and a real operator CLI PIC run that lingers and zooms in on the output; heavy-bass 140 BPM dubstep with two drops (blood-sound score). Source: [`marketing/make_release_video.py`](marketing/make_release_video.py) and [`marketing/bloodshot/draccula_dubstep.bloodsrc`](marketing/bloodshot/draccula_dubstep.bloodsrc).
 
 ## PIC release (0.0.2)
@@ -40,7 +43,7 @@ The payload writes output into `out_ptr` and returns the byte count. The beacon 
 - **Targets:** Linux x86_64 and Windows x86_64.
 - **Hello-world payload:** prints `hello from Blood PIC`.
 - **Operator command:** `pic <beacon_id> <local_blob_path>`.
-- **Package layout:** `pic/` holds the emitter (`pic/emit.blood`), linker script, freestanding runtime (`pic_rt.c`, `pic_inject.c`), hello-world example, and `examples/inject` PIC module; `abi/` holds the shared flat-blob ABI contract.
+- **Package layout:** `pic/` holds the emitter (`pic/emit.blood`), linker script, freestanding runtime (`pic_rt.c`, `pic_inject.c`), simple examples in `examples/`, and included modules in `modules/` (`modules/inject`); `abi/` holds the shared flat-blob ABI contract.
 
 ```sh
 # compile the hello-world Blood package to raw PIC blobs
@@ -58,7 +61,7 @@ alpha ❯ pic <beacon_id> payload-linux.bin
 
 - **Blood → PIC payloads** — compile Blood source to raw x86_64 PIC for Linux and Windows, loaded in-memory by the beacon and called through `pic_entry(out_ptr, out_len, in_ptr, in_len)`.
 - **Blood PIC emitter** — `pic/emit.blood` compiles payloads and writes manifests entirely in Blood (no Python emitter dependency).
-- **Modular process injection** — `inject <beacon_id> <pid> <blob>` is implemented as a PIC module (`pic/examples/inject` → `bin/inject-linux.bin` / `bin/inject-win.bin`). The teamserver loads the right module and sends it as a normal PIC task with PID + payload input; the beacon has no injection code or injection FFI imports. Linux uses `ptrace` + remote `mmap` + a trampoline; Windows resolves kernel32 from the PEB and uses `CreateRemoteThread`.
+- **Modular process injection** — `inject <beacon_id> <pid> <blob>` is implemented as a PIC module (`pic/modules/inject` → `bin/inject-linux.bin` / `bin/inject-win.bin`). The teamserver loads the right module and sends it as a normal PIC task with PID + payload input; the beacon has no injection code or injection FFI imports. Linux uses `ptrace` + remote `mmap` + a trampoline; Windows resolves kernel32 from the PEB and uses `CreateRemoteThread`.
 - **Multi-operator teamserver** — authenticated operators share live beacon state, task queue, and event feed; every task records the operator who ran it.
 - **KCP/UDP beacon protocol** — reliable ordered UDP with retransmit, fast resend, windowing, and fragmentation; encrypted per-session envelopes with random nonces.
 - **Cross-platform beacons** — static stripped musl ELF for Linux and PE32+ for Windows. Same KCP/wire protocol; Windows branches for `cmd.exe`, `whoami`, `tasklist`, `ipconfig`/`netstat`, and HKCU Run persistence.
@@ -79,15 +82,15 @@ alpha ❯ pic <beacon_id> payload-linux.bin
 | `src/chunk.blood` | Application-level `CHUNK` framing and reassembly for large tasks/results. |
 | `src/operator.blood` | Interactive and one-shot operator CLI. |
 | `src/web.blood` | HTTP server for the web UI and JSON API. |
-| `pic/` | PIC emitter (`pic/emit.blood`): Blood source → raw flat x86_64 PIC blob, with linker script, freestanding runtime (`pic_rt.c`, `pic_inject.c`), hello-world example, `examples/inject` module, and tests. |
+| `pic/` | PIC emitter (`pic/emit.blood`): Blood source → raw flat x86_64 PIC blob, with linker script, freestanding runtime (`pic_rt.c`, `pic_inject.c`), `examples/` for simple payloads, `modules/` for included modules (`modules/inject`), and tests. |
 | `abi/` | Shared PIC ABI contract: raw flat blob, entry at offset 0, `int32_t pic_entry(uint8_t *out_ptr, size_t out_len, const uint8_t *in_ptr, size_t in_len)`. |
 | `web/index.html` | Browser UI served by the teamserver. |
 | `native-ui/` | Native Blood `pkg/ui` desktop operator console source. |
 | `scripts/build-windows.sh` | Windows cross-compile helper. |
 | `ops.txt` | Operator accounts in `user:password` form (`admin:redteam`, `alpha:alphapass`, `bravo:bravopass`). |
-| `media/` | Demo videos, `release-0.0.2.mp4` and `release-0.0.3.mp4` release films, poster/title cards, `pic-release.png`/`release-0.0.3.png` release cards, and bundled OFL fonts. |
+| `media/` | Demo videos, `release-0.0.2.mp4`, `release-0.0.3.mp4`, and `release-0.0.4.mp4` release films, poster/title cards, release cards, and bundled OFL fonts. |
 | `marketing/` | Generator scripts (including `make_pic_card.py`, `make_clot_refs.py`, and `make_clot_gif.py`), `bloodshot/` release-film sources, and launch-post draft. |
-| `docs/` | Project glossary and 0.0.3 roadmap. |
+| `docs/` | Project glossary and 0.0.4 roadmap. |
 | `media/clot/` | Clot mascot reference sheet, pose sheet, portrait, and looping GIF. |
 
 Build outputs go to `bin/` (`server`, `beacon`, `beacon.exe`, `operator`, `pic-emit`, `inject-linux.bin`, `inject-win.bin`, `c2ui`) and are not committed; build them with the commands below.
@@ -140,8 +143,8 @@ blood build c2.server.main   -o bin/server   --release
 blood build c2.operator.main -o bin/operator --release
 blood build c2.beacon.main   -o bin/beacon   --release --target x86_64-unknown-linux-musl
 blood build c2.pic_emit.main -o bin/pic-emit --release
-./bin/pic-emit --package pic/examples/inject --target linux   --out bin/inject-linux.bin --manifest bin/inject-linux.json
-./bin/pic-emit --package pic/examples/inject --target windows --out bin/inject-win.bin   --manifest bin/inject-win.json
+./bin/pic-emit --package pic/modules/inject --target linux   --out bin/inject-linux.bin --manifest bin/inject-linux.json
+./bin/pic-emit --package pic/modules/inject --target windows --out bin/inject-win.bin   --manifest bin/inject-win.json
 # Windows cross-build (needs xwin MSVC/SDK libs + ~/.local/bin/win-clang wrapper)
 scripts/build-windows.sh
 ```
@@ -220,7 +223,7 @@ Cross-compiled from Linux with `x86_64-pc-windows-msvc`:
 ## Documentation
 
 - [`docs/glossary.md`](docs/glossary.md) — project, protocol, payload, and mascot terminology.
-- [`docs/roadmap.md`](docs/roadmap.md) — 0.0.3 Engagement Operations checklist and follow-ups.
+- [`docs/roadmap.md`](docs/roadmap.md) — 0.0.4 Engagement Operations checklist and follow-ups.
 
 ## License
 

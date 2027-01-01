@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DRACCULA 0.0.3-dev — Engagement operations — multiplayer command &amp; control in Blood</title>
-<meta name="description" content="DRACCULA 0.0.3-dev: multiplayer command &amp; control written in Blood. Chunked KCP transport, Blood PIC emitter, process injection, Linux + Windows beacons, operator CLI, web UI, and native GPU console.">
+<title>DRACCULA 0.0.4-dev — Engagement operations — multiplayer command &amp; control in Blood</title>
+<meta name="description" content="DRACCULA 0.0.4-dev: multiplayer command &amp; control written in Blood. DRACCULA rebrand, Blood PIC emitter, modular process injection, chunked KCP transport, Linux + Windows beacons, operator CLI, web UI, and native GPU console.">
 <meta name="theme-color" content="#0d0a0b">
 <meta property="og:type" content="website">
-<meta property="og:title" content="DRACCULA 0.0.3-dev — Chunked transport">
-<meta property="og:description" content="Large tasks and results over KCP: 64 KiB CHUNK frames, 1.2 MB roundtrip verified, 540 KB exec output. KCP-over-UDP teamserver, ChaCha20-Poly1305, and a native Blood operator UI.">
+<meta property="og:title" content="DRACCULA 0.0.4-dev — Engagement operations">
+<meta property="og:description" content="DRACCULA rebrand, Blood PIC emitter, modular process injection, and chunked transport: 64 KiB CHUNK frames, 1.2 MB roundtrip verified, 540 KB exec output. KCP-over-UDP teamserver, ChaCha20-Poly1305, and a native Blood operator UI.">
 <meta property="og:image" content="media/poster.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="media/poster.png">
@@ -29,6 +29,7 @@ header { padding:56px 0 28px; text-align:center; }
 h1 { font-size:72px; letter-spacing:1px; margin:0 0 10px; color:var(--fg); font-family:'Creepster','Nosifer',cursive; font-weight:400; }
 h1 span { color:var(--accent); }
 .tag { color:var(--muted); font-size:18px; margin:0 auto 20px; max-width:720px; }
+.tag .blood { font-family:'Creepster','Nosifer',cursive; color:var(--accent); font-size:1.45em; letter-spacing:1px; text-shadow:0 0 18px rgba(255,77,77,.6); vertical-align:-0.06em; }
 .links { color:var(--muted); font-size:14px; margin:10px 0 0; }
 .links a { text-decoration:none; }
 .links a:hover { text-decoration:underline; }
@@ -62,9 +63,9 @@ footer { color:var(--muted); font-size:13px; border-top:1px solid var(--border);
 <div class="wrap">
   <header>
     <h1>DRA<span>CC</span>ULA</h1>
-    <p class="tag">Multiplayer command &amp; control written in Blood. KCP over UDP, ChaCha20-Poly1305, Linux + Windows beacons, native GPU operator UI, raw position-independent payloads, process injection, and chunked large-message transport.</p>
+    <p class="tag">Multiplayer command &amp; control written in <span class="blood">Blood</span>. KCP over UDP, ChaCha20-Poly1305, Linux + Windows beacons, native GPU operator UI, raw position-independent payloads, modular process injection, and chunked large-message transport.</p>
     <div class="badges">
-      <span class="pill"><b>0.0.3-dev</b> engagement operations</span>
+      <span class="pill"><b>0.0.4-dev</b> engagement operations</span>
       <span class="pill"><b>CHUNK</b> 64 KiB frames</span>
       <span class="pill"><b>BLOOD → PIC</b> raw x86_64</span>
       <span class="pill"><b>process injection</b> remote PID</span>
@@ -82,7 +83,27 @@ footer { color:var(--muted); font-size:13px; border-top:1px solid var(--border);
   </div>
 
   <section>
-    <h2>New in 0.0.3 · Engagement operations</h2>
+    <h2>New in 0.0.4 · Engagement operations</h2>
+    <div class="cols">
+      <div class="card">
+        <h3>Large tasks and results over KCP</h3>
+        <p>DRACCULA 0.0.4 rebrands SLOP C2 to DRACCULA and adds a Blood PIC emitter and modular process injection on top of the 0.0.3 chunked transport.</p>
+        <ul class="feat">
+          <li><b>DRACCULA rebrand</b> — 0.0.3 SLOP C2 becomes 0.0.4 DRACCULA (two C's)</li>
+          <li><b>Blood PIC emitter</b> — <code>pic/emit.blood</code> builds Linux + Windows blobs without Python</li>
+          <li><b>Modular process injection</b> — <code>pic/modules/inject</code> is a PIC module; the beacon carries no injector code</li>
+          <li><b>Linux + Windows</b> — remote PID injection via <code>ptrace</code> / <code>CreateRemoteThread</code></li>
+        </ul>
+      </div>
+      <div class="card">
+        <video class="shot" src="media/release-0.0.4.mp4" poster="media/release-0.0.4.png" controls loop playsinline preload="metadata"></video>
+        <p class="muted" style="font-size:12px;margin:8px 0 0">20.6 s release film — SLOP C2 stomped by the DRACCULA logo, Blood PIC emitter, modular process injection, module manifest/source editors, 0.0.4 recap, Clot mascot, and an original 140 BPM industrial groove-metal score rendered with blood-sound.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>New in 0.0.3 · Chunked transport</h2>
     <div class="cols">
       <div class="card">
         <h3>Large tasks and results over KCP</h3>
@@ -92,13 +113,11 @@ footer { color:var(--muted); font-size:13px; border-top:1px solid var(--border);
           <li><b>1.2 MB roundtrip</b> — upload/download verified with matching SHA-256</li>
           <li><b>540,515-byte exec result</b> — large output returned through chunked results</li>
           <li><b>4 MB transfer cap</b> — beacon download and exec output limit</li>
-          <li><b>Blood PIC emitter</b> — <code>pic/emit.blood</code> builds Linux + Windows blobs without Python</li>
-          <li><b>Process injection</b> — inject PIC into a remote PID (Windows <code>CreateRemoteThread</code>, Linux <code>ptrace</code>)</li>
         </ul>
       </div>
       <div class="card">
         <video class="shot" src="media/release-0.0.3.mp4" poster="media/release-0.0.3.png" controls loop playsinline preload="metadata"></video>
-        <p class="muted" style="font-size:12px;margin:8px 0 0">20.6 s release film — chunked transport overview, 1.2 MB upload/download with SHA-256 match, large exec result, Clot mascot, and a 140 BPM London drill/grime score rendered with blood-sound.</p>
+        <p class="muted" style="font-size:12px;margin:8px 0 0">20.6 s release film — chunked transport overview, 1.2 MB upload/download with SHA-256 match, 540,515-byte exec result, Clot mascot, and a 140 BPM London drill/grime score rendered with blood-sound.</p>
       </div>
     </div>
   </section>
@@ -142,14 +161,14 @@ footer { color:var(--muted); font-size:13px; border-top:1px solid var(--border);
       <div class="card"><h3>Cross-platform beacons</h3><p>485 KB static stripped musl ELF for Linux and 578 KB PE32+ for Windows. Same KCP/wire protocol; <code>cmd.exe</code>, <code>tasklist</code>, HKCU Run persistence on Windows.</p></div>
       <div class="card"><h3>Native Blood UI</h3><p>GPU-rendered operator console built with <code>pkg/ui</code>: beacon sidebar, session actions, framed output, live events.</p></div>
       <div class="card"><h3>Web UI + API</h3><p>Browser console served by the teamserver on <code>:8080</code> for remote operators over the tunnel.</p></div>
-      <div class="card"><h3>Styled operator CLI</h3><p>Colored tables, event icons, framed results, pretty prompt, plus machine-readable one-shot <code>--exec</code> mode, <code>pic &lt;beacon_id&gt; &lt;local_blob_path&gt;</code> to run PIC payloads, and <code>inject &lt;beacon_id&gt; &lt;pid&gt; &lt;local_blob_path&gt;</code> for remote process injection.</p></div>
+      <div class="card"><h3>Styled operator CLI</h3><p>Colored tables, event icons, framed results, pretty prompt, plus machine-readable one-shot <code>--exec</code> mode, <code>pic &lt;beacon_id&gt; &lt;local_blob_path&gt;</code> to run PIC payloads, and <code>inject &lt;beacon_id&gt; &lt;pid&gt; &lt;local_blob_path&gt;</code> for remote process injection through the <code>pic/modules/inject</code> PIC module.</p></div>
     </div>
   </section>
 
   <section>
     <h2>Architecture</h2>
     <div class="arch">
-      <div class="box"><h3>Beacon (Linux + Windows)</h3><ul><li>KCP session over UDP/4000</li><li>ChaCha20-Poly1305 envelopes</li><li>exec / ls / cat / upload / download</li><li>sysinfo / ps / netstat / env</li><li>pic — in-memory raw x86_64 PIC loader</li><li>inject — remote-process PIC injection</li><li>sleep + jitter / persist / exit</li><li>static ELF + PE32+ builds</li></ul></div>
+      <div class="box"><h3>Beacon (Linux + Windows)</h3><ul><li>KCP session over UDP/4000</li><li>ChaCha20-Poly1305 envelopes</li><li>exec / ls / cat / upload / download</li><li>sysinfo / ps / netstat / env</li><li>pic — in-memory raw x86_64 PIC loader</li><li>no injector code — modules arrive as PIC tasks</li><li>sleep + jitter / persist / exit</li><li>static ELF + PE32+ builds</li></ul></div>
       <div class="box"><h3>Teamserver</h3><ul><li>UDP 4000 — KCP beacons</li><li>TCP 4001 — operator line API</li><li>HTTP 8080 — web UI + JSON API</li><li>Task queue, events, operator auth</li><li>Beacon recovery after restart</li></ul></div>
       <div class="box"><h3>Operators</h3><ul><li>Native <code>bin/c2ui</code> (pkg/ui)</li><li>Browser UI at <code>:8080</code></li><li>CLI <code>bin/operator</code></li><li>Multiple concurrent sessions</li><li>Shared live event feed</li></ul></div>
     </div>
@@ -213,7 +232,7 @@ arch: x86_64
 id: uid=0(root) gid=0(root) groups=0(root)</pre>
   </section>
 
-  <footer>DRACCULA 0.0.3-dev · built with Blood 0.0.30 · <a href="https://github.com/syndrowm/draccula#readme">README</a> · <a href="https://x.com/syndrowm">@syndrowm</a> · for authorized red-team use only</footer>
+  <footer>DRACCULA 0.0.4-dev · built with Blood 0.0.30 · <a href="https://github.com/syndrowm/draccula#readme">README</a> · <a href="https://x.com/syndrowm">@syndrowm</a> · for authorized red-team use only</footer>
 </div>
 </body>
 </html>

@@ -48,7 +48,7 @@ Terms used across the DRACCULA codebase, docs, UI, and release media.
 | **PIC** | Position-independent code. In DRACCULA, a raw flat x86_64 blob with no ELF/PE headers, no imports, and entry at offset 0. |
 | **Blood PIC** | The `pic/` toolchain that compiles Blood source to a raw flat PIC blob for Linux or Windows. |
 | **PIC emitter** | `pic/emit.blood`: turns a Blood package into a raw flat PIC blob using the freestanding runtime and linker script. |
-| **PIC module** | A Blood PIC blob that performs a feature (for example `pic/examples/inject`) and is loaded on demand. Modules receive input bytes via ABI v2 `pic_entry(out_ptr, out_len, in_ptr, in_len)`. |
+| **PIC module** | A Blood PIC blob that performs a feature (for example `pic/modules/inject`) and is loaded on demand. Modules receive input bytes via ABI v2 `pic_entry(out_ptr, out_len, in_ptr, in_len)`. |
 | **Flat blob** | A headerless raw binary containing position-independent machine code and data. Loaded directly into memory. |
 | **`pic_entry`** | The PIC ABI entry point: `int32_t pic_entry(uint8_t *out_ptr, size_t out_len, const uint8_t *in_ptr, size_t in_len)`. Writes output into the buffer and returns the byte count; v1 2-arg payloads remain compatible. |
 | **PIC loader** | Beacon code that allocates RW memory, copies the blob and optional input bytes, changes code protection to RX, calls `pic_entry` indirectly, copies the output, and frees the memory. Nothing is written to disk. |
@@ -80,7 +80,7 @@ Terms used across the DRACCULA codebase, docs, UI, and release media.
 | **Native UI** | The Blood `pkg/ui` desktop operator console in `native-ui/`. |
 | **Web UI** | The browser operator console in `web/index.html`, served by the teamserver. |
 | **Landing page** | The public GitHub Pages site at the repository root (`index.html` + `media/`). |
-| **Release film** | Generated marketing videos: `media/release-0.0.2.mp4` (PIC release) and `media/release-0.0.3.mp4` (chunked transport, London drill/grime score). |
+| **Release film** | Generated marketing videos: `media/release-0.0.2.mp4` (PIC release), `media/release-0.0.3.mp4` (chunked transport), and `media/release-0.0.4.mp4` (DRACCULA rebrand, Blood PIC emitter, modular process injection, heavy-metal score). |
 | **Clot reference sheet** | `media/clot/clot-reference-sheet.png` — front-view mascot reference with palette and callouts. |
 | **Clot pose sheet** | `media/clot/clot-poses.png` — stand, sit, jump, cheer, land, and blink poses. |
 | **Clot portrait** | `media/clot/clot-portrait.png` — 1024×1024 mascot portrait. |

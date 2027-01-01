@@ -1,5 +1,19 @@
 # DRACCULA release film assets
 
+## 0.0.4 release film
+
+Final output: [`media/release-0.0.4.mp4`](../../media/release-0.0.4.mp4) — 20.6 s,
+1920x1080, 30 fps, H.264 + AAC stereo.
+
+- Storyboard: disclaimer → 0.0.3 SLOP C2 stomped by the 0.0.4 DRACCULA logo (red `CC`) →
+  Blood PIC emitter (`pic/emit.blood`) → modular process injection
+  (`pic/modules/inject`) → operator CLI injection →
+  `pic/modules/inject/package.blood` manifest → `pic/modules/inject/src/inject.blood`
+  source editor with Clot → 0.0.4 recap → 0.0.4 outro.
+- Score: `draccula_metal.bloodsrc` — original 140 BPM industrial groove-metal track (palm-muted power-chord riff, double-tracked high-gain guitars, picked bass, metal kit, pinch-harmonic lead). QA passes at `-14.01 LUFS` / `-1.90 dBTP` with 0 clipped samples.
+- Render with `marketing/make_release_video_004.py`:
+  `python3 marketing/make_release_video_004.py media/release-0.0.4.mp4 marketing/bloodshot/assets/draccula_metal.wav`.
+
 ## 0.0.3 release film
 
 Final output: [`media/release-0.0.3.mp4`](../../media/release-0.0.3.mp4) — 20.6 s,

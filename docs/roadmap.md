@@ -1,18 +1,16 @@
 # DRACCULA Roadmap
 
-## 0.0.3 — Engagement Operations (in progress)
+## 0.0.4 — Engagement Operations (in progress)
 
 The goal is to move DRACCULA from a strong lab/demo C2 to an engagement-ready
-operator platform.
+operator platform. 0.0.3 delivered application-level chunking (`CHUNK` frames,
+4 MB transfer/exec cap); 0.0.4 builds on it:
 
-- [x] **Application-level chunking** — large tasks and results are split into
-      `CHUNK` frames and reassembled on the other side. Lifts the KCP
-      single-message limit; beacon download and `exec` output cap is now 4 MB.
 - [x] **Blood PIC emitter** — `pic/emit.blood` compiles Blood packages to raw
       Linux/Windows PIC blobs and manifests without a Python emitter.
-- [x] **Process injection** — `inject <beacon> <pid> <blob>` is a PIC module
-      (`pic/examples/inject`) loaded by the teamserver: Linux `ptrace` + remote
-      `mmap`, Windows PEB-resolved kernel32 + `CreateRemoteThread`.
+- [x] **Modular process injection** — `inject <beacon> <pid> <blob>` is a PIC
+      module (`pic/modules/inject`) loaded by the teamserver: Linux `ptrace` +
+      remote `mmap`, Windows PEB-resolved kernel32 + `CreateRemoteThread`.
 - [x] **Rebrand** — project, UI, docs, and assets renamed to DRACCULA.
 - [ ] **Pivoting** — SOCKS5 proxy and TCP port forwarding through a beacon,
       plus internal port scan.
@@ -25,7 +23,7 @@ operator platform.
 - [ ] **Auth hardening** — hashed operator passwords, session expiry,
       operator roles, and TLS on operator/web APIs.
 
-### Follow-ups after 0.0.3
+### Follow-ups after 0.0.4
 
 - Richer PIC ABI (input arguments, structured output, multiple calls).
 - Interactive shell and task cancellation/streaming output.
@@ -42,4 +40,5 @@ operator platform.
 | Version | Theme | Notes |
 |---|---|---|
 | 0.0.2 | PIC release | Blood → raw PIC payloads, memory-only loader, Linux + Windows beacons, web/native UI, release film. |
-| 0.0.3 | Engagement Operations | Chunked transfer, Blood PIC emitter, process injection, DRACCULA rebrand. |
+| 0.0.3 | Chunked transport | 64 KiB `CHUNK` frames, 4 MB transfer/exec cap, 1.2 MB roundtrip, London drill/grime release film. |
+| 0.0.4 | Engagement Operations | Blood PIC emitter, modular process injection (`pic/modules/inject`), DRACCULA rebrand, rebrand release film. |
