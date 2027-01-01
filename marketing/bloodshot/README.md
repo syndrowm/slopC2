@@ -1,5 +1,25 @@
 # DRACCULA release film assets
 
+## Blood in the Wire — 0.0.4 Bloodshot film
+
+Final output: [`media/draccula-blood-in-the-wire.mp4`](../../media/draccula-blood-in-the-wire.mp4) — 34.3 s,
+1920x1080, 60 fps, H.264 + AAC stereo, poster `media/draccula-blood-in-the-wire.png`.
+
+- Code-first film written in Blood with [Bloodshot](https://github.com/anomalyco/bloodshot) 0.1.x:
+  InkWater blood-wipe transitions, the DRACCULA wordmark with the **CC** in blood red (the C2 pun),
+  Clot hopping/dancing through every scene, and a synthesized 140 BPM score + foley mixed in Blood.
+- Source: `marketing/bloodshot/draccula_film/draccula.blood` with its `assets/` tree
+  (`assets/draccula/clot_sprite_*.png`, `assets/draccula/Creepster-Regular.ttf`, `assets/fonts/anton.ttf`).
+- Render (from a Bloodshot checkout, after `./scripts/bloodshot setup`):
+
+  ```sh
+  cp marketing/bloodshot/draccula_film/draccula.blood <bloodshot>/src/examples/flagship/draccula.blood
+  cp -r marketing/bloodshot/draccula_film/assets/* <bloodshot>/assets/
+  cd <bloodshot>
+  ./scripts/bloodshot verify draccula
+  ./scripts/bloodshot render draccula media/draccula-blood-in-the-wire.mp4 --backend nvenc --shutter-samples 4
+  ```
+
 ## 0.0.4 release film
 
 Final output: [`media/release-0.0.4.mp4`](../../media/release-0.0.4.mp4) — 20.6 s,
