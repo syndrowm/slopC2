@@ -1,0 +1,74 @@
+// Application-level chunking over KCP.
+// Small messages stay unchanged; large messages are split into CHUNK frames and
+// reassembled on the other side, lifting KCP's single-message (~350 KB) limit.
+namespace c2.chunk
+
+pub const CHUNK_SIZE: u64 = 65536u64
+
+pub struct Reassembler {
+    active: bool,
+    xfer_id: u64,
+    total: u32,
+    next_seq: u32,
+    data: std.bytes.Bytes,
+}
+
+pub fn Reassembler.new() -> Reassembler {
+    Reassembler {
+        active: false,
+        xfer_id: 0u64,
+        total: 0u32,
+        next_seq: 0u32,
+        data: std.bytes.Bytes.new(),
+    }
+}
+
+pub fn send(mut k: c2.kcp.Kcp, xfer_id: u64, msg: [u8]) -> bool {
+    if msg.len() <= CHUNK_SIZE {
+        return c2.kcp.send(mut k, msg)
+    }
+    let total = (msg.len() + CHUNK_SIZE - 1u64) / CHUNK_SIZE
+    let seq: u32 = 0u32
+    let off: u64 = 0u64
+    while off < msg.len() {
+        let cand = off + CHUNK_SIZE
+        let end = if cand < msg.len() { cand } else { msg.len() }
+        let payload = Vec.with_capacity(end - off)
+        for i in off..end {
+            payload.push(msg[i])
+        }
+        let c = c2.msg.ChunkMsg { xfer_id, seq, total: total.to_u32(), payload }
+        if !c2.kcp.send(mut k, c2.msg.encode_chunk(c)) {
+            return false
+        }
+        seq += 1u32
+        off = end
+    }
+    true
+}
+
+pub fn push(mut r: Reassembler, c: c2.msg.ChunkMsg) -> Option<Vec<u8>> {
+    if c.total == 0u32 {
+        return .None
+    }
+    if !r.active || r.xfer_id != c.xfer_id {
+        r.active = true
+        r.xfer_id = c.xfer_id
+        r.total = c.total
+        r.next_seq = 0u32
+        r.data = std.bytes.Bytes.new()
+    }
+    if c.seq != r.next_seq || c.total != r.total {
+        r.active = false
+        return .None
+    }
+    r.data.push_bytes(c.payload.view_of())
+    r.next_seq += 1u32
+    if r.next_seq >= r.total {
+        r.active = false
+        let out = r.data.into_vec()
+        r.data = std.bytes.Bytes.new()
+        return .Some(out)
+    }
+    .None
+}

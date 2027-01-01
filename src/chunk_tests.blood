@@ -1,0 +1,61 @@
+namespace c2.chunk_tests
+
+test "chunk message roundtrip" {
+    let c = c2.msg.ChunkMsg {
+        xfer_id: 123u64,
+        seq: 2u32,
+        total: 5u32,
+        payload: std.bytes.of_str("chunk-data"),
+    }
+    let enc = c2.msg.encode_chunk(c)
+    let dec = c2.msg.decode(move enc)
+    assert dec.is_some()
+    match dec.unwrap_or(c2.msg.Message.Poll(0u64)) {
+        c2.msg.Message.Chunk(x) => {
+            assert x.xfer_id == 123u64
+            assert x.seq == 2u32
+            assert x.total == 5u32
+            assert x.payload.to_str()? == "chunk-data"
+        },
+        _ => assert false,
+    }
+}
+
+test "chunk reassembler concatenates ordered frames" {
+    let r = c2.chunk.Reassembler.new()
+    let first = c2.msg.ChunkMsg {
+        xfer_id: 77u64,
+        seq: 0u32,
+        total: 2u32,
+        payload: std.bytes.of_str("hello "),
+    }
+    let second = c2.msg.ChunkMsg {
+        xfer_id: 77u64,
+        seq: 1u32,
+        total: 2u32,
+        payload: std.bytes.of_str("world"),
+    }
+    assert c2.chunk.push(mut r, first).is_none()
+    let out = c2.chunk.push(mut r, second)
+    assert out.is_some()
+    let data = out.unwrap_or(Vec.new<u8>())
+    assert data.to_str()? == "hello world"
+}
+
+test "chunk reassembler rejects out-of-order frame" {
+    let r = c2.chunk.Reassembler.new()
+    let first = c2.msg.ChunkMsg {
+        xfer_id: 88u64,
+        seq: 0u32,
+        total: 2u32,
+        payload: std.bytes.of_str("a"),
+    }
+    let skipped = c2.msg.ChunkMsg {
+        xfer_id: 88u64,
+        seq: 2u32,
+        total: 2u32,
+        payload: std.bytes.of_str("c"),
+    }
+    assert c2.chunk.push(mut r, first).is_none()
+    assert c2.chunk.push(mut r, skipped).is_none()
+}

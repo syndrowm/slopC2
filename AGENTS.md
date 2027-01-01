@@ -4,7 +4,7 @@ Developer notes for working in the SLOP C2 repository. Keep this file free of de
 
 ## Project
 
-SLOP C2 is a multiplayer command-and-control teamserver and beacon suite written in **Blood 0.0.29**. Current release: **0.0.2 "PIC release"**.
+SLOP C2 is a multiplayer command-and-control teamserver and beacon suite written in **Blood 0.0.29**. Current release: **0.0.2 "PIC release"**; **0.0.3 "Engagement Operations"** is in development (application-level chunking has landed; see `docs/roadmap.md`).
 
 - **Teamserver:** KCP over UDP for beacons, TCP line protocol for operators, HTTP JSON API + web UI.
 - **Beacons:** static Linux x86_64 musl ELF and Windows x86_64 MSVC PE; same KCP/wire protocol, plus an in-memory raw PIC loader.
@@ -21,6 +21,7 @@ The repo is intentionally small and dependency-light. Keep changes boring, cross
 | `src/kcp.blood` | KCP-compatible reliable UDP transport. |
 | `src/wire.blood` | ChaCha20-Poly1305 datagram envelope and key derivation. |
 | `src/msg.blood` | Binary message types and encoders/decoders. |
+| `src/chunk.blood` | Application-level `CHUNK` framing and reassembly for large tasks/results. |
 | `src/server.blood` | Teamserver event loop, beacon handling, operator TCP API, HTTP API. |
 | `src/web.blood` | Minimal HTTP request/response helpers used by the teamserver. |
 | `src/beacon.blood` | Beacon implementation, task execution, persistence, platform branches. |
@@ -33,7 +34,9 @@ The repo is intentionally small and dependency-light. Keep changes boring, cross
 | `scripts/build-windows.sh` | Windows cross-compile helper. |
 | `ops.txt` | Operator accounts (`user:password`); demo defaults only. |
 | `index.html`, `media/`, `favicon.*` | Public landing page and assets. |
-| `marketing/` | Scripts that generate media assets, including `make_pic_card.py` → `media/pic-release.png`. |
+| `marketing/` | Scripts that generate media assets, including `make_pic_card.py` → `media/pic-release.png` and `make_clot_refs.py` → `media/clot/`. |
+| `docs/` | `glossary.md` (project/protocol/payload/mascot terms) and `roadmap.md` (0.0.3 checklist). |
+| `media/clot/` | Clot mascot reference sheet, pose sheet, and portrait. |
 
 ## Build and test
 
@@ -70,7 +73,8 @@ Do not commit `bin/` artifacts or generated local files. Keep `native-ui/package
 - Wire datagram is `[u64 session_id LE][12-byte nonce][ChaCha20-Poly1305 ciphertext + 16-byte tag]`; key = `SHA256(psk || session_id LE)`, AAD = session id.
 - Message type and op constants live in `src/msg.blood`; do not renumber existing values.
 - The beacon keeps a stable ID derived from PSK + hostname/machine identity and uses a fresh random session ID per start.
-- KCP `frg` is 8-bit: single messages are capped around 350 KB; `download` caps at 300 KB and `exec` output truncates at 250 KB.
+- KCP `frg` is 8-bit: a single KCP message is capped around 350 KB. `src/chunk.blood` splits larger application messages (>64 KiB) into `CHUNK` frames and reassembles them before decoding. Beacon `download` and `exec` output are capped at `MAX_TRANSFER` (4,000,000 bytes).
+- `MSG_CHUNK` is message type 9; do not renumber existing message types. Chunked transfer is keyed by transfer ID (currently task ID) and expects ordered KCP delivery.
 - Beacon polling is jittered; HELLO is retried until acknowledged. Keep the teamserver's `POLL`/`PONG` recovery path intact so beacons reconnect after a teamserver restart.
 
 If you change KCP, wire, or message formats, update the server, beacon, operator, tests, and any protocol docs in the same change.
@@ -87,7 +91,7 @@ If you change KCP, wire, or message formats, update the server, beacon, operator
 - `web/index.html` is the operator UI served by the teamserver on `:8080`; it is separate from the public landing page.
 - Root `index.html` is the GitHub Pages landing page. It must use relative paths into `media/` and the root favicon files. `.nojekyll` must remain present.
 - `media/` contains committed demo videos, `release-0.0.2.mp4` (20.6 s release film), poster/title cards, `pic-release.png` (1600×900 PIC release card), and bundled OFL fonts.
-- `marketing/` contains the generators (`make_cards.py`, `make_sprite.py`, `sprite_anim.py`, `make_disclaimer.py`, `disclaimer_card.py`, `make_favicon.py`, `make_pic_card.py`, `make_release_video.py`), plus `bloodshot/` (release film sprite/audio assets, the blood-sound score `slop_dubstep.blood`, and render notes). Re-running them overwrites tracked media; inspect `git diff` and commit intentional asset changes only.
+- `marketing/` contains the generators (`make_cards.py`, `make_sprite.py`, `sprite_anim.py`, `make_disclaimer.py`, `disclaimer_card.py`, `make_favicon.py`, `make_pic_card.py`, `make_clot_refs.py`, `make_release_video.py`), plus `bloodshot/` (release film sprite/audio assets, the blood-sound score `slop_dubstep.bloodsrc`, and render notes). The score uses a `.bloodsrc` extension so the Blood workspace loader does not treat it as a project package source. Re-running generators overwrites tracked media; inspect `git diff` and commit intentional asset changes only.
 - Keep `README.md` and `AGENTS.md` free of lab-specific IPs, hostnames, account credentials, and deployment notes.
 
 ## Git workflow

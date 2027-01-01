@@ -1,8 +1,8 @@
-# SLOP C2 0.0.2
+# SLOP C2 0.0.3-dev
 
 **Multiplayer command & control written in [Blood](https://bloodlang.com) 0.0.29 — KCP over UDP, ChaCha20-Poly1305, Linux + Windows beacons, raw Blood PIC payloads, operator CLI, web UI, and a native GPU operator console.**
 
-![SLOP C2 0.0.2](https://img.shields.io/badge/SLOP%20C2-0.0.2-ff4d4d)
+![SLOP C2 0.0.3-dev](https://img.shields.io/badge/SLOP%20C2-0.0.3%20dev-ff4d4d)
 ![Blood PIC](https://img.shields.io/badge/payloads-Blood%20PIC-ff4d4d)
 ![Blood 0.0.29](https://img.shields.io/badge/Blood-0.0.29-ff4d4d)
 ![Linux + Windows](https://img.shields.io/badge/beacons-Linux%20%2B%20Windows-ff4d4d)
@@ -14,13 +14,15 @@
 
 > **For authorized red-team engagements, CTFs, and isolated lab use only.** The default PSK and demo accounts are lab defaults; rebuild and rotate them before real use.
 
+> **0.0.3 in development:** application-level chunked transfer has landed; see [`docs/roadmap.md`](docs/roadmap.md) for the remaining Engagement Operations work.
+
 ## Demo
 
 [![Watch the SLOP C2 demo](media/poster.png)](media/demo.mp4)
 
 [![Watch the 0.0.2 release film](media/pic-release.png)](media/release-0.0.2.mp4)
 
-- **0.0.2 release film** — 20.6 s, 1920×1080, 30 fps. Original-style animated intro, memory-only payload overview, hello-world Blood editor (the pixel hacker jumps line to line), PIC build/emit, and a real operator CLI PIC run that lingers and zooms in on the output; heavy-bass 140 BPM dubstep with two drops (blood-sound score). Source: [`marketing/make_release_video.py`](marketing/make_release_video.py) and [`marketing/bloodshot/slop_dubstep.blood`](marketing/bloodshot/slop_dubstep.blood).
+- **0.0.2 release film** — 20.6 s, 1920×1080, 30 fps. Original-style animated intro, memory-only payload overview, hello-world Blood editor (the pixel hacker jumps line to line), PIC build/emit, and a real operator CLI PIC run that lingers and zooms in on the output; heavy-bass 140 BPM dubstep with two drops (blood-sound score). Source: [`marketing/make_release_video.py`](marketing/make_release_video.py) and [`marketing/bloodshot/slop_dubstep.bloodsrc`](marketing/bloodshot/slop_dubstep.bloodsrc).
 
 ## PIC release (0.0.2)
 
@@ -58,6 +60,7 @@ alpha ❯ pic <beacon_id> payload-linux.bin
 - **Native Blood UI** — GPU-rendered operator console built with `pkg/ui`: beacon sidebar, session actions, framed output, live events.
 - **Web UI + API** — browser console served by the teamserver on `:8080` for remote operators over a tunnel; includes a PIC blob upload action.
 - **Styled operator CLI** — colored tables, event icons, framed results, pretty prompt, plus machine-readable one-shot `--exec` mode.
+- **Chunked large-message transport** — tasks and results larger than 64 KiB are split into `CHUNK` frames and reassembled on the other side, lifting the KCP single-message limit; 1.2 MB upload/download round-trips are verified.
 
 ## Components
 
@@ -68,6 +71,7 @@ alpha ❯ pic <beacon_id> payload-linux.bin
 | `src/kcp.blood` | KCP-compatible reliable UDP transport. |
 | `src/wire.blood` | ChaCha20-Poly1305 datagram envelopes. |
 | `src/msg.blood` | Binary typed message protocol. |
+| `src/chunk.blood` | Application-level `CHUNK` framing and reassembly for large tasks/results. |
 | `src/operator.blood` | Interactive and one-shot operator CLI. |
 | `src/web.blood` | HTTP server for the web UI and JSON API. |
 | `pic/` | PIC emitter (`pic/emit.py`): Blood source → raw flat x86_64 PIC blob, with linker script, freestanding runtime, hello-world example, and tests. |
@@ -77,7 +81,9 @@ alpha ❯ pic <beacon_id> payload-linux.bin
 | `scripts/build-windows.sh` | Windows cross-compile helper. |
 | `ops.txt` | Operator accounts in `user:password` form (`admin:redteam`, `alpha:alphapass`, `bravo:bravopass`). |
 | `media/` | Demo videos, `release-0.0.2.mp4` release film, poster/title cards, `pic-release.png` release card, and bundled OFL fonts. |
-| `marketing/` | Generator scripts (including `make_pic_card.py`), `bloodshot/` release-film sources, and launch-post draft. |
+| `marketing/` | Generator scripts (including `make_pic_card.py` and `make_clot_refs.py`), `bloodshot/` release-film sources, and launch-post draft. |
+| `docs/` | Project glossary and 0.0.3 roadmap. |
+| `media/clot/` | Clot mascot reference sheet, pose sheet, and portrait. |
 
 Build outputs go to `bin/` (`server`, `beacon`, `beacon.exe`, `operator`, `c2ui`) and are not committed; build them with the commands below.
 
@@ -109,7 +115,8 @@ Build outputs go to `bin/` (`server`, `beacon`, `beacon.exe`, `operator`, `c2ui`
 
 - **Transport:** KCP-compatible reliable ordered UDP (`src/kcp.blood`): 24-byte header (`conv, cmd, frg, wnd, ts, sn, una, len`), PUSH/ACK/WASK/WINS, sequence reassembly, RTO retransmit, fast resend, windowing.
 - **Encryption:** each UDP datagram is `[u64 session_id LE][12-byte random nonce][ChaCha20-Poly1305 ciphertext+tag]`; key = `SHA256(psk || session_id LE)`, AAD = session id (`src/wire.blood`).
-- **Messages:** binary typed protocol (`src/msg.blood`): HELLO/HELLO_ACK, POLL, TASK, RESULT, CONFIG, PING/PONG.
+- **Messages:** binary typed protocol (`src/msg.blood`): HELLO/HELLO_ACK, POLL, TASK, RESULT, CONFIG, PING/PONG, CHUNK.
+- **Large messages:** `src/chunk.blood` splits payloads above 64 KiB into ordered `CHUNK` frames keyed by transfer ID and reassembles them before decoding the original TASK/RESULT.
 - **Ops:** `exec`, `ls`, `download`, `upload`, `sysinfo`, `ps`, `netstat`, `sleep`, `exit`, `persist`, `cat`, `env`, `pic`.
 - **PIC loader:** `pic` tasks carry a raw flat blob; the beacon allocates RW memory, copies the blob, protects it RX, calls `pic_entry` indirectly, and returns the payload output.
 - **Multi-player:** multiple authenticated operators share beacon/task state; events (checkin/offline/task/result) are broadcast live to all connected operators; tasks record the operator name.
@@ -194,9 +201,14 @@ Cross-compiled from Linux with `x86_64-pc-windows-msvc`:
 ## Limitations
 
 - Windows cross-compilation (`x86_64-pc-windows-msvc`) requires xwin MSVC/SDK libs.
-- KCP `frg` is 8-bit, so single messages are capped at ~350 KB; `download` caps at 300 KB and `exec` output truncates at 250 KB.
+- KCP `frg` is 8-bit, so a single KCP message is capped at ~350 KB; application-level `CHUNK` frames lift this. Beacon `download` and `exec` output are capped at 4 MB per task.
 - PIC payloads are raw x86_64 blobs for Linux and Windows only; the beacon loader provides a 64 KiB output buffer.
 - `std.crypto` is marked unaudited/pre-alpha by Blood; acceptable for lab use, evaluate before production.
+
+## Documentation
+
+- [`docs/glossary.md`](docs/glossary.md) — project, protocol, payload, and mascot terminology.
+- [`docs/roadmap.md`](docs/roadmap.md) — 0.0.3 Engagement Operations checklist and follow-ups.
 
 ## License
 

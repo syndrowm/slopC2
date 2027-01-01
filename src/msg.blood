@@ -9,6 +9,7 @@ pub const MSG_RESULT: u8 = 5
 pub const MSG_CONFIG: u8 = 6
 pub const MSG_PING: u8 = 7
 pub const MSG_PONG: u8 = 8
+pub const MSG_CHUNK: u8 = 9
 
 pub const OP_EXEC: u8 = 1
 pub const OP_LS: u8 = 2
@@ -135,6 +136,13 @@ pub struct ConfigMsg {
     pub jitter: u8,
 }
 
+pub struct ChunkMsg {
+    pub xfer_id: u64,
+    pub seq: u32,
+    pub total: u32,
+    pub payload: Vec<u8>,
+}
+
 pub enum Message {
     Hello(Hello),
     HelloAck(HelloAck),
@@ -144,6 +152,7 @@ pub enum Message {
     Config(ConfigMsg),
     Ping(u64),
     Pong(u64),
+    Chunk(ChunkMsg),
 }
 
 pub fn encode_hello(h: Hello) -> Vec<u8> {
@@ -219,6 +228,16 @@ pub fn encode_pong(beacon_id: u64) -> Vec<u8> {
     b.into_vec()
 }
 
+pub fn encode_chunk(c: ChunkMsg) -> Vec<u8> {
+    let b = std.bytes.Bytes.with_capacity(24 + c.payload.len())
+    b.push_byte(MSG_CHUNK)
+    b.push_u64_le(c.xfer_id)
+    b.push_u32_le(c.seq)
+    b.push_u32_le(c.total)
+    put_bytes(mut b, c.payload.view_of())
+    b.into_vec()
+}
+
 pub fn decode(move data: Vec<u8>) -> Option<Message> {
     let r = Reader.new(move data)
     let kind = r.u8() catch { _ => { return .None } }
@@ -273,6 +292,15 @@ pub fn decode(move data: Vec<u8>) -> Option<Message> {
         },
         7 => Message.Ping(r.u64() catch { _ => { return .None } }),
         8 => Message.Pong(r.u64() catch { _ => { return .None } }),
+        9 => {
+            let c = ChunkMsg {
+                xfer_id: r.u64() catch { _ => { return .None } },
+                seq: r.u32() catch { _ => { return .None } },
+                total: r.u32() catch { _ => { return .None } },
+                payload: r.bytes() catch { _ => { return .None } },
+            }
+            Message.Chunk(c)
+        },
         _ => return .None,
     }
     .Some(m)
