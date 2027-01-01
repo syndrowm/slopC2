@@ -6,7 +6,8 @@ Final output: [`media/draccula-com-demo.mp4`](../../media/draccula-com-demo.mp4)
 1920x1080, 60 fps, H.264 + AAC stereo, poster `media/draccula-com-demo.png`.
 
 - Code-first film written in Blood with [Bloodshot](https://github.com/anomalyco/bloodshot) 0.1.x:
-  the DRACCULA wordmark with the **CC** in blood red (the C2 pun), the www.draccula.com web UI
+  the **FOR EDUCATIONAL PURPOSES ONLY** disclaimer card, the DRACCULA wordmark with the **CC**
+  in blood red (the C2 pun), the www.draccula.com web UI
   (beacons sidebar, `sysinfo` output, injection modal + result), the operator CLI (`list`,
   `sysinfo win-beacon-02`, `inject win-beacon-02 4242 payload-linux.bin`), and the injection
   packet path with TARGET PID 4242 result. Jump zooms punch in on each focus subject while Clot
