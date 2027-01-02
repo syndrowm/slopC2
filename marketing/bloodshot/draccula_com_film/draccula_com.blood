@@ -2,6 +2,8 @@
 /// process injection, with jump zooms and Clot sneaking around like a bandit.
 namespace bloodshot.draccula_com
 
+// ── Clock, canvas and typography ────────────────────────────────────────────────────────────────
+
 priv const BPM: f64 = 90.0
 priv const BRAND_FACE: u8 = 16u8
 priv const HEAD_FACE: u8 = 17u8
@@ -9,8 +11,43 @@ priv const BRAND_PT: f32 = 128.0
 priv const HEAD_PT: f32 = 38.0
 priv const W: f32 = 960.0
 priv const H: f32 = 540.0
+priv const CX: f32 = 480.0
+priv const CY: f32 = 270.0
 priv const FLOOR: f32 = 512.0
 priv const LEDGE_Y: f32 = 486.0
+
+priv const DOMAIN_TEXT: str = "www.draccula.com"
+priv const TAG_TEXT: str = "MULTIPLAYER COMMAND & CONTROL IN BLOOD"
+priv const LEGAL_TEXT: str = "for authorized red-team use only"
+priv const DISC1_TEXT: str = "FOR EDUCATIONAL"
+priv const DISC2_TEXT: str = "PURPOSES ONLY"
+priv const DOMAIN_PT: f32 = 42.0
+priv const TAG_PT: f32 = 22.0
+priv const FTAG_PT: f32 = 20.0
+priv const DISC_PT: f32 = 68.0
+
+// ── Layout grid ─────────────────────────────────────────────────────────────────────────────────
+
+priv const BROWSER_X: f32 = 48.0
+priv const BROWSER_Y: f32 = 54.0
+priv const BROWSER_W: f32 = 864.0
+priv const BROWSER_H: f32 = 432.0
+priv const CHROME_H: f32 = 36.0
+priv const SIDEBAR_Y: f32 = 90.0
+priv const SIDEBAR_W: f32 = 216.0
+priv const SIDEBAR_H: f32 = 396.0
+priv const ROW_X: f32 = 60.0
+priv const ROW_W: f32 = 192.0
+priv const ROW_Y0: f32 = 130.0
+priv const ROW_H: f32 = 56.0
+priv const ROW_STEP: f32 = 64.0
+priv const MAIN_X: f32 = 284.0
+priv const MAIN_W: f32 = 608.0
+priv const BTN_Y: f32 = 134.0
+priv const BTN_H: f32 = 24.0
+priv const OUT_Y: f32 = 172.0
+priv const OUT_H: f32 = 232.0
+priv const FEED_Y: f32 = 412.0
 
 // ── Palette ─────────────────────────────────────────────────────────────────────────────────────
 
@@ -29,12 +66,18 @@ priv fn c_ink() -> ui.Color { ui.Color.srgb(7u8, 4u8, 5u8, 1.0) }
 priv fn c_curtain() -> ui.Color { ui.Color.srgb(42u8, 6u8, 10u8, 1.0) }
 priv fn c_fg() -> ui.Color { ui.Color.srgb(11u8, 7u8, 9u8, 1.0) }
 
-// ── Clock and shot boundaries ───────────────────────────────────────────────────────────────────
+// ── Clock helpers ───────────────────────────────────────────────────────────────────────────────
 
 priv fn grid() -> bloodshot.BeatGrid { bloodshot.BeatGrid.new(BPM) }
 priv fn beat(n: u64) -> u64 { grid().beat_ns(n) }
 priv fn bar(n: u64) -> u64 { beat(n * 4u64) }
 priv fn total_ns() -> u64 { bar(15) }
+
+/// Fractional beats at the film's BPM (used for Clot's beat-synced keyframes).
+priv fn beats(n: f32) -> u64 {
+    let s = n.to_f64() * 60.0 / BPM
+    (s * 1_000_000_000.0 + 0.5).to_u64()
+}
 
 priv fn j1() -> u64 { bar(2) }
 priv fn j2() -> u64 { bar(3) }
@@ -63,37 +106,96 @@ priv fn shot_frac(t: u64, start: u64, end: u64) -> f32 {
     clamp01(x)
 }
 
+// ── Shot table (single source of truth for boundaries, focus, cuts and audio cues) ─────────────
+
+@derive(Copy)
+priv enum CutKind { None, CurtainSoft, Curtain, Jump }
+@derive(Copy)
+priv enum ShotKind { Intro, UI, CLI, Inject, UIInject, Finale }
+
+@derive(Copy)
+priv struct Shot {
+    kind: ShotKind
+    start: u64
+    end: u64
+    cx: f32
+    cy: f32
+    z: f32
+    punch: bool
+    cut: CutKind
+}
+
+priv fn shots() -> [Shot; 14] {
+    [
+        Shot { kind: ShotKind.Intro, start: 0u64, end: bar(1), cx: CX, cy: CY, z: 1.0, punch: false, cut: CutKind.None },
+        Shot { kind: ShotKind.Intro, start: bar(1), end: j1(), cx: CX, cy: CY, z: 1.0, punch: false, cut: CutKind.CurtainSoft },
+        Shot { kind: ShotKind.UI, start: j1(), end: j2(), cx: CX, cy: CY, z: 1.0, punch: false, cut: CutKind.Curtain },
+        Shot { kind: ShotKind.UI, start: j2(), end: j3(), cx: 210.0, cy: 300.0, z: 1.55, punch: true, cut: CutKind.Jump },
+        Shot { kind: ShotKind.UI, start: j3(), end: j4(), cx: 580.0, cy: 300.0, z: 1.50, punch: true, cut: CutKind.Jump },
+        Shot { kind: ShotKind.CLI, start: j4(), end: j5(), cx: CX, cy: CY, z: 1.0, punch: false, cut: CutKind.Curtain },
+        Shot { kind: ShotKind.CLI, start: j5(), end: j6(), cx: 360.0, cy: 300.0, z: 1.50, punch: true, cut: CutKind.Jump },
+        Shot { kind: ShotKind.CLI, start: j6(), end: j7(), cx: 380.0, cy: 330.0, z: 1.55, punch: true, cut: CutKind.Jump },
+        Shot { kind: ShotKind.Inject, start: j7(), end: j8(), cx: CX, cy: CY, z: 1.0, punch: false, cut: CutKind.Curtain },
+        Shot { kind: ShotKind.Inject, start: j8(), end: j9(), cx: 420.0, cy: 290.0, z: 1.50, punch: true, cut: CutKind.Jump },
+        Shot { kind: ShotKind.Inject, start: j9(), end: j10(), cx: 705.0, cy: 295.0, z: 1.55, punch: true, cut: CutKind.Jump },
+        Shot { kind: ShotKind.UIInject, start: j10(), end: j11(), cx: CX, cy: CY, z: 1.0, punch: false, cut: CutKind.Curtain },
+        Shot { kind: ShotKind.UIInject, start: j11(), end: j12(), cx: 590.0, cy: 300.0, z: 1.50, punch: true, cut: CutKind.Jump },
+        Shot { kind: ShotKind.Finale, start: j12(), end: total_ns(), cx: CX, cy: CY, z: 1.0, punch: false, cut: CutKind.Curtain },
+    ]
+}
+
+priv fn shot_names() -> [str; 14] {
+    [
+        "Disclaimer", "Title", "UI", "UI Beacons", "UI Output", "CLI", "CLI Command", "CLI Result",
+        "Injection", "Inject Path", "Inject Target", "UI Inject", "UI Inject Result", "Finale",
+    ]
+}
+
+priv fn shot_index(t: u64) -> u64 {
+    let list = shots()
+    for i in 0..list.len {
+        if t < list[i].end { return i }
+    }
+    list.len - 1u64
+}
+
+priv fn shot_at(t: u64) -> Shot { shots()[shot_index(t)] }
+
+priv fn is_curtain(k: CutKind) -> bool {
+    match k {
+        CutKind.Curtain => true
+        CutKind.CurtainSoft => true
+        _ => false
+    }
+}
+
+priv fn is_soft(k: CutKind) -> bool {
+    match k {
+        CutKind.CurtainSoft => true
+        _ => false
+    }
+}
+
+priv fn is_jump(k: CutKind) -> bool {
+    match k {
+        CutKind.Jump => true
+        _ => false
+    }
+}
+
 // ── Jump-zoom focus ─────────────────────────────────────────────────────────────────────────────
 
-/// Camera focus for the shot: (center_x, center_y, zoom). Jump cuts land zoomed on the subject,
-/// then settle with a short punch and a slow drift.
+/// Camera focus for the current shot: (center_x, center_y, zoom). Jump cuts land zoomed on the
+/// subject, then settle with a short punch and a slow drift.
 priv fn focus_at(t: u64) -> (f32, f32, f32) {
-    let cx: f32 = 480.0
-    let cy: f32 = 270.0
-    let z: f32 = 1.0
-    let start: u64 = 0u64
-    let end: u64 = total_ns()
-    let punch: bool = false
-    if t < j1() { cx = 480.0; cy = 270.0; z = 1.0; start = 0u64; end = j1(); punch = false }
-    else if t < j2() { cx = 480.0; cy = 270.0; z = 1.0; start = j1(); end = j2(); punch = false }
-    else if t < j3() { cx = 210.0; cy = 300.0; z = 1.55; start = j2(); end = j3(); punch = true }
-    else if t < j4() { cx = 580.0; cy = 300.0; z = 1.50; start = j3(); end = j4(); punch = true }
-    else if t < j5() { cx = 480.0; cy = 270.0; z = 1.0; start = j4(); end = j5(); punch = false }
-    else if t < j6() { cx = 360.0; cy = 300.0; z = 1.50; start = j5(); end = j6(); punch = true }
-    else if t < j7() { cx = 380.0; cy = 330.0; z = 1.55; start = j6(); end = j7(); punch = true }
-    else if t < j8() { cx = 480.0; cy = 270.0; z = 1.0; start = j7(); end = j8(); punch = false }
-    else if t < j9() { cx = 420.0; cy = 290.0; z = 1.50; start = j8(); end = j9(); punch = true }
-    else if t < j10() { cx = 705.0; cy = 295.0; z = 1.55; start = j9(); end = j10(); punch = true }
-    else if t < j11() { cx = 480.0; cy = 270.0; z = 1.0; start = j10(); end = j11(); punch = false }
-    else if t < j12() { cx = 590.0; cy = 300.0; z = 1.50; start = j11(); end = j12(); punch = true }
-    else { cx = 480.0; cy = 270.0; z = 1.0; start = j12(); end = total_ns(); punch = false }
-    let frac = shot_frac(t, start, end)
-    if punch {
+    let shot = shot_at(t)
+    if shot.punch {
+        let frac = shot_frac(t, shot.start, shot.end)
         let drift = 1.0 + 0.035 * frac
-        let settle = 0.95 + 0.05 * snap(ramp(t, start, bloodshot.ms(150)))
-        (cx, cy, z * settle * drift)
+        let settle = 0.95 + 0.05 * snap(ramp(t, shot.start, bloodshot.ms(150)))
+        (shot.cx, shot.cy, shot.z * settle * drift)
     } else {
-        (cx, cy, z)
+        (shot.cx, shot.cy, shot.z)
     }
 }
 
@@ -101,11 +203,28 @@ priv fn zoom_xf(cx: f32, cy: f32, z: f32) -> bloodshot.gpu.LayerTransform {
     // Layer translation is applied before the scale, so divide by z.
     let zi = if z > 0.01 { z } else { 0.01 }
     bloodshot.gpu.LayerTransform {
-        anchor_x: cx, anchor_y: cy, sx: z, sy: z, tx: (480.0 - cx) / zi, ty: (270.0 - cy) / zi
+        anchor_x: cx, anchor_y: cy, sx: z, sy: z, tx: (CX - cx) / zi, ty: (CY - cy) / zi
     }
 }
 
-// ── Rig ─────────────────────────────────────────────────────────────────────────────────────────
+/// Screen-space affine for a local transform about (lx, ly) inside the focus zoom.
+priv fn screen_affine(cx: f32, cy: f32, z: f32, lx: f32, ly: f32, sx: f32, sy: f32, rot_deg: f32) -> bloodshot.gpu.LayerTransform {
+    let r = rot_deg * (std.f32.PI / 180.0)
+    let cs = std.f32.cos(r)
+    let sn = std.f32.sin(r)
+    let mxx = cs * sx
+    let mxy = -sn * sy
+    let myx = sn * sx
+    let myy = cs * sy
+    let tx0 = lx - (mxx * lx + mxy * ly)
+    let ty0 = ly - (myx * lx + myy * ly)
+    bloodshot.gpu.LayerTransform.identity().with_affine(
+        z * mxx, z * mxy, z * (tx0 - cx) + CX,
+        z * myx, z * myy, z * (ty0 - cy) + CY,
+    )
+}
+
+// ── Rig (measured text widths) ──────────────────────────────────────────────────────────────────
 
 @derive(Copy)
 pub struct Rig {
@@ -121,7 +240,7 @@ pub struct Rig {
 
 // ── Drawing helpers (all inside a bleed scope so zoomed-off content is intentional) ─────────────
 
-priv fn bpanel(
+priv fn panel(
     mut v: ui.View<bloodshot.PreviewMsg>,
     mut stage: bloodshot.Stage,
     key: str,
@@ -155,6 +274,31 @@ priv fn bpanel(
     v.end(move g)
 }
 
+/// Solid rectangle.
+priv fn fill(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, key: str, x: f32, y: f32, w: f32, h: f32, color: ui.Color) {
+    panel(mut v, mut stage, key, x, y, w, h, color, ui.Color.clear(), 0.0, 0.0, 0.0)
+}
+
+/// Solid rounded rectangle / dot.
+priv fn fill_r(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, key: str, x: f32, y: f32, w: f32, h: f32, color: ui.Color, radius: f32) {
+    panel(mut v, mut stage, key, x, y, w, h, color, ui.Color.clear(), 0.0, radius, 0.0)
+}
+
+/// Filled card with a 1 pt border.
+priv fn card(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, key: str, x: f32, y: f32, w: f32, h: f32, fill_col: ui.Color, border: ui.Color, radius: f32) {
+    panel(mut v, mut stage, key, x, y, w, h, fill_col, border, 1.0, radius, 0.0)
+}
+
+/// Border-only rounded rectangle.
+priv fn outline(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, key: str, x: f32, y: f32, w: f32, h: f32, border: ui.Color, bw: f32, radius: f32) {
+    panel(mut v, mut stage, key, x, y, w, h, ui.Color.clear(), border, bw, radius, 0.0)
+}
+
+/// Card with explicit border width and drop shadow.
+priv fn card_bw(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, key: str, x: f32, y: f32, w: f32, h: f32, fill_col: ui.Color, border: ui.Color, bw: f32, radius: f32, shadow: f32) {
+    panel(mut v, mut stage, key, x, y, w, h, fill_col, border, bw, radius, shadow)
+}
+
 priv fn face_text(
     mut v: ui.View<bloodshot.PreviewMsg>,
     mut stage: bloodshot.Stage,
@@ -174,6 +318,22 @@ priv fn face_text(
     v.text_box("t", text, ui.Sizing.Fixed { pt: width + 8.0 }, ui.Sizing.Fixed { pt: lh }, st)
     stage.glide_last_at(v, 1.0)
     v.end(move g)
+}
+
+/// Centered text in a registered face using its exact measured advance.
+priv fn face_c(
+    mut v: ui.View<bloodshot.PreviewMsg>,
+    mut stage: bloodshot.Stage,
+    key: str,
+    text: str,
+    cx: f32,
+    y: f32,
+    size_pt: f32,
+    face: u8,
+    ink: ui.Color,
+    width: f32,
+) {
+    face_text(mut v, mut stage, key, text, cx - width * 0.5, y, size_pt, face, ink, width)
 }
 
 priv fn brand_wordmark(
@@ -206,6 +366,8 @@ priv fn label(
     })
 }
 
+/// Centered label for built-in faces (mono), whose metrics match `text_w`.
+/// Custom registered faces must use `face_c` with an exact measured width.
 priv fn label_c(
     mut v: ui.View<bloodshot.PreviewMsg>,
     mut stage: bloodshot.Stage,
@@ -243,52 +405,62 @@ struct ClotState {
     slot: u32
 }
 
+/// Stand/bob keyframe at a fractional beat.
+priv fn key(b: f32, x: f32, pose: u32) -> Key {
+    Key { at: beats(b), x, jump: 0.0, pose }
+}
+
+/// Hop keyframe at a fractional beat.
+priv fn hop(b: f32, x: f32, jump: f32) -> Key {
+    Key { at: beats(b), x, jump, pose: 2u32 }
+}
+
 priv fn clot_keys() -> [Key; 44] {
     [
-        Key { at: 0, x: 96.0, jump: 0.0, pose: 4u32 },
-        Key { at: 800_000_000, x: 96.0, jump: 0.0, pose: 1u32 },
-        Key { at: 1_400_000_000, x: 96.0, jump: 0.0, pose: 4u32 },
-        Key { at: 2_400_000_000, x: 250.0, jump: 0.0, pose: 4u32 },
-        Key { at: 3_000_000_000, x: 250.0, jump: 0.0, pose: 1u32 },
-        Key { at: 3_500_000_000, x: 250.0, jump: 0.0, pose: 4u32 },
-        Key { at: 4_600_000_000, x: 400.0, jump: 0.0, pose: 4u32 },
-        Key { at: 5_200_000_000, x: 400.0, jump: 0.0, pose: 1u32 },
-        Key { at: 6_400_000_000, x: 520.0, jump: 0.0, pose: 4u32 },
-        Key { at: 7_200_000_000, x: 520.0, jump: 0.0, pose: 1u32 },
-        Key { at: 7_900_000_000, x: 470.0, jump: 0.0, pose: 4u32 },
-        Key { at: 8_800_000_000, x: 380.0, jump: 0.0, pose: 4u32 },
-        Key { at: 9_400_000_000, x: 380.0, jump: 0.0, pose: 1u32 },
-        Key { at: 9_900_000_000, x: 380.0, jump: 0.0, pose: 4u32 },
-        Key { at: 11_600_000_000, x: 560.0, jump: 0.0, pose: 4u32 },
-        Key { at: 12_200_000_000, x: 560.0, jump: 0.0, pose: 1u32 },
-        Key { at: 12_700_000_000, x: 560.0, jump: 0.0, pose: 4u32 },
-        Key { at: 14_400_000_000, x: 650.0, jump: 0.0, pose: 4u32 },
-        Key { at: 15_000_000_000, x: 650.0, jump: 0.0, pose: 1u32 },
-        Key { at: 15_500_000_000, x: 650.0, jump: 0.0, pose: 4u32 },
-        Key { at: 16_800_000_000, x: 560.0, jump: 0.0, pose: 4u32 },
-        Key { at: 17_400_000_000, x: 560.0, jump: 0.0, pose: 1u32 },
-        Key { at: 18_000_000_000, x: 560.0, jump: 0.0, pose: 4u32 },
-        Key { at: 19_600_000_000, x: 650.0, jump: 0.0, pose: 4u32 },
-        Key { at: 20_200_000_000, x: 650.0, jump: 0.0, pose: 1u32 },
-        Key { at: 20_800_000_000, x: 650.0, jump: 0.0, pose: 4u32 },
-        Key { at: 22_400_000_000, x: 520.0, jump: 0.0, pose: 4u32 },
-        Key { at: 23_000_000_000, x: 520.0, jump: 0.0, pose: 1u32 },
-        Key { at: 23_500_000_000, x: 520.0, jump: 0.0, pose: 4u32 },
-        Key { at: 24_900_000_000, x: 380.0, jump: 0.0, pose: 4u32 },
-        Key { at: 25_500_000_000, x: 380.0, jump: 0.0, pose: 1u32 },
-        Key { at: 26_100_000_000, x: 380.0, jump: 0.0, pose: 4u32 },
-        Key { at: 27_200_000_000, x: 600.0, jump: 0.0, pose: 4u32 },
-        Key { at: 27_700_000_000, x: 620.0, jump: 18.0, pose: 2u32 },
-        Key { at: 28_200_000_000, x: 640.0, jump: 0.0, pose: 4u32 },
-        Key { at: 28_800_000_000, x: 640.0, jump: 0.0, pose: 1u32 },
-        Key { at: 30_400_000_000, x: 520.0, jump: 0.0, pose: 4u32 },
-        Key { at: 31_000_000_000, x: 520.0, jump: 0.0, pose: 1u32 },
-        Key { at: 31_500_000_000, x: 520.0, jump: 0.0, pose: 4u32 },
-        Key { at: 32_900_000_000, x: 620.0, jump: 0.0, pose: 4u32 },
-        Key { at: 33_500_000_000, x: 620.0, jump: 0.0, pose: 1u32 },
-        Key { at: 34_000_000_000, x: 620.0, jump: 0.0, pose: 4u32 },
-        Key { at: 36_200_000_000, x: 800.0, jump: 0.0, pose: 4u32 },
-        Key { at: 38_400_000_000, x: 880.0, jump: 0.0, pose: 1u32 },
+        key(0.0, 96.0, 4u32),
+        key(1.2, 96.0, 1u32),
+        key(2.1, 96.0, 4u32),
+        key(3.6, 250.0, 4u32),
+        key(4.5, 250.0, 1u32),
+        key(5.25, 250.0, 4u32),
+        key(6.9, 400.0, 4u32),
+        key(7.8, 400.0, 1u32),
+        key(9.6, 520.0, 4u32),
+        key(10.8, 520.0, 1u32),
+        key(11.85, 470.0, 4u32),
+        key(13.2, 380.0, 4u32),
+        key(14.1, 380.0, 1u32),
+        key(14.85, 380.0, 4u32),
+        key(17.4, 560.0, 4u32),
+        key(18.3, 560.0, 1u32),
+        key(19.05, 560.0, 4u32),
+        key(21.6, 650.0, 4u32),
+        key(22.5, 650.0, 1u32),
+        key(23.25, 650.0, 4u32),
+        key(25.2, 560.0, 4u32),
+        key(26.1, 560.0, 1u32),
+        key(27.0, 560.0, 4u32),
+        key(29.4, 650.0, 4u32),
+        key(30.3, 650.0, 1u32),
+        key(31.2, 650.0, 4u32),
+        key(33.6, 520.0, 4u32),
+        key(34.5, 520.0, 1u32),
+        key(35.25, 520.0, 4u32),
+        key(37.35, 380.0, 4u32),
+        key(38.25, 380.0, 1u32),
+        key(39.15, 380.0, 4u32),
+        key(40.8, 600.0, 4u32),
+        hop(41.55, 620.0, 18.0),
+        key(42.3, 640.0, 4u32),
+        key(43.2, 640.0, 1u32),
+        key(45.6, 520.0, 4u32),
+        key(46.5, 520.0, 1u32),
+        key(47.25, 520.0, 4u32),
+        key(49.35, 620.0, 4u32),
+        key(50.25, 620.0, 1u32),
+        key(51.0, 620.0, 4u32),
+        key(54.3, 800.0, 4u32),
+        key(57.6, 880.0, 1u32),
     ]
 }
 
@@ -348,41 +520,26 @@ priv fn clot_state(t: u64) -> ClotState {
     ClotState { x, jump: jump + bob, sx, sy, rot, slot: pose }
 }
 
-/// Composes the focus zoom with Clot's local rotation/squash about his centre.
-priv fn clot_layer_xf(cx: f32, cy: f32, z: f32, c_x: f32, c_y: f32, sx: f32, sy: f32, rot_deg: f32) -> bloodshot.gpu.LayerTransform {
-    let r = rot_deg * (std.f32.PI / 180.0)
-    let cs = std.f32.cos(r)
-    let sn = std.f32.sin(r)
-    let mxx = cs * sx
-    let mxy = -sn * sy
-    let myx = sn * sx
-    let myy = cs * sy
-    let tx0 = c_x - (mxx * c_x + mxy * c_y)
-    let ty0 = c_y - (myx * c_x + myy * c_y)
-    let xx = z * mxx
-    let xy = z * mxy
-    let yx = z * myx
-    let yy = z * myy
-    let tx = z * (tx0 - cx) + 480.0
-    let ty = z * (ty0 - cy) + 270.0
-    bloodshot.gpu.LayerTransform.identity().with_affine(xx, xy, tx, yx, yy, ty)
-}
-
 // ── Background, curtain, foreground ─────────────────────────────────────────────────────────────
 
 priv fn draw_backdrop(mut stage: bloodshot.Stage, t: u64) {
     let now_s = bloodshot.secs(t)
-    let cues = [0u64, bar(1), j1(), j4(), j7(), j10(), j12()]
     let water = bloodshot.gpu.InkWater.new()
-        .with_drop(480.0, 270.0)
+        .with_drop(CX, CY)
         .with_ground(c_bg())
         .boosted(1.7, 1.5)
         .stirred(0.22)
         .emerged(0.25 + 0.75 * clamp01(ramp(t, 0u64, bloodshot.ms(1400))))
     let slot: u64 = 0u64
-    for c in cues {
-        if t >= c && slot < 7u64 {
-            let p = bloodshot.gpu.InkPulse.fired(480.0, 270.0, bloodshot.secs(c), now_s, 1.0)
+    // Cue at frame 0, then every curtain cut in shot order.
+    let first = bloodshot.gpu.InkPulse.fired(CX, CY, 0.0, now_s, 1.0)
+    if bloodshot.gpu.InkPulse.active(first) {
+        water = water.with_pulse(slot, first)
+        slot += 1u64
+    }
+    for s in shots() {
+        if is_curtain(s.cut) && t >= s.start && slot < 7u64 {
+            let p = bloodshot.gpu.InkPulse.fired(CX, CY, bloodshot.secs(s.start), now_s, 1.0)
             if bloodshot.gpu.InkPulse.active(p) {
                 water = water.with_pulse(slot, p)
                 slot += 1u64
@@ -393,18 +550,20 @@ priv fn draw_backdrop(mut stage: bloodshot.Stage, t: u64) {
 }
 
 priv fn major_cut_at(t: u64) -> (bool, f32) {
-    let cuts = [bar(1), j1(), j4(), j7(), j10(), j12()]
     let half = bloodshot.ms(430)
-    for c in cuts {
-        if t >= c {
-            let since = t - c
-            if since < half {
-                return (true, 0.5 + 0.5 * (since.to_f32() / half.to_f32()))
-            }
-        } else {
-            let before = c - t
-            if before < half {
-                return (true, 0.5 - 0.5 * (before.to_f32() / half.to_f32()))
+    for s in shots() {
+        if is_curtain(s.cut) {
+            let c = s.start
+            if t >= c {
+                let since = t - c
+                if since < half {
+                    return (true, 0.5 + 0.5 * (since.to_f32() / half.to_f32()))
+                }
+            } else {
+                let before = c - t
+                if before < half {
+                    return (true, 0.5 - 0.5 * (before.to_f32() / half.to_f32()))
+                }
             }
         }
     }
@@ -428,14 +587,14 @@ priv fn draw_curtain(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.
         anchor_x: W, anchor_y: 0.0, sx, sy: 1.0, opacity: 1.0
     })
     stage.bleed_begin(v)
-    bpanel(mut v, mut stage, "curtain_body", 0.0, 0.0, W, H, c_curtain(), ui.Color.clear(), 0.0, 0.0, 0.0)
-    bpanel(mut v, mut stage, "curtain_r", W - 10.0, 0.0, 10.0, H, c_hot(), ui.Color.clear(), 0.0, 0.0, 0.0)
-    bpanel(mut v, mut stage, "curtain_l", 0.0, 0.0, 10.0, H, c_hot(), ui.Color.clear(), 0.0, 0.0, 0.0)
+    fill(mut v, mut stage, "curtain_body", 0.0, 0.0, W, H, c_curtain())
+    fill(mut v, mut stage, "curtain_r", W - 10.0, 0.0, 10.0, H, c_hot())
+    fill(mut v, mut stage, "curtain_l", 0.0, 0.0, 10.0, H, c_hot())
     for i in 0..4u64 {
         let d = 12.0 + (i % 2u64).to_f32() * 6.0
         let y = 46.0 + i.to_f32() * 128.0
-        bpanel(mut v, mut stage, "cdrop_r${i}", W - 26.0 - (i % 2u64).to_f32() * 8.0, y, d, d, c_hot(), ui.Color.clear(), 0.0, d * 0.5, 0.0)
-        bpanel(mut v, mut stage, "cdrop_l${i}", 12.0 + (i % 2u64).to_f32() * 8.0, y + 28.0, d, d, c_hot(), ui.Color.clear(), 0.0, d * 0.5, 0.0)
+        fill_r(mut v, mut stage, "cdrop_r${i}", W - 26.0 - (i % 2u64).to_f32() * 8.0, y, d, d, c_hot(), d * 0.5)
+        fill_r(mut v, mut stage, "cdrop_l${i}", 12.0 + (i % 2u64).to_f32() * 8.0, y + 28.0, d, d, c_hot(), d * 0.5)
     }
     stage.bleed_end(v)
     stage.layer_end(v)
@@ -448,7 +607,7 @@ priv fn draw_clot(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Sta
     let feet = FLOOR - cs.jump
     let rect = ui.Rect.new(cs.x - w * 0.5, feet - h, w, h)
     let c_y = feet - h * 0.5
-    stage.layer_begin(v, clot_layer_xf(cx, cy, z, cs.x, c_y, cs.sx, cs.sy, cs.rot))
+    stage.layer_begin(v, screen_affine(cx, cy, z, cs.x, c_y, cs.sx, cs.sy, cs.rot))
     stage.bleed_begin(v)
     stage.image(cs.slot, rect, 1.0)
     stage.bleed_end(v)
@@ -458,130 +617,147 @@ priv fn draw_clot(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Sta
 priv fn draw_foreground(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, cx: f32, cy: f32, z: f32) {
     stage.layer_begin(v, zoom_xf(cx, cy, z))
     stage.bleed_begin(v)
-    bpanel(mut v, mut stage, "ledge", 0.0, LEDGE_Y, W, H - LEDGE_Y, c_fg(), ui.Color.clear(), 0.0, 0.0, 0.0)
-    bpanel(mut v, mut stage, "ledge_top", 0.0, LEDGE_Y, W, 2.0, c_line(), ui.Color.clear(), 0.0, 0.0, 0.0)
-    bpanel(mut v, mut stage, "crate_l", 16.0, 430.0, 74.0, 56.0, c_card(), c_line(), 1.0, 4.0, 0.0)
-    bpanel(mut v, mut stage, "crate_l1", 22.0, 448.0, 62.0, 2.0, c_line(), ui.Color.clear(), 0.0, 0.0, 0.0)
-    bpanel(mut v, mut stage, "crate_l2", 22.0, 464.0, 62.0, 2.0, c_line(), ui.Color.clear(), 0.0, 0.0, 0.0)
-    bpanel(mut v, mut stage, "crate_r", 870.0, 430.0, 74.0, 56.0, c_card(), c_line(), 1.0, 4.0, 0.0)
-    bpanel(mut v, mut stage, "crate_r1", 876.0, 448.0, 62.0, 2.0, c_line(), ui.Color.clear(), 0.0, 0.0, 0.0)
-    bpanel(mut v, mut stage, "crate_r2", 876.0, 464.0, 62.0, 2.0, c_line(), ui.Color.clear(), 0.0, 0.0, 0.0)
+    fill(mut v, mut stage, "ledge", 0.0, LEDGE_Y, W, H - LEDGE_Y, c_fg())
+    fill(mut v, mut stage, "ledge_top", 0.0, LEDGE_Y, W, 2.0, c_line())
+    card(mut v, mut stage, "crate_l", 16.0, 430.0, 74.0, 56.0, c_card(), c_line(), 4.0)
+    fill(mut v, mut stage, "crate_l1", 22.0, 448.0, 62.0, 2.0, c_line())
+    fill(mut v, mut stage, "crate_l2", 22.0, 464.0, 62.0, 2.0, c_line())
+    card(mut v, mut stage, "crate_r", 870.0, 430.0, 74.0, 56.0, c_card(), c_line(), 4.0)
+    fill(mut v, mut stage, "crate_r1", 876.0, 448.0, 62.0, 2.0, c_line())
+    fill(mut v, mut stage, "crate_r2", 876.0, 464.0, 62.0, 2.0, c_line())
     stage.bleed_end(v)
     stage.layer_end(v)
 }
 
-// ── Intro (0 .. j1) ─────────────────────────────────────────────────────────────────────────────
+// ── Intro layers and base content (0 .. j1) ─────────────────────────────────────────────────────
 
-priv fn draw_intro(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, r: Rig, t: u64, cx: f32, cy: f32, z: f32) {
-    // Gothic pillars.
-    bpanel(mut v, mut stage, "pillar_l", 38.0, 64.0, 44.0, 422.0, c_card(), c_line(), 1.0, 6.0, 0.0)
-    bpanel(mut v, mut stage, "pillar_r", 878.0, 64.0, 44.0, 422.0, c_card(), c_line(), 1.0, 6.0, 0.0)
-
-    // Candle glow layer.
+priv fn draw_candle_layer(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64, cx: f32, cy: f32, z: f32) {
     let flick = 0.75 + 0.25 * std.f32.sin(bloodshot.secs(t) * 5.3)
     stage.layer_begin(v, zoom_xf(cx, cy, z))
     stage.bleed_begin(v)
-    bpanel(mut v, mut stage, "candle_l", 54.0, 110.0, 12.0, 18.0, c_gold(), ui.Color.clear(), 0.0, 6.0, 0.0)
-    bpanel(mut v, mut stage, "candle_r", 894.0, 110.0, 12.0, 18.0, c_gold(), ui.Color.clear(), 0.0, 6.0, 0.0)
+    fill_r(mut v, mut stage, "candle_l", 54.0, 110.0, 12.0, 18.0, c_gold(), 6.0)
+    fill_r(mut v, mut stage, "candle_r", 894.0, 110.0, 12.0, 18.0, c_gold(), 6.0)
     stage.bleed_end(v)
     stage.layer_effect(bloodshot.gpu.LayerEffect.glow(bloodshot.gpu.Glow {
         threshold: 0.3, knee: 0.2, tint: c_gold(), radius_px: 38.0 * flick, decay: 0.5, intensity: 1.1, alpha_falloff: 0.8
     }))
     stage.layer_end(v)
+}
 
-    if t < bar(1) {
-        // Disclaimer card: FOR EDUCATIONAL / PURPOSES ONLY.
-        bpanel(mut v, mut stage, "disc_bar", 370.0, 314.0, 220.0, 3.0, c_red(), ui.Color.clear(), 0.0, 1.5, 0.0)
-        label_c(mut v, mut stage, "disc_sub", "authorized red-team engagements · CTFs · isolated labs", 480.0, 336.0, 11.0, ui.FACE_MONO, c_muted())
-        stage.layer_begin(v, zoom_xf(cx, cy, z))
-        stage.bleed_begin(v)
-        face_text(mut v, mut stage, "disc1", "FOR EDUCATIONAL", 480.0 - r.w_disc1 * 0.5, 148.0, 68.0, BRAND_FACE, c_bone(), r.w_disc1)
-        face_text(mut v, mut stage, "disc2", "PURPOSES ONLY", 480.0 - r.w_disc2 * 0.5, 228.0, 68.0, BRAND_FACE, c_red(), r.w_disc2)
-        stage.bleed_end(v)
-        stage.layer_effect(bloodshot.gpu.LayerEffect.drop_shadow(bloodshot.gpu.DropShadow {
-            radius_px: 0.0, spread_px: 4.0, dx_px: 0.0, dy_px: 6.0, tint: ui.Color.srgb(58u8, 5u8, 9u8, 1.0)
-        }))
-        stage.layer_effect(bloodshot.gpu.LayerEffect.glow(bloodshot.gpu.Glow {
-            threshold: 0.45, knee: 0.2, tint: c_hot(), radius_px: 38.0, decay: 0.5, intensity: 1.05, alpha_falloff: 0.8
-        }))
-        stage.layer_end(v)
-        return
-    }
-
-    // Title card.
-    face_text(mut v, mut stage, "tag", "MULTIPLAYER COMMAND & CONTROL IN BLOOD", 480.0 - r.w_tag * 0.5, 286.0, 22.0, HEAD_FACE, c_bone(), r.w_tag)
-    let dom_u = 0.9 + 0.1 * std.f32.sin(bloodshot.secs(t) * 1.2)
-    face_text(mut v, mut stage, "domain", "www.draccula.com", 480.0 - r.w_domain * 0.5, 326.0, 42.0, HEAD_FACE, bloodshot.with_alpha(c_hot(), dom_u), r.w_domain)
-    bpanel(mut v, mut stage, "dom_bar", 400.0, 382.0, 160.0, 3.0, c_red(), ui.Color.clear(), 0.0, 1.5, 0.0)
-    label_c(mut v, mut stage, "legal", "for authorized red-team use only", 480.0, 440.0, 10.0, ui.FACE_MONO, c_muted())
-
-    // Brand wordmark layer.
+priv fn draw_disc_layer(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, r: Rig, cx: f32, cy: f32, z: f32) {
     stage.layer_begin(v, zoom_xf(cx, cy, z))
     stage.bleed_begin(v)
-    brand_wordmark(mut v, mut stage, 480.0 - r.w_brand * 0.5, 100.0, BRAND_PT, r)
+    face_c(mut v, mut stage, "disc1", DISC1_TEXT, CX, 148.0, DISC_PT, BRAND_FACE, c_bone(), r.w_disc1)
+    face_c(mut v, mut stage, "disc2", DISC2_TEXT, CX, 228.0, DISC_PT, BRAND_FACE, c_red(), r.w_disc2)
     stage.bleed_end(v)
     stage.layer_effect(bloodshot.gpu.LayerEffect.drop_shadow(bloodshot.gpu.DropShadow {
         radius_px: 0.0, spread_px: 4.0, dx_px: 0.0, dy_px: 6.0, tint: ui.Color.srgb(58u8, 5u8, 9u8, 1.0)
     }))
     stage.layer_effect(bloodshot.gpu.LayerEffect.glow(bloodshot.gpu.Glow {
-        threshold: 0.45, knee: 0.2, tint: c_hot(), radius_px: 46.0, decay: 0.5, intensity: 1.2, alpha_falloff: 0.8
+        threshold: 0.45, knee: 0.2, tint: c_hot(), radius_px: 38.0, decay: 0.5, intensity: 1.05, alpha_falloff: 0.8
     }))
     stage.layer_end(v)
 }
 
-// ── Web UI (j1 .. j4) ───────────────────────────────────────────────────────────────────────────
+priv fn draw_wordmark_layer(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, r: Rig, cx: f32, cy: f32, z: f32, y: f32, radius: f32, intensity: f32) {
+    stage.layer_begin(v, zoom_xf(cx, cy, z))
+    stage.bleed_begin(v)
+    brand_wordmark(mut v, mut stage, CX - r.w_brand * 0.5, y, BRAND_PT, r)
+    stage.bleed_end(v)
+    stage.layer_effect(bloodshot.gpu.LayerEffect.drop_shadow(bloodshot.gpu.DropShadow {
+        radius_px: 0.0, spread_px: 4.0, dx_px: 0.0, dy_px: 6.0, tint: ui.Color.srgb(58u8, 5u8, 9u8, 1.0)
+    }))
+    stage.layer_effect(bloodshot.gpu.LayerEffect.glow(bloodshot.gpu.Glow {
+        threshold: 0.45, knee: 0.2, tint: c_hot(), radius_px: radius, decay: 0.5, intensity, alpha_falloff: 0.8
+    }))
+    stage.layer_end(v)
+}
+
+priv fn draw_intro(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, r: Rig, t: u64) {
+    // Gothic pillars.
+    card(mut v, mut stage, "pillar_l", 38.0, 64.0, 44.0, 422.0, c_card(), c_line(), 6.0)
+    card(mut v, mut stage, "pillar_r", 878.0, 64.0, 44.0, 422.0, c_card(), c_line(), 6.0)
+
+    if t < bar(1) {
+        // Disclaimer card base (text is drawn by the overlay layer).
+        fill_r(mut v, mut stage, "disc_bar", 370.0, 314.0, 220.0, 3.0, c_red(), 1.5)
+        label_c(mut v, mut stage, "disc_sub", "authorized red-team engagements · CTFs · isolated labs", CX, 336.0, 11.0, ui.FACE_MONO, c_muted())
+        return
+    }
+
+    // Title card base (wordmark is drawn by the overlay layer).
+    face_c(mut v, mut stage, "tag", TAG_TEXT, CX, 286.0, TAG_PT, HEAD_FACE, c_bone(), r.w_tag)
+    let dom_u = 0.9 + 0.1 * std.f32.sin(bloodshot.secs(t) * 1.2)
+    face_c(mut v, mut stage, "domain", DOMAIN_TEXT, CX, 326.0, DOMAIN_PT, HEAD_FACE, bloodshot.with_alpha(c_hot(), dom_u), r.w_domain)
+    fill_r(mut v, mut stage, "dom_bar", 400.0, 382.0, 160.0, 3.0, c_red(), 1.5)
+    label_c(mut v, mut stage, "legal", LEGAL_TEXT, CX, 440.0, 10.0, ui.FACE_MONO, c_muted())
+}
+
+// ── Web UI (j1 .. j4) and inject modal (j10 .. j12) ─────────────────────────────────────────────
+
+priv struct Beacon {
+    name: str
+    sub: str
+}
 
 priv fn browser_frame(
     mut v: ui.View<bloodshot.PreviewMsg>,
     mut stage: bloodshot.Stage,
     sel: bool,
+    hdr: str,
 ) {
-    bpanel(mut v, mut stage, "browser", 48.0, 54.0, 864.0, 432.0, c_card(), c_line(), 1.5, 14.0, 0.5)
-    bpanel(mut v, mut stage, "chrome", 48.0, 54.0, 864.0, 36.0, c_card2(), c_line(), 1.5, 14.0, 0.0)
-    bpanel(mut v, mut stage, "d1", 68.0, 68.0, 9.0, 9.0, c_red(), ui.Color.clear(), 0.0, 4.5, 0.0)
-    bpanel(mut v, mut stage, "d2", 86.0, 68.0, 9.0, 9.0, c_gold(), ui.Color.clear(), 0.0, 4.5, 0.0)
-    bpanel(mut v, mut stage, "d3", 104.0, 68.0, 9.0, 9.0, c_green(), ui.Color.clear(), 0.0, 4.5, 0.0)
-    bpanel(mut v, mut stage, "url", 310.0, 61.0, 340.0, 22.0, c_ink(), c_line(), 1.0, 11.0, 0.0)
-    label_c(mut v, mut stage, "url_t", "www.draccula.com — console", 480.0, 65.0, 10.0, ui.FACE_MONO, c_muted())
-    bpanel(mut v, mut stage, "side", 48.0, 90.0, 216.0, 396.0, c_side(), c_line(), 1.0, 0.0, 0.0)
+    card_bw(mut v, mut stage, "browser", BROWSER_X, BROWSER_Y, BROWSER_W, BROWSER_H, c_card(), c_line(), 1.5, 14.0, 0.5)
+    card_bw(mut v, mut stage, "chrome", BROWSER_X, BROWSER_Y, BROWSER_W, CHROME_H, c_card2(), c_line(), 1.5, 14.0, 0.0)
+    fill_r(mut v, mut stage, "d1", 68.0, 68.0, 9.0, 9.0, c_red(), 4.5)
+    fill_r(mut v, mut stage, "d2", 86.0, 68.0, 9.0, 9.0, c_gold(), 4.5)
+    fill_r(mut v, mut stage, "d3", 104.0, 68.0, 9.0, 9.0, c_green(), 4.5)
+    card(mut v, mut stage, "url", 310.0, 61.0, 340.0, 22.0, c_ink(), c_line(), 11.0)
+    label_c(mut v, mut stage, "url_t", "www.draccula.com — console", CX, 65.0, 10.0, ui.FACE_MONO, c_muted())
+    card(mut v, mut stage, "side", BROWSER_X, SIDEBAR_Y, SIDEBAR_W, SIDEBAR_H, c_side(), c_line(), 0.0)
     label(mut v, mut stage, "side_h", "BEACONS", 66.0, 104.0, 10.0, ui.FACE_MONO, c_gold())
     label(mut v, mut stage, "side_n", "3 online", 196.0, 104.0, 9.0, ui.FACE_MONO, c_green())
 
-    let h1 = if sel { 0.2 } else { 1.0 }
-    let h2 = if sel { 1.0 } else { 0.2 }
-    bpanel(mut v, mut stage, "row1", 60.0, 130.0, 192.0, 56.0, c_card2(), bloodshot.mix_color(c_line(), c_hot(), h1), 1.0 + h1 * 0.5, 8.0, 0.0)
-    bpanel(mut v, mut stage, "row1_dot", 72.0, 144.0, 8.0, 8.0, c_green(), ui.Color.clear(), 0.0, 4.0, 0.0)
-    label(mut v, mut stage, "row1_n", "lab-linux-01", 88.0, 140.0, 11.5, ui.FACE_MONO, c_bone())
-    label(mut v, mut stage, "row1_s", "Linux x86_64 · KCP", 88.0, 160.0, 9.0, ui.FACE_MONO, c_muted())
-    bpanel(mut v, mut stage, "row2", 60.0, 194.0, 192.0, 56.0, c_card2(), bloodshot.mix_color(c_line(), c_hot(), h2), 1.0 + h2 * 0.5, 8.0, 0.0)
-    bpanel(mut v, mut stage, "row2_dot", 72.0, 208.0, 8.0, 8.0, c_green(), ui.Color.clear(), 0.0, 4.0, 0.0)
-    label(mut v, mut stage, "row2_n", "win-beacon-02", 88.0, 204.0, 11.5, ui.FACE_MONO, c_bone())
-    label(mut v, mut stage, "row2_s", "Windows x64 · KCP", 88.0, 224.0, 9.0, ui.FACE_MONO, c_muted())
-    bpanel(mut v, mut stage, "row3", 60.0, 258.0, 192.0, 56.0, c_card2(), c_line(), 1.0, 8.0, 0.0)
-    bpanel(mut v, mut stage, "row3_dot", 72.0, 272.0, 8.0, 8.0, c_green(), ui.Color.clear(), 0.0, 4.0, 0.0)
-    label(mut v, mut stage, "row3_n", "build-03", 88.0, 268.0, 11.5, ui.FACE_MONO, c_bone())
-    label(mut v, mut stage, "row3_s", "Linux x86_64 · KCP", 88.0, 288.0, 9.0, ui.FACE_MONO, c_muted())
+    let rows: [Beacon; 3] = [
+        Beacon { name: "lab-linux-01", sub: "Linux x86_64 · KCP" },
+        Beacon { name: "win-beacon-02", sub: "Windows x64 · KCP" },
+        Beacon { name: "build-03", sub: "Linux x86_64 · KCP" },
+    ]
+    let hots: [f32; 3] = [if sel { 0.2 } else { 1.0 }, if sel { 1.0 } else { 0.2 }, 0.0]
+    for i in 0..3u64 {
+        let y = ROW_Y0 + i.to_f32() * ROW_STEP
+        let hot = hots[i]
+        card_bw(mut v, mut stage, "row${i}", ROW_X, y, ROW_W, ROW_H, c_card2(), bloodshot.mix_color(c_line(), c_hot(), hot), 1.0 + hot * 0.5, 8.0, 0.0)
+        fill_r(mut v, mut stage, "row${i}_dot", 72.0, y + 14.0, 8.0, 8.0, c_green(), 4.0)
+        label(mut v, mut stage, "row${i}_n", rows[i].name, 88.0, y + 10.0, 11.5, ui.FACE_MONO, c_bone())
+        label(mut v, mut stage, "row${i}_s", rows[i].sub, 88.0, y + 30.0, 9.0, ui.FACE_MONO, c_muted())
+    }
 
-    let hdr = if sel { "win-beacon-02" } else { "lab-linux-01" }
-    label(mut v, mut stage, "hdr", hdr, 284.0, 102.0, 15.0, ui.FACE_MONO, c_bone())
-    bpanel(mut v, mut stage, "online_pill", 832.0, 102.0, 60.0, 20.0, c_ink(), c_green(), 1.0, 10.0, 0.0)
+    label(mut v, mut stage, "hdr", hdr, MAIN_X, 102.0, 15.0, ui.FACE_MONO, c_bone())
+    card(mut v, mut stage, "online_pill", 832.0, 102.0, 60.0, 20.0, c_ink(), c_green(), 10.0)
     label_c(mut v, mut stage, "online_t", "online", 862.0, 106.0, 8.5, ui.FACE_MONO, c_green())
 
     let btns = ["sysinfo", "ps", "netstat", "pic", "inject"]
-    let bx: [f32; 5] = [284.0, 362.0, 414.0, 490.0, 542.0]
+    let bx: [f32; 5] = [MAIN_X, 362.0, 414.0, 490.0, 542.0]
     let bw: [f32; 5] = [70.0, 44.0, 68.0, 44.0, 58.0]
     for i in 0..5u64 {
         let hot = if i == 0u64 { 1.0 } else { 0.0 }
-        bpanel(mut v, mut stage, "btn${i}", bx[i], 134.0, bw[i], 24.0, c_card2(), bloodshot.mix_color(c_line(), c_hot(), hot), 1.0, 12.0, 0.0)
+        card(mut v, mut stage, "btn${i}", bx[i], BTN_Y, bw[i], BTN_H, c_card2(), bloodshot.mix_color(c_line(), c_hot(), hot), 12.0)
         label_c(mut v, mut stage, "btn_t${i}", btns[i], bx[i] + bw[i] * 0.5, 140.0, 9.0, ui.FACE_MONO, if i == 0u64 { c_hot() } else { c_muted() })
     }
-    bpanel(mut v, mut stage, "out", 284.0, 172.0, 608.0, 232.0, c_ink(), c_line(), 1.0, 10.0, 0.0)
-    bpanel(mut v, mut stage, "feed_sep", 284.0, 412.0, 608.0, 1.0, c_line(), ui.Color.clear(), 0.0, 0.0, 0.0)
+    card(mut v, mut stage, "out", MAIN_X, OUT_Y, MAIN_W, OUT_H, c_ink(), c_line(), 10.0)
+    fill(mut v, mut stage, "feed_sep", MAIN_X, FEED_Y, MAIN_W, 1.0, c_line())
 }
 
-priv fn draw_ui(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, r: Rig, t: u64) {
+priv fn draw_cursor(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, cur_x: f32, cur_y: f32, click: f32) {
+    let s = 1.0 - 0.22 * click
+    panel(mut v, mut stage, "cur_a", cur_x - 2.0, cur_y - 2.0, 10.0 * s, 16.0 * s, c_bone(), c_ink(), 1.5, 3.0, 0.0)
+    panel(mut v, mut stage, "cur_b", cur_x - 2.0, cur_y + 12.0 * s, 5.0 * s, 8.0 * s, c_bone(), c_ink(), 1.0, 2.0, 0.0)
+}
+
+priv fn draw_ui(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64) {
     let sel = t >= j2()
-    browser_frame(mut v, mut stage, sel)
+    let hdr = if sel { "win-beacon-02" } else { "lab-linux-01" }
+    browser_frame(mut v, mut stage, sel, hdr)
 
     let lines: [str; 8] = if sel {
         [
@@ -629,20 +805,18 @@ priv fn draw_ui(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage
         cur_y = 460.0
     }
     let click = bloodshot.flash(t, j2() + bloodshot.ms(700), bloodshot.ms(220))
-    let s = 1.0 - 0.22 * click
-    bpanel(mut v, mut stage, "cur_a", cur_x - 2.0, cur_y - 2.0, 10.0 * s, 16.0 * s, c_bone(), c_ink(), 1.5, 3.0, 0.0)
-    bpanel(mut v, mut stage, "cur_b", cur_x - 2.0, cur_y + 12.0 * s, 5.0 * s, 8.0 * s, c_bone(), c_ink(), 1.0, 2.0, 0.0)
+    draw_cursor(mut v, mut stage, cur_x, cur_y, click)
 }
 
 // ── Operator CLI (j4 .. j7) ─────────────────────────────────────────────────────────────────────
 
-priv fn draw_cli(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, r: Rig, t: u64) {
-    bpanel(mut v, mut stage, "term", 70.0, 66.0, 820.0, 406.0, c_card(), c_line(), 1.5, 14.0, 0.5)
-    bpanel(mut v, mut stage, "td1", 92.0, 82.0, 9.0, 9.0, c_red(), ui.Color.clear(), 0.0, 4.5, 0.0)
-    bpanel(mut v, mut stage, "td2", 110.0, 82.0, 9.0, 9.0, c_gold(), ui.Color.clear(), 0.0, 4.5, 0.0)
-    bpanel(mut v, mut stage, "td3", 128.0, 82.0, 9.0, 9.0, c_green(), ui.Color.clear(), 0.0, 4.5, 0.0)
+priv fn draw_cli(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64) {
+    card_bw(mut v, mut stage, "term", 70.0, 66.0, 820.0, 406.0, c_card(), c_line(), 1.5, 14.0, 0.5)
+    fill_r(mut v, mut stage, "td1", 92.0, 82.0, 9.0, 9.0, c_red(), 4.5)
+    fill_r(mut v, mut stage, "td2", 110.0, 82.0, 9.0, 9.0, c_gold(), 4.5)
+    fill_r(mut v, mut stage, "td3", 128.0, 82.0, 9.0, 9.0, c_green(), 4.5)
     label(mut v, mut stage, "t_title", "alpha@draccula — operator CLI", 152.0, 76.0, 10.5, ui.FACE_MONO, c_muted())
-    bpanel(mut v, mut stage, "t_rule", 70.0, 104.0, 820.0, 1.0, c_line(), ui.Color.clear(), 0.0, 0.0, 0.0)
+    fill(mut v, mut stage, "t_rule", 70.0, 104.0, 820.0, 1.0, c_line())
 
     label(mut v, mut stage, "c_prompt0", "alpha ❯", 92.0, 122.0, 13.0, ui.FACE_MONO, c_hot())
     label(mut v, mut stage, "c_list", "list", 166.0, 122.0, 13.0, ui.FACE_MONO, c_bone())
@@ -664,7 +838,7 @@ priv fn draw_cli(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stag
     let cw = bloodshot.text_w(tp, 13.0, ui.FACE_MONO)
     label(mut v, mut stage, "c_prompt1", "alpha ❯", 92.0, 252.0, 13.0, ui.FACE_MONO, c_hot())
     label(mut v, mut stage, "c_cmd", tp, 166.0, 252.0, 13.0, ui.FACE_MONO, c_bone())
-    bpanel(mut v, mut stage, "c_cursor", 166.0 + cw + 1.0, 251.0, 8.0, 17.0, c_hot(), ui.Color.clear(), 0.0, 1.0, 0.0)
+    fill_r(mut v, mut stage, "c_cursor", 166.0 + cw + 1.0, 251.0, 8.0, 17.0, c_hot(), 1.0)
 
     if t >= j6() {
         let out = [
@@ -698,19 +872,19 @@ priv fn node_card(
     hot: f32,
 ) {
     let border = bloodshot.mix_color(c_line(), c_hot(), hot)
-    bpanel(mut v, mut stage, key, x, y, w, h, c_card(), border, 1.5 + hot, 12.0, 0.35)
+    card_bw(mut v, mut stage, key, x, y, w, h, c_card(), border, 1.5 + hot, 12.0, 0.35)
     label(mut v, mut stage, "${key}_tag", tag, x + 14.0, y + 12.0, 9.0, ui.FACE_MONO, c_gold())
     label(mut v, mut stage, "${key}_name", name, x + 14.0, y + 32.0, 11.5, ui.FACE_MONO, c_bone())
     label(mut v, mut stage, "${key}_sub", sub, x + 14.0, y + 56.0, 9.0, ui.FACE_MONO, c_muted())
 }
 
-priv fn draw_inject(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, r: Rig, t: u64) {
+priv fn draw_inject(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64) {
     label(mut v, mut stage, "h_inj", "PROCESS INJECTION", 56.0, 40.0, HEAD_PT, HEAD_FACE, c_bone())
     label(mut v, mut stage, "s_inj", "Injection ships as a PIC module — the beacon stays clean.", 56.0, 96.0, 12.5, ui.FACE_MONO, c_muted())
 
-    bpanel(mut v, mut stage, "lk0", 254.0, 246.0, 38.0, 2.0, c_line(), ui.Color.clear(), 0.0, 1.0, 0.0)
-    bpanel(mut v, mut stage, "lk1", 444.0, 246.0, 38.0, 2.0, c_line(), ui.Color.clear(), 0.0, 1.0, 0.0)
-    bpanel(mut v, mut stage, "lk2", 636.0, 246.0, 38.0, 2.0, c_line(), ui.Color.clear(), 0.0, 1.0, 0.0)
+    fill_r(mut v, mut stage, "lk0", 254.0, 246.0, 38.0, 2.0, c_line(), 1.0)
+    fill_r(mut v, mut stage, "lk1", 444.0, 246.0, 38.0, 2.0, c_line(), 1.0)
+    fill_r(mut v, mut stage, "lk2", 636.0, 246.0, 38.0, 2.0, c_line(), 1.0)
 
     let hit = if t >= j9() { 1.0 - clamp01(ramp(t, j9(), bloodshot.ms(900))) } else { 0.0 }
     node_card(mut v, mut stage, "n0", 48.0, 198.0, 206.0, 98.0, "PIC MODULE", "pic/modules/inject", "ptrace · CreateRemoteThread", 0.2 + 0.8 * hit)
@@ -725,17 +899,17 @@ priv fn draw_inject(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.S
         for k in 0..4u64 {
             let trail = px - k.to_f32() * 13.0
             let d = 13.0 - k.to_f32() * 2.5
-            bpanel(mut v, mut stage, "trail${k}", trail - d * 0.5, 246.0 - d * 0.5, d, d, bloodshot.with_alpha(c_hot(), 0.9 - k.to_f32() * 0.22), ui.Color.clear(), 0.0, d * 0.5, 0.0)
+            fill_r(mut v, mut stage, "trail${k}", trail - d * 0.5, 246.0 - d * 0.5, d, d, bloodshot.with_alpha(c_hot(), 0.9 - k.to_f32() * 0.22), d * 0.5)
         }
-        bpanel(mut v, mut stage, "packet", px - 8.0, 238.0, 16.0, 16.0, c_bone(), ui.Color.clear(), 0.0, 8.0, 0.0)
+        fill_r(mut v, mut stage, "packet", px - 8.0, 238.0, 16.0, 16.0, c_bone(), 8.0)
     }
 
     // Impact ring and result card in the target-zoom shot (j9..j10).
     if t >= j9() {
         let rr = 18.0 + 34.0 * clamp01(ramp(t, j9(), bloodshot.ms(700)))
         let ring_col = bloodshot.mix_color(c_hot(), c_line(), clamp01(ramp(t, j9() + bloodshot.ms(200), bloodshot.ms(900))))
-        bpanel(mut v, mut stage, "ring", 676.0 - rr, 246.0 - rr, rr * 2.0, rr * 2.0, ui.Color.clear(), ring_col, 2.0, rr, 0.0)
-        bpanel(mut v, mut stage, "res_card", 620.0, 320.0, 320.0, 66.0, c_card(), c_line(), 1.5, 10.0, 0.35)
+        outline(mut v, mut stage, "ring", 676.0 - rr, 246.0 - rr, rr * 2.0, rr * 2.0, ring_col, 2.0, rr)
+        card_bw(mut v, mut stage, "res_card", 620.0, 320.0, 320.0, 66.0, c_card(), c_line(), 1.5, 10.0, 0.35)
         label(mut v, mut stage, "res_l1", "result #13 · status 0 · 21 B", 636.0, 330.0, 11.0, ui.FACE_MONO, c_gold())
         label(mut v, mut stage, "res_l2", "hello from Blood PIC", 636.0, 354.0, 13.0, ui.FACE_MONO, c_green())
     }
@@ -746,29 +920,23 @@ priv fn draw_inject(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.S
     let tp_raw = bloodshot.typed_prefix(cmd, bloodshot.typing_cadence_u(cmd, typed))
     let tp = if tp_raw.len == 0 { " " } else { tp_raw }
     let cw = bloodshot.text_w(tp, 12.5, ui.FACE_MONO)
-    bpanel(mut v, mut stage, "cmd_pill", 56.0, 392.0, 848.0, 46.0, c_card2(), c_line(), 1.5, 23.0, 0.35)
+    card_bw(mut v, mut stage, "cmd_pill", 56.0, 392.0, 848.0, 46.0, c_card2(), c_line(), 1.5, 23.0, 0.35)
     label(mut v, mut stage, "cmd_p", "alpha ❯", 80.0, 406.0, 12.5, ui.FACE_MONO, c_hot())
     label(mut v, mut stage, "cmd_t", tp, 160.0, 406.0, 12.5, ui.FACE_MONO, c_bone())
-    bpanel(mut v, mut stage, "cmd_cursor", 160.0 + cw + 1.0, 405.0, 8.0, 17.0, c_hot(), ui.Color.clear(), 0.0, 1.0, 0.0)
+    fill_r(mut v, mut stage, "cmd_cursor", 160.0 + cw + 1.0, 405.0, 8.0, 17.0, c_hot(), 1.0)
 }
 
 // ── Web UI inject modal (j10 .. j12) ────────────────────────────────────────────────────────────
 
-priv fn draw_ui_inject(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, r: Rig, t: u64) {
-    browser_frame(mut v, mut stage, true)
+priv fn draw_ui_inject(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64) {
+    browser_frame(mut v, mut stage, true, "INJECT PAYLOAD")
     let done = t >= j11()
-    label(mut v, mut stage, "inj_title", "INJECT PAYLOAD", 284.0, 102.0, 15.0, ui.FACE_MONO, c_bone())
-    bpanel(mut v, mut stage, "inj_pill", 832.0, 102.0, 60.0, 20.0, c_ink(), c_green(), 1.0, 10.0, 0.0)
-    label_c(mut v, mut stage, "inj_on", "online", 862.0, 106.0, 8.5, ui.FACE_MONO, c_green())
 
-    let f0 = "win-beacon-02"
-    let f1 = "4242"
-    let f2 = "payload-linux.bin"
     let tags = ["BEACON", "PID", "PAYLOAD"]
-    let vals = [f0, f1, f2]
+    let vals = ["win-beacon-02", "4242", "payload-linux.bin"]
     for i in 0..3u64 {
-        let x = 284.0 + i.to_f32() * 206.0
-        bpanel(mut v, mut stage, "fld${i}", x, 134.0, 194.0, 58.0, c_card2(), c_line(), 1.0, 8.0, 0.0)
+        let x = MAIN_X + i.to_f32() * 206.0
+        card(mut v, mut stage, "fld${i}", x, 134.0, 194.0, 58.0, c_card2(), c_line(), 8.0)
         label(mut v, mut stage, "fld_l${i}", tags[i], x + 12.0, 142.0, 8.5, ui.FACE_MONO, c_gold())
         label(mut v, mut stage, "fld_v${i}", vals[i], x + 12.0, 160.0, 11.5, ui.FACE_MONO, c_bone())
     }
@@ -776,13 +944,13 @@ priv fn draw_ui_inject(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodsho
     let click_t = j10() + bloodshot.ms(1300)
     let click = if !done { bloodshot.flash(t, click_t, bloodshot.ms(260)) } else { 0.0 }
     let bs = 1.0 - 0.06 * click
-    bpanel(mut v, mut stage, "inj_btn", 700.0 + 60.0 * (1.0 - bs), 206.0 + 16.0 * (1.0 - bs), 120.0 * bs, 32.0 * bs, ui.Color.srgb(150u8, 16u8, 22u8, 1.0), c_hot(), 1.5, 16.0, 0.0)
+    card_bw(mut v, mut stage, "inj_btn", 700.0 + 60.0 * (1.0 - bs), 206.0 + 16.0 * (1.0 - bs), 120.0 * bs, 32.0 * bs, ui.Color.srgb(150u8, 16u8, 22u8, 1.0), c_hot(), 1.5, 16.0, 0.0)
     label_c(mut v, mut stage, "inj_btn_t", "INJECT", 760.0, 214.0, 12.0, ui.FACE_MONO, c_bone())
 
     if !done {
-        label(mut v, mut stage, "sending", "sending PIC module to win-beacon-02 · pid 4242 …", 284.0, 252.0, 11.5, ui.FACE_MONO, c_gold())
+        label(mut v, mut stage, "sending", "sending PIC module to win-beacon-02 · pid 4242 …", MAIN_X, 252.0, 11.5, ui.FACE_MONO, c_gold())
     } else {
-        bpanel(mut v, mut stage, "inj_res_card", 284.0, 244.0, 608.0, 66.0, c_card2(), c_line(), 1.0, 8.0, 0.0)
+        card(mut v, mut stage, "inj_res_card", MAIN_X, 244.0, MAIN_W, 66.0, c_card2(), c_line(), 8.0)
         label(mut v, mut stage, "inj_res1", "result #13 · status 0 · 21 B", 302.0, 254.0, 11.5, ui.FACE_MONO, c_gold())
         label(mut v, mut stage, "inj_res2", "hello from Blood PIC", 302.0, 278.0, 14.0, ui.FACE_MONO, c_green())
     }
@@ -791,21 +959,17 @@ priv fn draw_ui_inject(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodsho
     label(mut v, mut stage, "inj_ev2", ev2, 302.0, 440.0, 9.5, ui.FACE_MONO, c_muted())
 
     if !done {
-        let u = c_inout(ramp(t, j10() + bloodshot.ms(200), click_t - j10() - bloodshot.ms(120)))
         let cur_x = lerp(840.0, 748.0, c_inout(ramp(t, j10() + bloodshot.ms(700), click_t - j10() - bloodshot.ms(120))))
         let cur_y = lerp(470.0, 236.0, c_inout(ramp(t, j10() + bloodshot.ms(220), j10() + bloodshot.ms(700))))
-        let _ = u
-        let s = 1.0 - 0.22 * click
-        bpanel(mut v, mut stage, "cur_a", cur_x - 2.0, cur_y - 2.0, 10.0 * s, 16.0 * s, c_bone(), c_ink(), 1.5, 3.0, 0.0)
-        bpanel(mut v, mut stage, "cur_b", cur_x - 2.0, cur_y + 12.0 * s, 5.0 * s, 8.0 * s, c_bone(), c_ink(), 1.0, 2.0, 0.0)
+        draw_cursor(mut v, mut stage, cur_x, cur_y, click)
     }
 }
 
 // ── Finale (j12 .. end) ─────────────────────────────────────────────────────────────────────────
 
-priv fn draw_finale(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, r: Rig, t: u64, cx: f32, cy: f32, z: f32) {
-    face_text(mut v, mut stage, "f_tag", "MULTIPLAYER COMMAND & CONTROL IN BLOOD", 480.0 - r.w_ftag * 0.5, 232.0, 20.0, HEAD_FACE, c_bone(), r.w_ftag)
-    face_text(mut v, mut stage, "f_domain", "www.draccula.com", 480.0 - r.w_domain * 0.5, 274.0, 42.0, HEAD_FACE, c_hot(), r.w_domain)
+priv fn draw_finale(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, r: Rig, t: u64) {
+    face_c(mut v, mut stage, "f_tag", TAG_TEXT, CX, 232.0, FTAG_PT, HEAD_FACE, c_bone(), r.w_ftag)
+    face_c(mut v, mut stage, "f_domain", DOMAIN_TEXT, CX, 274.0, DOMAIN_PT, HEAD_FACE, c_hot(), r.w_domain)
 
     let labels = ["web UI", "operator CLI", "native GPU console", "Blood PIC"]
     let pxs: [f32; 4] = [136.0, 288.0, 430.0, 630.0]
@@ -813,47 +977,31 @@ priv fn draw_finale(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.S
     for i in 0..4u64 {
         let px = pxs[i]
         let pw = pws[i]
-        bpanel(mut v, mut stage, "f_pill${i}", px, 338.0, pw, 34.0, c_card2(), c_line(), 1.5, 17.0, 0.0)
+        card_bw(mut v, mut stage, "f_pill${i}", px, 338.0, pw, 34.0, c_card2(), c_line(), 1.5, 17.0, 0.0)
         label_c(mut v, mut stage, "f_pl${i}", labels[i], px + pw * 0.5, 347.0, 10.5, ui.FACE_MONO, c_bone())
     }
-    label_c(mut v, mut stage, "f_repo", "github.com/syndrowm/draccula", 480.0, 400.0, 10.0, ui.FACE_MONO, c_gold())
-    label_c(mut v, mut stage, "f_legal", "for authorized red-team use only", 480.0, 424.0, 9.5, ui.FACE_MONO, c_muted())
-
-    // Brand wordmark layer on top.
-    stage.layer_begin(v, zoom_xf(cx, cy, z))
-    stage.bleed_begin(v)
-    brand_wordmark(mut v, mut stage, 480.0 - r.w_brand * 0.5, 86.0, BRAND_PT, r)
-    stage.bleed_end(v)
-    stage.layer_effect(bloodshot.gpu.LayerEffect.drop_shadow(bloodshot.gpu.DropShadow {
-        radius_px: 0.0, spread_px: 4.0, dx_px: 0.0, dy_px: 6.0, tint: ui.Color.srgb(58u8, 5u8, 9u8, 1.0)
-    }))
-    stage.layer_effect(bloodshot.gpu.LayerEffect.glow(bloodshot.gpu.Glow {
-        threshold: 0.45, knee: 0.2, tint: c_hot(), radius_px: 44.0, decay: 0.5, intensity: 1.2, alpha_falloff: 0.8
-    }))
-    stage.layer_end(v)
+    label_c(mut v, mut stage, "f_repo", "github.com/syndrowm/draccula", CX, 400.0, 10.0, ui.FACE_MONO, c_gold())
+    label_c(mut v, mut stage, "f_legal", LEGAL_TEXT, CX, 424.0, 9.5, ui.FACE_MONO, c_muted())
 }
 
 // ── Dispatch ────────────────────────────────────────────────────────────────────────────────────
 
-priv fn draw_content(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, r: Rig, t: u64, cx: f32, cy: f32, z: f32) {
-    if t < j1() {
-        draw_intro(mut v, mut stage, r, t, cx, cy, z)
-    } else if t < j4() {
-        draw_ui(mut v, mut stage, r, t)
-    } else if t < j7() {
-        draw_cli(mut v, mut stage, r, t)
-    } else if t < j10() {
-        draw_inject(mut v, mut stage, r, t)
-    } else if t < j12() {
-        draw_ui_inject(mut v, mut stage, r, t)
-    } else {
-        draw_finale(mut v, mut stage, r, t, cx, cy, z)
+priv fn draw_content(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, r: Rig, t: u64) {
+    let shot = shot_at(t)
+    match shot.kind {
+        ShotKind.Intro => draw_intro(mut v, mut stage, r, t)
+        ShotKind.UI => draw_ui(mut v, mut stage, t)
+        ShotKind.CLI => draw_cli(mut v, mut stage, t)
+        ShotKind.Inject => draw_inject(mut v, mut stage, t)
+        ShotKind.UIInject => draw_ui_inject(mut v, mut stage, t)
+        ShotKind.Finale => draw_finale(mut v, mut stage, r, t)
     }
 }
 
 impl bloodshot.Painter for Rig {
     fn draw(r: Rig, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
         let t = sample.t_ns
+        let shot = shot_at(t)
         let (cx, cy, z) = focus_at(t)
         let root_st = v.style(ui.Style { bg: .Some(c_bg()) })
         v.stack("root", ui.Box { style: root_st, w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
@@ -872,16 +1020,23 @@ impl bloodshot.Painter for Rig {
 
             draw_backdrop(mut stage, t)
 
-            // Scene content in one zoomed layer (brand/glow layers inside draw_* close themselves
-            // only for the intro/finale; all other layers are top-level and never nested).
-            if t >= j1() && t < j12() {
-                stage.layer_begin(v, zoom_xf(cx, cy, z))
-                stage.bleed_begin(v)
-                draw_content(mut v, mut stage, r, t, cx, cy, z)
-                stage.bleed_end(v)
-                stage.layer_end(v)
-            } else {
-                draw_content(mut v, mut stage, r, t, cx, cy, z)
+            // Content layer (zoom layer for every shot; identity for intro/finale).
+            stage.layer_begin(v, zoom_xf(cx, cy, z))
+            stage.bleed_begin(v)
+            draw_content(mut v, mut stage, r, t)
+            stage.bleed_end(v)
+            stage.layer_end(v)
+
+            // Effect layers that must not glow the rest of the content.
+            if shot.kind is ShotKind.Intro {
+                draw_candle_layer(mut v, mut stage, t, cx, cy, z)
+                if t < bar(1) {
+                    draw_disc_layer(mut v, mut stage, r, cx, cy, z)
+                } else {
+                    draw_wordmark_layer(mut v, mut stage, r, cx, cy, z, 100.0, 46.0, 1.2)
+                }
+            } else if shot.kind is ShotKind.Finale {
+                draw_wordmark_layer(mut v, mut stage, r, cx, cy, z, 86.0, 44.0, 1.2)
             }
 
             draw_clot(mut v, mut stage, t, cx, cy, z)
@@ -893,8 +1048,7 @@ impl bloodshot.Painter for Rig {
 
 // ── Soundtrack: gothic 90 BPM ───────────────────────────────────────────────────────────────────
 
-priv fn soundtrack(wav: str) needs { std.sys.Fs } fails { bloodshot.Error } {
-    let dur = total_ns()
+priv fn build_score(dur: u64) -> audio.Buffer {
     let key = audio.Key.d_minor()
     let g = audio.Groove.straight(BPM).with_humanize_ms(5.0).with_seed(666u64)
     let sc = audio.Score.new(g, key, dur)
@@ -924,41 +1078,34 @@ priv fn soundtrack(wav: str) needs { std.sys.Fs } fails { bloodshot.Error } {
     sc.string_plucks(1u32, 15u32, "1.......5.......", "4.......3.......", 3, 0.62, 0.22, 0.42)
 
     sc.tail_fade(dur - bloodshot.ms(2200))
-    let raw = sc.bounce(audio.KitBank.empty())
+    sc.bounce(audio.KitBank.empty())
+}
 
-    let mix = bloodshot.MixGraph.new(dur, 48000u32)
-    mix.target_lufs = -14.5
-    mix.max_dbtp = -1.5
-    mix.reverb.decay_s = 4.2
-    mix.reverb.predelay_ms = 46.0
-    mix.reverb.damp = 0.48
-    mix.reverb.size = 1.25
-    mix.set_reverb_sends(0.0, 0.34, 0.26)
-    mix.add_music(raw, 0u64, 0u64, dur, -6.0)
-
+priv fn add_foley(mut mix: bloodshot.MixGraph) {
     mix.foley.add_velvet_swell(0u64, audio.sfx.VelvetCue { dur_s: 3.4, hit_s: 2.6, bass_level: 0.85, sub_level: 0.55, gong_level: 0.85 })
     mix.foley.add_bronze_gong(0u64, 0.42)
-    // Title card reveal at bar 1.
-    mix.foley.whoosh(bar(1) - bloodshot.ms(420), 900.0, 160.0, 900.0, -0.8, 0.8, audio.sfx.FoleyLevel.Accent)
-    mix.foley.add_anticipation_riser(sec(bar(1)), 0.38, -19.0)
-    mix.foley.add_cinema_impact(sec(bar(1)), 0.5, -10.0)
-    mix.foley.chime(bar(1) + bloodshot.ms(60), 293.66, 1200.0, 0.24, 0.0, 0.10)
     mix.foley.add_harmonic_tick(sec(beat(2)), 146.83, -0.2, -16.0)
     mix.foley.add_harmonic_tick(sec(beat(4)), 174.61, 0.2, -15.0)
 
-    let cuts = [j1(), j4(), j7(), j10(), j12()]
-    for c in cuts {
-        let s = sec(c)
-        mix.foley.whoosh(c - bloodshot.ms(420), 900.0, 160.0, 900.0, -0.8, 0.8, audio.sfx.FoleyLevel.Accent)
-        mix.foley.add_anticipation_riser(s, 0.42, -19.0)
-        mix.foley.add_cinema_impact(s, 0.62, -8.0)
-        mix.foley.add_bronze_gong(c, 0.30)
-    }
-
-    let jumps = [j2(), j3(), j5(), j6(), j8(), j9(), j11()]
-    for c in jumps {
-        mix.foley.whoosh(c - bloodshot.ms(120), 300.0, 420.0, 1800.0, -0.5, 0.5, audio.sfx.FoleyLevel.Tactile)
-        mix.foley.add_harmonic_tick(sec(c), 293.66, 0.15, -16.0)
+    // Cut cues derive from the shot table: curtain cuts get a full riser/gong, soft curtain
+    // (the title reveal) gets a lighter impact + chime, jump cuts get a short whoosh + tick.
+    for s in shots() {
+        if is_curtain(s.cut) {
+            let c = s.start
+            mix.foley.whoosh(c - bloodshot.ms(420), 900.0, 160.0, 900.0, -0.8, 0.8, audio.sfx.FoleyLevel.Accent)
+            mix.foley.add_anticipation_riser(sec(c), 0.42, -19.0)
+            if is_soft(s.cut) {
+                mix.foley.add_cinema_impact(sec(c), 0.5, -10.0)
+                mix.foley.chime(c + bloodshot.ms(60), 293.66, 1200.0, 0.24, 0.0, 0.10)
+            } else {
+                mix.foley.add_cinema_impact(sec(c), 0.62, -8.0)
+                mix.foley.add_bronze_gong(c, 0.30)
+            }
+        } else if is_jump(s.cut) {
+            let c = s.start
+            mix.foley.whoosh(c - bloodshot.ms(120), 300.0, 420.0, 1800.0, -0.5, 0.5, audio.sfx.FoleyLevel.Tactile)
+            mix.foley.add_harmonic_tick(sec(c), 293.66, 0.15, -16.0)
+        }
     }
 
     mix.foley.key_press(j2() + bloodshot.ms(700), -0.25, audio.sfx.FoleyLevel.Tactile)
@@ -983,6 +1130,7 @@ priv fn soundtrack(wav: str) needs { std.sys.Fs } fails { bloodshot.Error } {
     mix.foley.proof_stamp(j11(), audio.sfx.FoleyLevel.Accent)
     mix.foley.verify_chime(j11() + bloodshot.ms(180), audio.sfx.FoleyLevel.Shimmer)
 
+    // Clot's wood tiptoes follow his travel segments.
     let keys = clot_keys()
     let last = keys.len() - 1u64
     for i in 0..last {
@@ -993,7 +1141,7 @@ priv fn soundtrack(wav: str) needs { std.sys.Fs } fails { bloodshot.Error } {
             for k in 0..steps {
                 let span = b.at - a.at
                 let at = a.at + (span * (k * 2u64 + 1u64)) / (steps * 2u64)
-                let pan = clamp01((lerp(a.x, b.x, 0.5) - 480.0) / 480.0) * 2.0 - 1.0
+                let pan = clamp01((lerp(a.x, b.x, 0.5) - CX) / CX) * 2.0 - 1.0
                 mix.foley.strike(at, audio.sfx.ModalMaterial.Wood, 168.0, 38.0, 0.45, pan, 0.10)
             }
         }
@@ -1002,10 +1150,11 @@ priv fn soundtrack(wav: str) needs { std.sys.Fs } fails { bloodshot.Error } {
     mix.foley.add_cinema_impact(sec(j12()), 0.6, -9.0)
     mix.foley.chime(j12() + bloodshot.ms(500), 293.66, 1200.0, 0.25, -0.2, 0.10)
     mix.foley.chime(j12() + bloodshot.ms(1400), 440.0, 1000.0, 0.2, 0.2, 0.08)
+}
 
-    let bounce = mix.bounce_report()
-    // The reverb tail rings past the film: keep exactly `dur`, shift in 25 ms of silence at the
-    // head, and fade the last 1.6 s to digital silence.
+/// Writes exactly `dur` of audio: 25 ms of head silence, then the mix, with a 1.6 s fade-out.
+/// The reverb tail rings past `dur`; trimming to the film length keeps EOF silent.
+priv fn write_delivery_wav(wav: str, bounce: bloodshot.MixBounce, dur: u64) needs { std.sys.Fs } fails { bloodshot.Error } {
     let lead_f = audio.ns_to_frame(bloodshot.ms(25), 48000u32) * 2u64
     let out_samples = audio.ns_to_frame(dur, 48000u32) * 2u64
     let src = bounce.buffer.samples
@@ -1031,6 +1180,23 @@ priv fn soundtrack(wav: str) needs { std.sys.Fs } fails { bloodshot.Error } {
     bloodshot.write_wav_i16(wav, out)?
 }
 
+priv fn soundtrack(wav: str) needs { std.sys.Fs } fails { bloodshot.Error } {
+    let dur = total_ns()
+    let raw = build_score(dur)
+    let mix = bloodshot.MixGraph.new(dur, 48000u32)
+    mix.target_lufs = -14.5
+    mix.max_dbtp = -1.5
+    mix.reverb.decay_s = 4.2
+    mix.reverb.predelay_ms = 46.0
+    mix.reverb.damp = 0.48
+    mix.reverb.size = 1.25
+    mix.set_reverb_sends(0.0, 0.34, 0.26)
+    mix.add_music(raw, 0u64, 0u64, dur, -6.0)
+    add_foley(mut mix)
+    let bounce = mix.bounce_report()
+    write_delivery_wav(wav, bounce, dur)?
+}
+
 // ── Scene construction and CLI ──────────────────────────────────────────────────────────────────
 
 priv fn measure_texts() -> Rig needs { bloodshot.TextHost } {
@@ -1038,11 +1204,11 @@ priv fn measure_texts() -> Rig needs { bloodshot.TextHost } {
         w_brand: bloodshot.exact_advance("DRACCULA", BRAND_PT, BRAND_FACE)
         w_dra: bloodshot.exact_advance("DRA", BRAND_PT, BRAND_FACE)
         w_dracc: bloodshot.exact_advance("DRACC", BRAND_PT, BRAND_FACE)
-        w_domain: bloodshot.exact_advance("www.draccula.com", 42.0, HEAD_FACE)
-        w_tag: bloodshot.exact_advance("MULTIPLAYER COMMAND & CONTROL IN BLOOD", 22.0, HEAD_FACE)
-        w_ftag: bloodshot.exact_advance("MULTIPLAYER COMMAND & CONTROL IN BLOOD", 20.0, HEAD_FACE)
-        w_disc1: bloodshot.exact_advance("FOR EDUCATIONAL", 68.0, BRAND_FACE)
-        w_disc2: bloodshot.exact_advance("PURPOSES ONLY", 68.0, BRAND_FACE)
+        w_domain: bloodshot.exact_advance(DOMAIN_TEXT, DOMAIN_PT, HEAD_FACE)
+        w_tag: bloodshot.exact_advance(TAG_TEXT, TAG_PT, HEAD_FACE)
+        w_ftag: bloodshot.exact_advance(TAG_TEXT, FTAG_PT, HEAD_FACE)
+        w_disc1: bloodshot.exact_advance(DISC1_TEXT, DISC_PT, BRAND_FACE)
+        w_disc2: bloodshot.exact_advance(DISC2_TEXT, DISC_PT, BRAND_FACE)
     }
 }
 
@@ -1052,35 +1218,29 @@ priv fn build_scene(path: Option<str>) -> bloodshot.Scene<Rig>
     let _ = bloodshot.register_font_file("assets/fonts/anton.ttf", HEAD_FACE)
     let rig = measure_texts()
 
+    let list = shots()
+    let names = shot_names()
     let seq = bloodshot.Seq.new()
-    let _ = seq.beat("Disclaimer")
-    seq.seek(bar(1))
-    let _ = seq.beat("Title")
-    seq.seek(j1())
-    let _ = seq.beat("UI")
-    seq.seek(j2())
-    let _ = seq.beat("UI Beacons")
-    seq.seek(j3())
-    let _ = seq.beat("UI Output")
-    seq.seek(j4())
-    let _ = seq.beat("CLI")
-    seq.seek(j5())
-    let _ = seq.beat("CLI Command")
-    seq.seek(j6())
-    let _ = seq.beat("CLI Result")
-    seq.seek(j7())
-    let _ = seq.beat("Injection")
-    seq.seek(j8())
-    let _ = seq.beat("Inject Path")
-    seq.seek(j9())
-    let _ = seq.beat("Inject Target")
-    seq.seek(j10())
-    let _ = seq.beat("UI Inject")
-    seq.seek(j11())
-    let _ = seq.beat("UI Inject Result")
-    seq.seek(j12())
-    let _ = seq.beat("Finale")
-    seq.seek(total_ns())
+    for i in 0..list.len {
+        let _ = seq.beat(names[i])
+        if i + 1u64 < list.len {
+            seq.seek(list[i + 1u64].start)
+        } else {
+            seq.seek(total_ns())
+        }
+    }
+
+    let cuts_v: Vec<u64> = []
+    let whips: Vec<bloodshot.Span> = []
+    for s in list {
+        if is_curtain(s.cut) {
+            cuts_v.push(s.start)
+            whips.push(bloodshot.Span.new(s.start - bloodshot.ms(430), s.start + bloodshot.ms(430)))
+        } else if is_jump(s.cut) {
+            cuts_v.push(s.start)
+            whips.push(bloodshot.Span.new(s.start - bloodshot.ms(80), s.start + bloodshot.ms(320)))
+        }
+    }
 
     let clips: Vec<bloodshot.AudioClip> = match path {
         .Some(wav) => {
@@ -1103,22 +1263,6 @@ priv fn build_scene(path: Option<str>) -> bloodshot.Scene<Rig>
     let fonts: Vec<bloodshot.FontSpec> = [
         bloodshot.FontSpec { slot: BRAND_FACE, spec: "assets/draccula/Creepster-Regular.ttf" },
         bloodshot.FontSpec { slot: HEAD_FACE, spec: "assets/fonts/anton.ttf" },
-    ]
-    let cuts_v: Vec<u64> = [bar(1), j1(), j2(), j3(), j4(), j5(), j6(), j7(), j8(), j9(), j10(), j11(), j12()]
-    let whips: Vec<bloodshot.Span> = [
-        bloodshot.Span.new(bar(1) - bloodshot.ms(430), bar(1) + bloodshot.ms(430)),
-        bloodshot.Span.new(j1() - bloodshot.ms(430), j1() + bloodshot.ms(430)),
-        bloodshot.Span.new(j2() - bloodshot.ms(80), j2() + bloodshot.ms(320)),
-        bloodshot.Span.new(j3() - bloodshot.ms(80), j3() + bloodshot.ms(320)),
-        bloodshot.Span.new(j4() - bloodshot.ms(430), j4() + bloodshot.ms(430)),
-        bloodshot.Span.new(j5() - bloodshot.ms(80), j5() + bloodshot.ms(320)),
-        bloodshot.Span.new(j6() - bloodshot.ms(80), j6() + bloodshot.ms(320)),
-        bloodshot.Span.new(j7() - bloodshot.ms(430), j7() + bloodshot.ms(430)),
-        bloodshot.Span.new(j8() - bloodshot.ms(80), j8() + bloodshot.ms(320)),
-        bloodshot.Span.new(j9() - bloodshot.ms(80), j9() + bloodshot.ms(320)),
-        bloodshot.Span.new(j10() - bloodshot.ms(430), j10() + bloodshot.ms(430)),
-        bloodshot.Span.new(j11() - bloodshot.ms(80), j11() + bloodshot.ms(320)),
-        bloodshot.Span.new(j12() - bloodshot.ms(430), j12() + bloodshot.ms(430)),
     ]
     bloodshot.Scene<Rig> {
         title: "DRACCULA — www.draccula.com"

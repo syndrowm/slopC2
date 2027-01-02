@@ -20,8 +20,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent
-ASSETS = HERE / "bloodshot" / "assets"
+ROOT = HERE.parent.parent
+ASSETS = ROOT / "marketing" / "bloodshot" / "assets"
 OUT = ROOT / "media" / "release-0.0.3.mp4"
 AUDIO = ASSETS / "draccula_drill_grime.wav"
 FPS = 30

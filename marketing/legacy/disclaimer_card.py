@@ -7,7 +7,7 @@ DUR=1.2
 NFR=round(DUR*FPS)
 
 HERE=os.path.dirname(os.path.abspath(__file__))
-FONT_DIR=os.path.join(HERE,'..','media','fonts')
+FONT_DIR=os.path.join(HERE,'..','..','media','fonts')
 F_CREEP=os.path.join(FONT_DIR,'Creepster-Regular.ttf')
 F_NOS=os.path.join(FONT_DIR,'Nosifer-Regular.ttf')
 

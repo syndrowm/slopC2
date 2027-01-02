@@ -34,7 +34,7 @@ The repo is intentionally small and dependency-light. Keep changes boring, cross
 | `scripts/build-windows.sh` | Windows cross-compile helper. |
 | `ops.txt` | Operator accounts (`user:password`); demo defaults only. |
 | `index.html`, `media/`, `favicon.*` | Public landing page and assets. |
-| `marketing/` | Scripts that generate media assets, including `make_pic_card.py` → `media/pic-release.png`, `make_clot_refs.py` → `media/clot/*.png`, and `make_clot_gif.py` → `media/clot/clot.gif`. |
+| `marketing/` | Bloodshot film sources (`bloodshot/`), shared film assets (`bloodshot/assets/`), and legacy Python media generators (`legacy/`), including `legacy/make_pic_card.py` → `media/pic-release.png`, `legacy/make_clot_refs.py` → `media/clot/*.png`, and `legacy/make_clot_gif.py` → `media/clot/clot.gif`. |
 | `docs/` | `glossary.md` (project/protocol/payload/mascot terms) and `roadmap.md` (0.0.4 checklist). |
 | `media/clot/` | Clot mascot reference sheet, pose sheet, portrait, and looping GIF. |
 
@@ -95,7 +95,7 @@ If you change KCP, wire, or message formats, update the server, beacon, operator
 - `web/index.html` is the operator UI served by the teamserver on `:8080`; it is separate from the public landing page.
 - Root `index.html` is the GitHub Pages landing page. It must use relative paths into `media/` and the root favicon files. `.nojekyll` must remain present.
 - `media/` contains committed demo videos, `release-0.0.2.mp4`, `release-0.0.3.mp4`, and `release-0.0.4.mp4` (20.6 s release films), poster/title cards, release cards, and bundled OFL fonts.
-- `marketing/` contains the generators (`make_cards.py`, `make_sprite.py`, `sprite_anim.py`, `make_disclaimer.py`, `disclaimer_card.py`, `make_favicon.py`, `make_pic_card.py`, `make_clot_refs.py`, `make_clot_gif.py`, `make_release_video.py`, `make_release_video_003.py`, `make_release_video_004.py`), plus `bloodshot/` (release film sprite/audio assets, blood-sound scores `draccula_dubstep.bloodsrc`, `draccula_drill_grime.bloodsrc`, and `draccula_metal.bloodsrc`, and render notes). The score sources use a `.bloodsrc` extension so the Blood workspace loader does not treat them as project package sources. Re-running generators overwrites tracked media; inspect `git diff` and commit intentional asset changes only.
+- `marketing/` contains `bloodshot/` (Bloodshot film sources, shared sprite/font/audio assets, blood-sound scores `draccula_dubstep.bloodsrc`, `draccula_drill_grime.bloodsrc`, and `draccula_metal.bloodsrc`, and render notes) and `legacy/` (the Python generators `make_cards.py`, `make_sprite.py`, `sprite_anim.py`, `make_disclaimer.py`, `disclaimer_card.py`, `make_favicon.py`, `make_pic_card.py`, `make_clot_refs.py`, `make_clot_gif.py`, `make_release_video.py`, `make_release_video_003.py`, `make_release_video_004.py`). The score sources use a `.bloodsrc` extension so the Blood workspace loader does not treat them as project package sources. Re-running generators overwrites tracked media; inspect `git diff` and commit intentional asset changes only.
 - Keep `README.md` and `AGENTS.md` free of lab-specific IPs, hostnames, account credentials, and deployment notes.
 
 ## Git workflow

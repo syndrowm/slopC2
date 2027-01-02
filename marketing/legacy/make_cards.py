@@ -1,6 +1,6 @@
 import sys, os, math
 HERE=os.path.dirname(os.path.abspath(__file__))
-ROOT=os.path.dirname(HERE)
+ROOT=os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 from disclaimer_card import text_layers, draw_bat, lerp

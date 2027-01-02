@@ -6,7 +6,7 @@ import os
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+ROOT = os.path.dirname(os.path.dirname(HERE))
 FONT_DIR = os.path.join(ROOT, "media", "fonts")
 F_NOS = os.path.join(FONT_DIR, "Nosifer-Regular.ttf")
 F_CREEP = os.path.join(FONT_DIR, "Creepster-Regular.ttf")

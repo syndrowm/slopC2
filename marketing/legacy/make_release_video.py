@@ -23,8 +23,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent
-ASSETS = HERE / "bloodshot" / "assets"
+ROOT = HERE.parent.parent
+ASSETS = ROOT / "marketing" / "bloodshot" / "assets"
 FONTS = ROOT / "media" / "fonts"
 OUT = ROOT / "media" / "release-0.0.2.mp4"
 AUDIO = ASSETS / "draccula_dubstep.wav"
@@ -138,7 +138,7 @@ _resized_sprite_cache: dict[tuple[str, int, bool], Image.Image] = {}
 
 def sprite_img(pose: str) -> Image.Image:
     if pose not in _sprite_cache:
-        _sprite_cache[pose] = Image.open(ASSETS / f"clot_sprite_{pose}.png").convert("RGBA")
+        _sprite_cache[pose] = Image.open(ASSETS / "draccula" / f"clot_sprite_{pose}.png").convert("RGBA")
     return _sprite_cache[pose]
 
 
