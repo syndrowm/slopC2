@@ -18,10 +18,6 @@
 
 ## Demo
 
-[![DRACCULA 0.0.5 — Hardened Sessions](media/draccula-005.gif)](media/draccula-005.gif)
-
-- **0.0.5 social GIF** — 10.7 s, 600×600, 12 fps. Square Bloodshot spot for **0.0.5 "Hardened Sessions"**: disclaimer, red-**CC** DRACCULA title, four feature cards (operator auth, per-beacon keys, durable state, lab verified) with jump zooms, Clot the bandit sneaking and hopping through every shot, and a finale with capability pills. Source: [`marketing/bloodshot/draccula_005_film/draccula_005.bloodsrc`](marketing/bloodshot/draccula_005_film/draccula_005.bloodsrc).
-
 [![Watch the www.draccula.com demo](media/draccula-com-demo.png)](media/draccula-com-demo.mp4)
 
 [![Watch Blood in the Wire](media/draccula-blood-in-the-wire.png)](media/draccula-blood-in-the-wire.mp4)
