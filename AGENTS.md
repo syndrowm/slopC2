@@ -4,7 +4,7 @@ Developer notes for working in the DRACCULA repository. Keep this file free of d
 
 ## Project
 
-DRACCULA is a multiplayer command-and-control teamserver and beacon suite written in **Blood 0.0.30**. Current release: **0.0.5 "Hardened Sessions"** (Argon2id operator auth, bearer tokens with TTL, X25519 per-beacon session keys with replay protection, persistent teamserver state and audit log, on top of 0.0.4's DRACCULA rebrand, Blood PIC emitter, and modular process injection; see `docs/roadmap.md`).
+DRACCULA is a multiplayer command-and-control teamserver and beacon suite written in **Blood 0.0.30**. Current release: **0.0.6 "Hybrid PQC"** (hybrid X25519 + ML-KEM-768 per-beacon key agreement, on top of 0.0.5's Argon2id operator auth, bearer tokens with TTL, X25519 session keys with replay protection, persistent teamserver state and audit log, and 0.0.4's DRACCULA rebrand, Blood PIC emitter, and modular process injection; see `docs/roadmap.md`).
 
 - **Teamserver:** KCP over UDP for beacons, TCP line protocol for operators, HTTP JSON API + web UI. Operator/web listeners bind `127.0.0.1` by default (`--bind`), state persists in `state/` (`--state`), and `audit.log` records logins, tasks, results and beacon transitions.
 - **Beacons:** static Linux x86_64 musl ELF and Windows x86_64 MSVC PE; same KCP/wire protocol, plus an in-memory raw PIC loader.
@@ -19,7 +19,8 @@ The repo is intentionally small and dependency-light. Keep changes boring, cross
 | Path | Purpose |
 |---|---|
 | `src/kcp.blood` | KCP-compatible reliable UDP transport. |
-| `src/wire.blood` | ChaCha20-Poly1305 datagram envelope, X25519 session keys, counter nonces and replay window. |
+| `src/wire.blood` | ChaCha20-Poly1305 datagram envelope, hybrid X25519 + ML-KEM-768 session keys, counter nonces and replay window. |
+| `src/mlkem.blood` | ML-KEM-768 (FIPS 203) key encapsulation over std.crypto SHA3/SHAKE. |
 | `src/auth.blood` | Argon2id operator password hashing and `ops.txt` account parsing. |
 | `src/store.blood` | Teamserver state snapshot, task blobs, retention, rotating audit log. |
 | `src/msg.blood` | Binary message types and encoders/decoders. |
@@ -32,7 +33,7 @@ The repo is intentionally small and dependency-light. Keep changes boring, cross
 | `src/bytes.blood` | Shared little-endian readers over byte slices (`u16_le`, `u32_le`, `u64_le`). |
 | `src/codec.blood` | Shared base64 and UTF-8 conversion helpers. |
 | `src/vec.blood` | Fallible `Vec` take helper. |
-| `src/*_tests.blood` | Blood unit tests for KCP, messages, wire, and HTTP helpers. |
+| `src/*_tests.blood` | Blood unit tests for KCP, messages, wire, ML-KEM, and HTTP helpers. |
 | `pic/` | PIC emitter (`pic/emit.blood`) and package: Blood source → raw flat x86_64 PIC blob (linker script, freestanding runtime, `examples/` for simple payloads, `modules/` for included modules, tests). |
 | `abi/` | Shared PIC ABI contract: flat raw blob, entry at offset 0, `pic_entry(out_ptr, out_len, in_ptr, in_len)`. |
 | `native-ui/` | Native `pkg/ui` operator console; talks to the teamserver HTTP API. |
@@ -40,8 +41,8 @@ The repo is intentionally small and dependency-light. Keep changes boring, cross
 | `scripts/build-windows.sh` | Windows cross-compile helper. |
 | `ops.txt` | Operator accounts as `name:argon2id$...` hashes; plaintext lines are rejected. |
 | `index.html`, `media/`, `favicon.*` | Public landing page and assets. |
-| `marketing/` | Bloodshot film sources (`bloodshot/`), shared film assets (`bloodshot/assets/`), and legacy Python media generators (`legacy/`), including `legacy/make_pic_card.py` → `media/pic-release.png`, `legacy/make_clot_refs.py` → `media/clot/*.png`, and `legacy/make_clot_gif.py` → `media/clot/clot.gif`. |
-| `docs/` | `glossary.md` (project/protocol/payload/mascot terms) and `roadmap.md` (0.0.5 checklist and release history). |
+| `marketing/` | Bloodshot film sources (`bloodshot/`, including `draccula_006_film/draccula_006.bloodsrc` → `media/release-0.0.6.mp4` + `media/release-0.0.6.png`), shared film assets (`bloodshot/assets/`), and legacy Python media generators (`legacy/`), including `legacy/make_pic_card.py` → `media/pic-release.png`, `legacy/make_clot_refs.py` → `media/clot/*.png`, and `legacy/make_clot_gif.py` → `media/clot/clot.gif`. |
+| `docs/` | `glossary.md` (project/protocol/payload/mascot terms) and `roadmap.md` (0.0.6 checklist and release history). |
 | `media/clot/` | Clot mascot reference sheet, pose sheet, portrait, and looping GIF. |
 
 ## Build and test
@@ -81,7 +82,8 @@ Do not commit `bin/` artifacts or generated local files. Keep `native-ui/package
 ## Protocol invariants
 
 - KCP header is 24 bytes, little-endian: `conv u32, cmd u8, frg u8, wnd u16, ts u32, sn u32, una u32, len u32`.
-- Wire datagram is `[u64 session_id LE][12-byte nonce][ChaCha20-Poly1305 ciphertext + 16-byte tag]`; key = `SHA256(psk || session_id LE)`, AAD = session id.
+- Wire datagram is `[u64 session_id LE][12-byte nonce][ChaCha20-Poly1305 ciphertext + 16-byte tag]`; enrollment key = `SHA256("c2/psk/v3" || psk || session_id LE)`, AAD = session id.
+- Handshake is hybrid PQC: HELLO carries the beacon's X25519 public key and ML-KEM-768 encapsulation key (`[u8; 1184]`); HELLO_ACK carries the server's X25519 public key and ML-KEM-768 ciphertext (`[u8; 1088]`). The session key is `SHA256("c2/session/v3" || X25519 shared || ML-KEM shared || beacon X25519 pub || server X25519 pub || ML-KEM ek || ML-KEM ct || session_id LE)`. `src/mlkem.blood` must match FIPS 203 ML-KEM-768; keep the KAT in `src/mlkem_tests.blood` green.
 - Message type and op constants live in `src/msg.blood`; do not renumber existing values.
 - The beacon keeps a stable ID derived from PSK + hostname/machine identity and uses a fresh random session ID per start.
 - KCP `frg` is 8-bit: a single KCP message is capped around 350 KB. `src/chunk.blood` splits larger application messages (>64 KiB) into `CHUNK` frames and reassembles them before decoding. Beacon `download` and `exec` output are capped at `MAX_TRANSFER` (4,000,000 bytes).
@@ -101,8 +103,8 @@ If you change KCP, wire, or message formats, update the server, beacon, operator
 
 - `web/index.html` is the operator UI served by the teamserver on `:8080`; it is separate from the public landing page.
 - Root `index.html` is the GitHub Pages landing page. It must use relative paths into `media/` and the root favicon files. `.nojekyll` must remain present.
-- `media/` contains committed demo videos and GIF (`draccula-005.gif` 0.0.5 social spot, `draccula-com-demo.mp4`, `draccula-blood-in-the-wire.mp4`), `release-0.0.2.mp4`, `release-0.0.3.mp4`, and `release-0.0.4.mp4` (20.6 s release films), poster/title cards, release cards, and bundled OFL fonts.
-- `marketing/` contains `bloodshot/` (Bloodshot film sources `draccula_film/draccula.bloodsrc`, `draccula_com_film/draccula_com.bloodsrc`, and `draccula_005_film/draccula_005.bloodsrc`, shared sprite/font/audio assets, blood-sound scores `draccula_dubstep.bloodsrc`, `draccula_drill_grime.bloodsrc`, and `draccula_metal.bloodsrc`, and render notes) and `legacy/` (the Python generators `make_cards.py`, `make_sprite.py`, `sprite_anim.py`, `make_disclaimer.py`, `disclaimer_card.py`, `make_favicon.py`, `make_pic_card.py`, `make_clot_refs.py`, `make_clot_gif.py`, `make_release_video.py`, `make_release_video_003.py`, `make_release_video_004.py`). Film and score sources use a `.bloodsrc` extension so the Blood workspace loader does not treat them as project package sources; render instructions copy them to `.blood` inside a Bloodshot checkout. Re-running generators overwrites tracked media; inspect `git diff` and commit intentional asset changes only.
+- `media/` contains committed demo videos and GIF (`draccula-005.gif` 0.0.5 social spot, `draccula-com-demo.mp4`, `draccula-blood-in-the-wire.mp4`), `release-0.0.2.mp4`, `release-0.0.3.mp4`, `release-0.0.4.mp4` (20.6 s release films), and `release-0.0.6.mp4` + `release-0.0.6.png` (30 s Hybrid PQC film), poster/title cards, release cards, and bundled OFL fonts.
+- `marketing/` contains `bloodshot/` (Bloodshot film sources `draccula_006_film/draccula_006.bloodsrc`, `draccula_film/draccula.bloodsrc`, `draccula_com_film/draccula_com.bloodsrc`, and `draccula_005_film/draccula_005.bloodsrc`, shared sprite/font/audio assets, blood-sound scores `draccula_dubstep.bloodsrc`, `draccula_drill_grime.bloodsrc`, and `draccula_metal.bloodsrc`, and render notes) and `legacy/` (the Python generators `make_cards.py`, `make_sprite.py`, `sprite_anim.py`, `make_disclaimer.py`, `disclaimer_card.py`, `make_favicon.py`, `make_pic_card.py`, `make_clot_refs.py`, `make_clot_gif.py`, `make_release_video.py`, `make_release_video_003.py`, `make_release_video_004.py`). Film and score sources use a `.bloodsrc` extension so the Blood workspace loader does not treat them as project package sources; render instructions copy them to `.blood` inside a Bloodshot checkout. Re-running generators overwrites tracked media; inspect `git diff` and commit intentional asset changes only.
 - Keep `README.md` and `AGENTS.md` free of lab-specific IPs, hostnames, account credentials, and deployment notes.
 
 ## Git workflow

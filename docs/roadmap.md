@@ -37,8 +37,19 @@ restarts:
       `$TMPDIR/.draccula-beacon-id` (`--id` override) so cloned hosts no longer
       share a beacon ID.
 
-### Planned next (0.0.6)
+## 0.0.6 — Hybrid PQC (in progress)
 
+Hardens beacon key agreement against future quantum adversaries:
+
+- [x] **Hybrid PQC key agreement** — X25519 + ML-KEM-768 (FIPS 203) per-beacon
+      session keys. HELLO carries the beacon X25519 public key and ML-KEM-768
+      encapsulation key; HELLO_ACK carries the server X25519 public key and
+      ML-KEM-768 ciphertext; the session key mixes both shared secrets plus the
+      transcript (`src/mlkem.blood`, KAT cross-checked against OpenSSL 3.5).
+- [x] **0.0.6 release film** — 30.0 s 1080p60 gothic 96 BPM Bloodshot film
+      (`marketing/bloodshot/draccula_006_film/draccula_006.bloodsrc`), poster
+      `media/release-0.0.6.png`, `bloodshot verify` CLEAN and picture/audio QA passed
+      (0 flash violations, -14.5 LUFS / -1.5 dBTP, 0 clipped samples).
 - [ ] **Operator roles + TLS** — role-based permissions and TLS on the
       operator/web listeners via `pkg/tls`.
 - [ ] **Pivoting** — SOCKS5 proxy and TCP port forwarding through a beacon,
@@ -48,7 +59,7 @@ restarts:
 - [ ] **Transport fallback** — TCP/TLS or HTTPS beacon listener alongside
       KCP/UDP, with optional HTTP proxy support.
 
-### Follow-ups after 0.0.5
+### Follow-ups after 0.0.6
 
 - Richer PIC ABI (input arguments, structured output, multiple calls).
 - Interactive shell and task cancellation/streaming output.
@@ -67,3 +78,4 @@ restarts:
 | 0.0.3 | Chunked transport | 64 KiB `CHUNK` frames, 4 MB transfer/exec cap, 1.2 MB roundtrip, London drill/grime release film. |
 | 0.0.4 | Engagement Operations | Blood PIC emitter, modular process injection (`pic/modules/inject`), DRACCULA rebrand, rebrand release film. |
 | 0.0.5 | Hardened Sessions | Argon2id operator auth, bearer tokens with TTL and lockout, X25519 per-beacon session keys with replay protection, persistent state + audit log, random beacon identity. |
+| 0.0.6 | Hybrid PQC | X25519 + ML-KEM-768 (FIPS 203) hybrid beacon key agreement in `src/mlkem.blood`, transcript-bound `c2/session/v3` session keys, 30 s 1080p60 release film. |

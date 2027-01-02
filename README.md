@@ -1,8 +1,9 @@
 # DRACCULA
 
-**Multiplayer command & control written in [Blood](https://blood-lang.org/) 0.0.30 — KCP over UDP, ChaCha20-Poly1305, Linux + Windows beacons, raw Blood PIC payloads, operator CLI, web UI, and a native GPU operator console.**
+**Multiplayer command & control written in [Blood](https://blood-lang.org/) 0.0.30 — KCP over UDP, ChaCha20-Poly1305, hybrid X25519 + ML-KEM-768 handshake, Linux + Windows beacons, raw Blood PIC payloads, operator CLI, web UI, and a native GPU operator console.**
 
-![DRACCULA 0.0.5](https://img.shields.io/badge/DRACCULA-0.0.5-ff4d4d)
+![DRACCULA 0.0.6](https://img.shields.io/badge/DRACCULA-0.0.6-ff4d4d)
+![PQC](https://img.shields.io/badge/handshake-X25519%20%2B%20ML--KEM--768-ff4d4d)
 ![Blood PIC](https://img.shields.io/badge/payloads-Blood%20PIC-ff4d4d)
 ![Blood 0.0.30](https://img.shields.io/badge/Blood-0.0.30-ff4d4d)
 ![Linux + Windows](https://img.shields.io/badge/beacons-Linux%20%2B%20Windows-ff4d4d)
@@ -14,9 +15,11 @@
 
 > **For authorized red-team engagements, CTFs, and isolated lab use only.** The default PSK and demo accounts are lab defaults; rebuild and rotate them before real use.
 
-> **0.0.5 — Hardened Sessions:** Argon2id operator passwords, bearer tokens with TTL, login lockout, and loopback-default operator/web listeners; X25519 per-beacon session keys with counter nonces and a 64-packet replay window; persistent teamserver state, rotating `audit.log`, and task retention. See [`docs/roadmap.md`](docs/roadmap.md) for remaining work.
+> **0.0.6 — Hybrid PQC:** beacon sessions use a hybrid X25519 + ML-KEM-768 (FIPS 203) key agreement. HELLO carries the beacon's X25519 public key and ML-KEM-768 encapsulation key, HELLO_ACK returns the server's X25519 public key and ML-KEM-768 ciphertext, and the per-session key mixes both shared secrets plus the handshake transcript. Builds on 0.0.5's Argon2id operator passwords, bearer tokens with TTL, login lockout, loopback-default listeners, persistent teamserver state, rotating `audit.log`, and 64-packet replay window. See [`docs/roadmap.md`](docs/roadmap.md) for remaining work.
 
 ## Demo
+
+[![Watch the 0.0.6 release film](media/release-0.0.6.png)](media/release-0.0.6.mp4)
 
 [![Watch the www.draccula.com demo](media/draccula-com-demo.png)](media/draccula-com-demo.mp4)
 
@@ -30,6 +33,7 @@
 
 [![Watch the DRACCULA demo](media/demo-poster.png)](media/demo.mp4)
 
+- **0.0.6 release film** — 30.0 s, 1920×1080, 60 fps, H.264 + AAC stereo. A gothic 96 BPM release film for **Hybrid PQC**: harvest-now/decrypt-later, the two-secret hybrid key agreement, the X25519 + ML-KEM-768 handshake (HELLO ek 1,184 B → HELLO_ACK ct 1,088 B → transcript-bound `c2/session/v3`), the FIPS 203 module lattice, byte sizes and OpenSSL 3.5 KAT interop, a live handshake log, `exec … echo hybrid-ok` operator proof, and Clot hopping across the ledge into the finale. Score: choir, glass FM arpeggio, Reese sub, braams, boom, risers and handshake foley. Source: [`marketing/bloodshot/draccula_006_film/draccula_006.bloodsrc`](marketing/bloodshot/draccula_006_film/draccula_006.bloodsrc).
 - **www.draccula.com** — 40.0 s, 1920×1080, 60 fps. Code-first Bloodshot demo film for [www.draccula.com](https://www.draccula.com): opens with the **FOR EDUCATIONAL PURPOSES ONLY** disclaimer card, then the red-**CC** DRACCULA title; the web UI (beacon sidebar, `sysinfo` output, injection modal), the operator CLI (`list`, `sysinfo`, `inject`), and the process-injection packet path and TARGET PID result, with jump zooms on each focus, Clot sneaking and dancing through every scene, and a dark gothic 90 BPM score (choir pads, harpsichord arpeggio, Reese drone, heartbeat kick, bells and risers) with foley. Source: [`marketing/bloodshot/draccula_com_film/draccula_com.bloodsrc`](marketing/bloodshot/draccula_com_film/draccula_com.bloodsrc).
 - **Blood in the Wire** — 34.3 s, 1920×1080, 60 fps. Code-first film rendered with [Bloodshot](https://github.com/anomalyco/bloodshot): InkWater blood-wipe transitions, the DRACCULA wordmark with the **CC** in red (the C2 pun), Clot hopping and dancing through Blood → PIC, modular injection, chunked transport, multi-operator events, and the live CLI, with a synthesized 140 BPM score and foley. Source: [`marketing/bloodshot/draccula_film/draccula.bloodsrc`](marketing/bloodshot/draccula_film/draccula.bloodsrc).
 - **0.0.4 release film** — 20.6 s, 1920×1080, 30 fps. 0.0.3 SLOP C2 gets stomped by the 0.0.4 DRACCULA logo, then Blood PIC emitter, modular process injection (`pic/modules/inject`), operator CLI injection, module manifest/source editors, 0.0.4 feature recap, and Clot mascot, with an original 140 BPM industrial groove-metal score from blood-sound. Source: [`marketing/legacy/make_release_video_004.py`](marketing/legacy/make_release_video_004.py) and [`marketing/bloodshot/draccula_metal.bloodsrc`](marketing/bloodshot/draccula_metal.bloodsrc).
@@ -70,7 +74,8 @@ alpha ❯ pic <beacon_id> payload-linux.bin
 - **Modular process injection** — `inject <beacon_id> <pid> <blob>` is implemented as a PIC module (`pic/modules/inject` → `bin/inject-linux.bin` / `bin/inject-win.bin`). The teamserver loads the right module and sends it as a normal PIC task with PID + payload input; the beacon has no injection code or injection FFI imports. Linux uses `ptrace` + remote `mmap` + a trampoline; Windows resolves kernel32 from the PEB and uses `CreateRemoteThread`.
 - **Multi-operator teamserver** — authenticated operators share live beacon state, task queue, and event feed; every task records the operator who ran it. Accounts are Argon2id hashes (`ops.txt`); web/API sessions use `Authorization: Bearer` tokens with a TTL (`--token-ttl`, default 12 h); repeated failed logins lock an account for 30 s.
 - **Durable state + audit log** — beacons, tasks, results, and events persist under `--state DIR` (JSON snapshot + task blobs); in-flight tasks are re-queued after a restart, results are pruned at `--max-tasks`, and every login, task, result, and beacon transition is appended to `audit.log` (rotated at `--audit-max`).
-- **KCP/UDP beacon protocol** — reliable ordered UDP with retransmit, fast resend, windowing, and fragmentation. Each beacon enrolls with the PSK and then runs on its own X25519 session key; datagram nonces are per-direction counters with a 64-packet replay window.
+- **Hybrid PQC key agreement** — every beacon session combines X25519 and ML-KEM-768 (FIPS 203, implemented in `src/mlkem.blood`). The session key is `SHA256("c2/session/v3" || X25519 shared || ML-KEM shared || beacon X25519 pub || server X25519 pub || ML-KEM ek || ML-KEM ciphertext || session_id LE)`, so the session stays secure if either algorithm is broken.
+- **KCP/UDP beacon protocol** — reliable ordered UDP with retransmit, fast resend, windowing, and fragmentation. Each beacon enrolls with the PSK and then runs on its own hybrid X25519 + ML-KEM-768 session key; datagram nonces are per-direction counters with a 64-packet replay window.
 - **Cross-platform beacons** — static stripped musl ELF for Linux and PE32+ for Windows. Same KCP/wire protocol; Windows branches for `cmd.exe`, `whoami`, `tasklist`, `ipconfig`/`netstat`, and HKCU Run persistence.
 - **Native Blood UI** — GPU-rendered operator console built with `pkg/ui`: beacon sidebar, session actions, framed output, live events.
 - **Web UI + API** — browser console served by the teamserver on `:8080` (bound to `127.0.0.1` by default; use `--bind 0.0.0.0` behind a tunnel or TLS reverse proxy for remote operators); includes PIC blob run and process-injection controls.
@@ -84,7 +89,8 @@ alpha ❯ pic <beacon_id> payload-linux.bin
 | `src/server.blood` | Teamserver: KCP/UDP listener (`:4000`), TCP operator server (`:4001`), web UI/API (`:8080`). |
 | `src/beacon.blood` | Beacon: static Linux musl ELF and Windows x86_64 PE builds. |
 | `src/kcp.blood` | KCP-compatible reliable UDP transport. |
-| `src/wire.blood` | ChaCha20-Poly1305 datagram envelopes, X25519 per-beacon session keys, counter nonces with replay window. |
+| `src/wire.blood` | ChaCha20-Poly1305 datagram envelopes, hybrid X25519 + ML-KEM-768 per-beacon session keys, counter nonces with replay window. |
+| `src/mlkem.blood` | ML-KEM-768 (FIPS 203) key encapsulation over std.crypto SHA3/SHAKE, cross-checked against OpenSSL 3.5. |
 | `src/auth.blood` | Argon2id operator password hashing and `ops.txt` parsing. |
 | `src/store.blood` | Persistent teamserver snapshot, task blobs, retention, and rotating audit log. |
 | `src/msg.blood` | Binary typed message protocol. |
@@ -98,9 +104,9 @@ alpha ❯ pic <beacon_id> payload-linux.bin
 | `native-ui/` | Native Blood `pkg/ui` desktop operator console source. |
 | `scripts/build-windows.sh` | Windows cross-compile helper. |
 | `ops.txt` | Operator accounts as `name:argon2id$...` hashes (lab defaults: `admin`/`redteam`, `alpha`/`alphapass`, `bravo`/`bravopass`). Generate a hash with `./bin/server --hash-password <pass>`; plaintext entries are rejected. |
-| `media/` | Demo videos and GIF (`draccula-005.gif` social spot, `draccula-com-demo.mp4` and `draccula-blood-in-the-wire.mp4` Bloodshot films), `release-0.0.2.mp4`, `release-0.0.3.mp4`, and `release-0.0.4.mp4` release films, poster/title cards, release cards, and bundled OFL fonts. |
-| `marketing/` | `bloodshot/` code-first film sources (`draccula_film/`, `draccula_com_film/`), shared sprite/font/audio assets (`bloodshot/assets/`), legacy Python media generators (`legacy/`), and launch-post draft. |
-| `docs/` | Project glossary and roadmap (0.0.5 Hardened Sessions). |
+| `media/` | Demo videos and GIF (`draccula-005.gif` social spot, `draccula-com-demo.mp4` and `draccula-blood-in-the-wire.mp4` Bloodshot films), `release-0.0.2.mp4`, `release-0.0.3.mp4`, `release-0.0.4.mp4`, and `release-0.0.6.mp4` (+ `release-0.0.6.png` poster) release films, poster/title cards, release cards, and bundled OFL fonts. |
+| `marketing/` | `bloodshot/` code-first film sources (`draccula_006_film/`, `draccula_com_film/`, `draccula_film/`, `draccula_005_film/`), shared sprite/font/audio assets (`bloodshot/assets/`), legacy Python media generators (`legacy/`), and launch-post draft. |
+| `docs/` | Project glossary and roadmap (0.0.6 Hybrid PQC). |
 | `media/clot/` | Clot mascot reference sheet, pose sheet, portrait, and looping GIF. |
 
 Build outputs go to `bin/` (`server`, `beacon`, `beacon.exe`, `operator`, `pic-emit`, `inject-linux.bin`, `inject-win.bin`, `c2ui`) and are not committed; build them with the commands below.
@@ -132,14 +138,14 @@ Build outputs go to `bin/` (`server`, `beacon`, `beacon.exe`, `operator`, `pic-e
 ## Protocol
 
 - **Transport:** KCP-compatible reliable ordered UDP (`src/kcp.blood`): 24-byte header (`conv, cmd, frg, wnd, ts, sn, una, len`), PUSH/ACK/WASK/WINS, sequence reassembly, RTO retransmit, fast resend, windowing.
-- **Encryption:** each UDP datagram is `[u64 session_id LE][12-byte nonce][ChaCha20-Poly1305 ciphertext+tag]`, AAD = session id (`src/wire.blood`). HELLO/HELLO_ACK carry X25519 public keys and use the PSK-derived enrollment key (`SHA256("c2/psk/v2" || psk || session_id)`); both sides then derive a per-beacon session key from the X25519 shared secret. Nonces are `[4 zero bytes][u64 counter LE]`, one counter per direction; the receiver rejects duplicates and anything older than 64 packets.
+- **Encryption:** each UDP datagram is `[u64 session_id LE][12-byte nonce][ChaCha20-Poly1305 ciphertext+tag]`, AAD = session id (`src/wire.blood`). HELLO/HELLO_ACK use the PSK-derived enrollment key (`SHA256("c2/psk/v3" || psk || session_id)`); HELLO carries the beacon's X25519 public key and ML-KEM-768 encapsulation key (1184 B), and HELLO_ACK carries the server's X25519 public key and ML-KEM-768 ciphertext (1088 B). Both sides derive the per-beacon session key with `SHA256("c2/session/v3" || X25519 shared || ML-KEM shared || beacon X25519 pub || server X25519 pub || ML-KEM ek || ML-KEM ciphertext || session_id LE)`. Nonces are `[4 zero bytes][u64 counter LE]`, one counter per direction; the receiver rejects duplicates and anything older than 64 packets.
 - **Messages:** binary typed protocol (`src/msg.blood`): HELLO/HELLO_ACK, POLL, TASK, RESULT, CONFIG, PING/PONG, CHUNK.
 - **Large messages:** `src/chunk.blood` splits payloads above 64 KiB into ordered `CHUNK` frames keyed by transfer ID and reassembles them before decoding the original TASK/RESULT.
 - **Ops:** `exec`, `ls`, `download`, `upload`, `sysinfo`, `ps`, `netstat`, `sleep`, `exit`, `persist`, `cat`, `env`, `pic`, `inject`.
 - **PIC loader:** `pic` tasks carry a raw flat blob in `arg1` and optional input bytes in `arg2`; the beacon allocates RW memory, copies the blob, protects it RX, calls `pic_entry(out_ptr, out_len, in_ptr, in_len)` indirectly, and returns the payload output.
 - **Process injection:** `inject` tasks carry a target PID and a raw flat blob. The teamserver translates them into a `pic` task: it loads `bin/inject-linux.bin` or `bin/inject-win.bin` for the beacon OS, packs `u32 pid + u32 payload_len + payload` as input, and sends the module. The PIC module performs Linux `ptrace` + remote `mmap` + trampoline or Windows PEB-resolved kernel32 + `CreateRemoteThread`; the beacon itself has no injection FFI.
 - **Multi-player:** multiple authenticated operators share beacon/task state; events (checkin/offline/task/result) are broadcast live to all connected operators; tasks record the operator name.
-- **Beacon behavior:** stable per-install beacon ID from a random 16-byte seed persisted in `$TMPDIR/.draccula-beacon-id` (or `--id <seed>`), fresh random session ID and X25519 keypair per start, jittered poll (`--sleep` default 5000 ms, `--jitter` default 20%), resends HELLO until acked and every 30 s, static binary, defaults baked in so no secrets appear in `ps` when launched with no args.
+- **Beacon behavior:** stable per-install beacon ID from a random 16-byte seed persisted in `$TMPDIR/.draccula-beacon-id` (or `--id <seed>`), fresh random session ID, X25519 keypair, and ML-KEM-768 keypair per start, jittered poll (`--sleep` default 5000 ms, `--jitter` default 20%), resends HELLO until acked and every 30 s, static binary, defaults baked in so no secrets appear in `ps` when launched with no args.
 - **Stealth notes:** encrypted UDP, no plaintext protocol strings on the wire, randomized session IDs and nonces, jittered polling, stripped static binary. The default PSK is compiled into the binary for lab convenience; rebuild with `--psk` for real engagements.
 
 ## Build
@@ -235,11 +241,12 @@ Cross-compiled from Linux with `x86_64-pc-windows-msvc`:
 - KCP `frg` is 8-bit, so a single KCP message is capped at ~350 KB; application-level `CHUNK` frames lift this. Beacon `download` and `exec` output are capped at 4 MB per task.
 - PIC payloads are raw x86_64 blobs for Linux and Windows only; the beacon loader provides a 64 KiB output buffer.
 - `std.crypto` is marked unaudited/pre-alpha by Blood; acceptable for lab use, evaluate before production.
+- ML-KEM-768 is implemented in-tree in `src/mlkem.blood` (cross-checked against OpenSSL 3.5 ML-KEM-768) and is not formally audited or constant-time-hardened; evaluate before production.
 
 ## Documentation
 
 - [`docs/glossary.md`](docs/glossary.md) — project, protocol, payload, and mascot terminology.
-- [`docs/roadmap.md`](docs/roadmap.md) — 0.0.5 Hardened Sessions checklist, release history, and follow-ups.
+- [`docs/roadmap.md`](docs/roadmap.md) — 0.0.6 Hybrid PQC checklist, release history, and follow-ups.
 
 ## License
 
