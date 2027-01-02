@@ -1,5 +1,29 @@
 # DRACCULA release film assets
 
+## 0.0.5 — Hardened Sessions social GIF
+
+Final output: [`media/draccula-005.gif`](../../media/draccula-005.gif) — 10.7 s, 600x600,
+12 fps, 96-colour palette, loop.
+
+- Square Bloodshot spot for **0.0.5 "Hardened Sessions"**: **FOR EDUCATIONAL PURPOSES ONLY**
+  disclaimer, red-**CC** DRACCULA title, four feature cards with jump zooms (operator auth,
+  per-beacon keys, durable state, lab verified), Clot the bandit sneaking and hopping through
+  every shot, and a finale with AUTH/KEYS/STATE/AUDIT pills and `github.com/syndrowm/draccula`.
+  Silent (GIF); gothic blood palette and branding shared with the films.
+- Source: `marketing/bloodshot/draccula_005_film/draccula_005.bloodsrc` (1080x1080 @ 30 fps
+  Bloodshot scene; rendered to MP4, then converted to GIF with ffmpeg).
+- Render (from a Bloodshot checkout, after `./scripts/bloodshot setup`):
+
+  ```sh
+  cp marketing/bloodshot/draccula_005_film/draccula_005.bloodsrc <bloodshot>/src/examples/flagship/draccula_005.blood
+  cp -r marketing/bloodshot/assets/* <bloodshot>/assets/
+  cd <bloodshot>
+  ./scripts/bloodshot verify draccula_005
+  ./scripts/bloodshot render draccula_005 target/draccula_005.mp4 --backend nvenc --shutter-samples 4
+  ffmpeg -y -i target/draccula_005.mp4 -vf "fps=12,scale=600:600:flags=lanczos,palettegen=max_colors=96:stats_mode=diff" target/pal.png
+  ffmpeg -y -i target/draccula_005.mp4 -i target/pal.png -lavfi "fps=12,scale=600:600:flags=lanczos[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle" -loop 0 target/draccula_005.gif
+  ```
+
 ## www.draccula.com — Bloodshot demo film
 
 Final output: [`media/draccula-com-demo.mp4`](../../media/draccula-com-demo.mp4) — 40.0 s,

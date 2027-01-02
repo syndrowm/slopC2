@@ -18,6 +18,10 @@
 
 ## Demo
 
+[![DRACCULA 0.0.5 — Hardened Sessions](media/draccula-005.gif)](media/draccula-005.gif)
+
+- **0.0.5 social GIF** — 10.7 s, 600×600, 12 fps. Square Bloodshot spot for **0.0.5 "Hardened Sessions"**: disclaimer, red-**CC** DRACCULA title, four feature cards (operator auth, per-beacon keys, durable state, lab verified) with jump zooms, Clot the bandit sneaking and hopping through every shot, and a finale with capability pills. Source: [`marketing/bloodshot/draccula_005_film/draccula_005.bloodsrc`](marketing/bloodshot/draccula_005_film/draccula_005.bloodsrc).
+
 [![Watch the www.draccula.com demo](media/draccula-com-demo.png)](media/draccula-com-demo.mp4)
 
 [![Watch Blood in the Wire](media/draccula-blood-in-the-wire.png)](media/draccula-blood-in-the-wire.mp4)
@@ -98,7 +102,7 @@ alpha ❯ pic <beacon_id> payload-linux.bin
 | `native-ui/` | Native Blood `pkg/ui` desktop operator console source. |
 | `scripts/build-windows.sh` | Windows cross-compile helper. |
 | `ops.txt` | Operator accounts as `name:argon2id$...` hashes (lab defaults: `admin`/`redteam`, `alpha`/`alphapass`, `bravo`/`bravopass`). Generate a hash with `./bin/server --hash-password <pass>`; plaintext entries are rejected. |
-| `media/` | Demo videos, `draccula-com-demo.mp4` and `draccula-blood-in-the-wire.mp4` (Bloodshot films), `release-0.0.2.mp4`, `release-0.0.3.mp4`, and `release-0.0.4.mp4` release films, poster/title cards, release cards, and bundled OFL fonts. |
+| `media/` | Demo videos and GIF (`draccula-005.gif` social spot, `draccula-com-demo.mp4` and `draccula-blood-in-the-wire.mp4` Bloodshot films), `release-0.0.2.mp4`, `release-0.0.3.mp4`, and `release-0.0.4.mp4` release films, poster/title cards, release cards, and bundled OFL fonts. |
 | `marketing/` | `bloodshot/` code-first film sources (`draccula_film/`, `draccula_com_film/`), shared sprite/font/audio assets (`bloodshot/assets/`), legacy Python media generators (`legacy/`), and launch-post draft. |
 | `docs/` | Project glossary and roadmap (0.0.5 Hardened Sessions). |
 | `media/clot/` | Clot mascot reference sheet, pose sheet, portrait, and looping GIF. |
