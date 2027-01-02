@@ -13,13 +13,14 @@ Final output: [`media/draccula-com-demo.mp4`](../../media/draccula-com-demo.mp4)
   packet path with TARGET PID 4242 result. Jump zooms punch in on each focus subject while Clot
   sneaks, hops and dances through every scene. Score: dark gothic 90 BPM cue (D minor choir pads,
   harpsichord arpeggio, Reese sub drone, heartbeat kick, bells, risers and whooshes) with foley.
-- Source: `marketing/bloodshot/draccula_com_film/draccula_com.blood`; shared assets live in
+- Source: `marketing/bloodshot/draccula_com_film/draccula_com.bloodsrc` (the `.bloodsrc`
+  extension keeps the film out of the DRACCULA Blood workspace); shared assets live in
   `marketing/bloodshot/assets/` (`draccula/clot_sprite_*.png`, `draccula/Creepster-Regular.ttf`,
   `fonts/anton.ttf`).
 - Render (from a Bloodshot checkout, after `./scripts/bloodshot setup`):
 
   ```sh
-  cp marketing/bloodshot/draccula_com_film/draccula_com.blood <bloodshot>/src/examples/flagship/draccula_com.blood
+  cp marketing/bloodshot/draccula_com_film/draccula_com.bloodsrc <bloodshot>/src/examples/flagship/draccula_com.blood
   cp -r marketing/bloodshot/assets/* <bloodshot>/assets/
   cd <bloodshot>
   ./scripts/bloodshot verify draccula_com
@@ -34,12 +35,12 @@ Final output: [`media/draccula-blood-in-the-wire.mp4`](../../media/draccula-bloo
 - Code-first film written in Blood with [Bloodshot](https://github.com/anomalyco/bloodshot) 0.1.x:
   InkWater blood-wipe transitions, the DRACCULA wordmark with the **CC** in blood red (the C2 pun),
   Clot hopping/dancing through every scene, and a synthesized 140 BPM score + foley mixed in Blood.
-- Source: `marketing/bloodshot/draccula_film/draccula.blood`; shared assets live in
+- Source: `marketing/bloodshot/draccula_film/draccula.bloodsrc`; shared assets live in
   `marketing/bloodshot/assets/`.
 - Render (from a Bloodshot checkout, after `./scripts/bloodshot setup`):
 
   ```sh
-  cp marketing/bloodshot/draccula_film/draccula.blood <bloodshot>/src/examples/flagship/draccula.blood
+  cp marketing/bloodshot/draccula_film/draccula.bloodsrc <bloodshot>/src/examples/flagship/draccula.blood
   cp -r marketing/bloodshot/assets/* <bloodshot>/assets/
   cd <bloodshot>
   ./scripts/bloodshot verify draccula

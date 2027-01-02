@@ -4,7 +4,7 @@ Developer notes for working in the DRACCULA repository. Keep this file free of d
 
 ## Project
 
-DRACCULA is a multiplayer command-and-control teamserver and beacon suite written in **Blood 0.0.30**. Current release: **0.0.3 "Chunked transport"**; **0.0.4 "Engagement Operations"** is in development (the DRACCULA rebrand, Blood PIC emitter, and modular process injection land on top of 0.0.3; see `docs/roadmap.md`).
+DRACCULA is a multiplayer command-and-control teamserver and beacon suite written in **Blood 0.0.30**. Current release: **0.0.4 "Engagement Operations"** (the DRACCULA rebrand, Blood PIC emitter, and modular process injection on top of 0.0.3; see `docs/roadmap.md`).
 
 - **Teamserver:** KCP over UDP for beacons, TCP line protocol for operators, HTTP JSON API + web UI.
 - **Beacons:** static Linux x86_64 musl ELF and Windows x86_64 MSVC PE; same KCP/wire protocol, plus an in-memory raw PIC loader.
@@ -26,6 +26,10 @@ The repo is intentionally small and dependency-light. Keep changes boring, cross
 | `src/web.blood` | Minimal HTTP request/response helpers used by the teamserver. |
 | `src/beacon.blood` | Beacon implementation, task execution, persistence, platform branches. |
 | `src/operator.blood` | Operator CLI (interactive and `--exec`), including `pic <beacon_id> <local_blob_path>` and `inject <beacon_id> <pid> <local_blob_path>`. |
+| `src/cli.blood` | Shared CLI argument parsing (`value`, `has_flag`, `u64_or`). |
+| `src/bytes.blood` | Shared little-endian readers over byte slices (`u16_le`, `u32_le`, `u64_le`). |
+| `src/codec.blood` | Shared base64 and UTF-8 conversion helpers. |
+| `src/vec.blood` | Fallible `Vec` take helper. |
 | `src/*_tests.blood` | Blood unit tests for KCP, messages, wire, and HTTP helpers. |
 | `pic/` | PIC emitter (`pic/emit.blood`) and package: Blood source → raw flat x86_64 PIC blob (linker script, freestanding runtime, `examples/` for simple payloads, `modules/` for included modules, tests). |
 | `abi/` | Shared PIC ABI contract: flat raw blob, entry at offset 0, `pic_entry(out_ptr, out_len, in_ptr, in_len)`. |
@@ -56,6 +60,7 @@ scripts/build-windows.sh
 ```
 
 - `blood test` runs the `src/*_tests.blood` suites. Run it after protocol or parsing changes.
+- `blood lint` must stay clean for the root package, `native-ui`, and the PIC example/module packages; keep catches typed (no catch-all `_`) and avoid needless `.clone()`.
 - `blood check <file>` is useful for fast syntax/type checks while editing.
 - The Linux beacon is a static musl build; verify with `file bin/beacon`.
 - PIC payloads are emitted from Blood source by `pic/emit.blood` and linked against the flat-blob ABI in `abi/` (entry at offset 0). Example: `./bin/pic-emit --package pic/examples/hello --target linux --out payload-linux.bin` (or `--target windows`). Keep the hello example and both target outputs in sync with the ABI; the hello-world payload prints `hello from Blood PIC`.
@@ -95,7 +100,7 @@ If you change KCP, wire, or message formats, update the server, beacon, operator
 - `web/index.html` is the operator UI served by the teamserver on `:8080`; it is separate from the public landing page.
 - Root `index.html` is the GitHub Pages landing page. It must use relative paths into `media/` and the root favicon files. `.nojekyll` must remain present.
 - `media/` contains committed demo videos, `release-0.0.2.mp4`, `release-0.0.3.mp4`, and `release-0.0.4.mp4` (20.6 s release films), poster/title cards, release cards, and bundled OFL fonts.
-- `marketing/` contains `bloodshot/` (Bloodshot film sources, shared sprite/font/audio assets, blood-sound scores `draccula_dubstep.bloodsrc`, `draccula_drill_grime.bloodsrc`, and `draccula_metal.bloodsrc`, and render notes) and `legacy/` (the Python generators `make_cards.py`, `make_sprite.py`, `sprite_anim.py`, `make_disclaimer.py`, `disclaimer_card.py`, `make_favicon.py`, `make_pic_card.py`, `make_clot_refs.py`, `make_clot_gif.py`, `make_release_video.py`, `make_release_video_003.py`, `make_release_video_004.py`). The score sources use a `.bloodsrc` extension so the Blood workspace loader does not treat them as project package sources. Re-running generators overwrites tracked media; inspect `git diff` and commit intentional asset changes only.
+- `marketing/` contains `bloodshot/` (Bloodshot film sources `draccula_film/draccula.bloodsrc` and `draccula_com_film/draccula_com.bloodsrc`, shared sprite/font/audio assets, blood-sound scores `draccula_dubstep.bloodsrc`, `draccula_drill_grime.bloodsrc`, and `draccula_metal.bloodsrc`, and render notes) and `legacy/` (the Python generators `make_cards.py`, `make_sprite.py`, `sprite_anim.py`, `make_disclaimer.py`, `disclaimer_card.py`, `make_favicon.py`, `make_pic_card.py`, `make_clot_refs.py`, `make_clot_gif.py`, `make_release_video.py`, `make_release_video_003.py`, `make_release_video_004.py`). Film and score sources use a `.bloodsrc` extension so the Blood workspace loader does not treat them as project package sources; render instructions copy them to `.blood` inside a Bloodshot checkout. Re-running generators overwrites tracked media; inspect `git diff` and commit intentional asset changes only.
 - Keep `README.md` and `AGENTS.md` free of lab-specific IPs, hostnames, account credentials, and deployment notes.
 
 ## Git workflow

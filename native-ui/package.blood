@@ -1,6 +1,7 @@
 Package {
     name: "c2ui"
     version: "0.0.3"
+    toolchain: "0.0.30"
     entry: "c2ui.main"
     ffi: Ffi {}
     deps: [

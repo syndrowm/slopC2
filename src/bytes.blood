@@ -1,0 +1,24 @@
+// Little-endian readers over byte slices; out-of-range reads return zero.
+namespace c2.bytes
+
+pub fn u16_le(data: [u8], off: u64) -> u16 {
+    if off + 2 > data.len() { return 0u16 }
+    data[off].to_u16() | (data[off + 1].to_u16() << 8)
+}
+
+pub fn u32_le(data: [u8], off: u64) -> u32 {
+    if off + 4 > data.len() { return 0u32 }
+    data[off].to_u32()
+        | (data[off + 1].to_u32() << 8)
+        | (data[off + 2].to_u32() << 16)
+        | (data[off + 3].to_u32() << 24)
+}
+
+pub fn u64_le(data: [u8], off: u64) -> u64 {
+    if off + 8 > data.len() { return 0u64 }
+    let v: u64 = 0
+    for i in 0..8 {
+        v = v | (data[off + i].to_u64() << (i * 8))
+    }
+    v
+}

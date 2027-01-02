@@ -1,6 +1,7 @@
 Package {
     name: "inject"
     version: "0.0.1"
+    toolchain: "0.0.30"
     entry: "inject.main"
     ffi: Ffi { symbols: ["pic_entry", "pic_inject_linux", "pic_inject_windows"] }
 }

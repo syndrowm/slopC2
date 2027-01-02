@@ -29,42 +29,30 @@ struct PeSection {
     rawptr: u64,
 }
 
-fn arg_value(args: Vec<str>, name: str, fallback: str) -> str {
-    for i in 0..args.len() {
-        if args[i] == name && i + 1 < args.len() {
-            return args[i + 1].clone()
-        }
-    }
-    fallback.clone()
+struct EmitRequest {
+    package: str,
+    target: str,
+    out: str,
+    manifest: str,
+    work_arg: str,
+    pic_dir: str,
 }
 
-fn has_arg(args: Vec<str>, name: str) -> bool {
-    for a in args {
-        if a == name { return true }
-    }
-    false
+struct Emit {
+    package: str,
+    entry: str,
+    target: str,
+    triple: str,
+    out: str,
+    manifest: str,
+    work: str,
+    pic_dir: str,
 }
 
-fn u16_le(data: [u8], off: u64) -> u16 {
-    if off + 2 > data.len() { return 0u16 }
-    data[off].to_u16() | (data[off + 1].to_u16() << 8)
-}
-
-fn u32_le(data: [u8], off: u64) -> u32 {
-    if off + 4 > data.len() { return 0u32 }
-    data[off].to_u32()
-        | (data[off + 1].to_u32() << 8)
-        | (data[off + 2].to_u32() << 16)
-        | (data[off + 3].to_u32() << 24)
-}
-
-fn u64_le(data: [u8], off: u64) -> u64 {
-    if off + 8 > data.len() { return 0u64 }
-    let v: u64 = 0
-    for i in 0..8 {
-        v = v | (data[off + i].to_u64() << (i * 8))
-    }
-    v
+struct Objects {
+    shard: str,
+    rt: str,
+    inject: str,
 }
 
 fn cstr_at(data: [u8], off: u64, max_end: u64) -> str {
@@ -72,9 +60,16 @@ fn cstr_at(data: [u8], off: u64, max_end: u64) -> str {
     while end < max_end && end < data.len() && data[end] != 0u8 {
         end += 1
     }
-    if end <= off { return "".clone() }
-    let bs = data[off..end].to_vec()
-    std.text.from_utf8(bs) catch { _ => "" }
+    if end <= off { return "" }
+    c2.codec.utf8(data[off..end]) ?? ""
+}
+
+fn read_text_opt(path: str) -> Option<str> needs { std.sys.Fs } {
+    let text = std.sys.Fs.read_text(path) catch {
+        std.sys.IoError { .. } => return .None,
+        std.Malformed { .. } => return .None,
+    }
+    .Some(text)
 }
 
 fn run_checked(program: str, args: Vec<str>, cwd: str) -> std.sys.Output needs { std.sys.Process } fails { EmitError } {
@@ -88,9 +83,9 @@ fn run_checked(program: str, args: Vec<str>, cwd: str) -> std.sys.Output needs {
     std.sys.timeout(mut cmd, 120_000_000_000u64)
     let out: std.sys.Output = try {
         std.sys.Process.run_status(cmd)?
-    } catch { _ => {
-        fail EmitError { message: "failed to run $program" }
-    } }
+    } catch {
+        std.sys.IoError { .. } => fail EmitError { message: "failed to run $program" },
+    }
     match out.status {
         std.sys.Exit.Code { code } => if code != 0 {
             let detail = if out.stderr.len() > 0 { out.stderr.clone() } else { out.stdout.clone() }
@@ -104,11 +99,10 @@ fn run_checked(program: str, args: Vec<str>, cwd: str) -> std.sys.Output needs {
 
 fn package_entry(package: str) -> str needs { std.sys.Fs } fails { EmitError } {
     let manifest = std.path.join(package, "package.blood")
-    let text: str = try {
-        std.sys.Fs.read_text(manifest)?
-    } catch { _ => {
-        fail EmitError { message: "missing package manifest: $manifest" }
-    } }
+    let text = match read_text_opt(manifest) {
+        .Some(t) => t,
+        .None => fail EmitError { message: "missing package manifest: $manifest" },
+    }
     for line in text.lines() {
         let t = line.trim()
         if t.starts_with("entry:") {
@@ -128,53 +122,58 @@ fn patch_target_cpu(text: str) -> str {
     let i: u64 = 0
     let found = false
     while i < text.len() {
-        let pos_opt: Option<u64> = try { .Some(text.find_from(needle, i)?) } catch { _ => .None }
-        match pos_opt {
-            .Some(pos) => {
-                b.push_str(text[i..pos + needle.len()])
-                b.push_str("x86-64\"")
-                let j = pos + needle.len()
-                while j < text.len() && text.byte(j) != '"' {
-                    j += 1
-                }
-                if j < text.len() { j += 1 }
-                i = j
-                found = true
-            },
+        let pos_opt: Option<u64> = try {
+            .Some(text.find_from(needle, i)?)
+        } catch {
+            std.NotFound { .. } => .None,
+        }
+        let pos = match pos_opt {
+            .Some(p) => p,
             .None => {
                 b.push_str(text[i..])
-                i = text.len()
+                break
             },
         }
+        b.push_str(text[i..pos + needle.len()])
+        b.push_str("x86-64\"")
+        let j = pos + needle.len()
+        while j < text.len() && text.byte(j) != '"' {
+            j += 1
+        }
+        if j < text.len() { j += 1 }
+        i = j
+        found = true
     }
-    let out = b.to_str() catch { _ => text.clone() }
+    let out = c2.codec.utf8(b.view_of()) ?? text
     if found { return out }
     let attr = "attributes #0 = {"
-    let pos_opt: Option<u64> = try { .Some(out.find(attr)?) } catch { _ => .None }
+    let pos_opt: Option<u64> = try {
+        .Some(out.find(attr)?)
+    } catch {
+        std.NotFound { .. } => .None,
+    }
     match pos_opt {
         .Some(pos) => {
             let nb = std.bytes.Bytes.with_capacity(out.len() + 32)
             nb.push_str(out[0..pos + attr.len()])
             nb.push_str(" \"target-cpu\"=\"x86-64\"")
             nb.push_str(out[pos + attr.len()..])
-            nb.to_str() catch { _ => out }
+            c2.codec.utf8(nb.view_of()) ?? out
         },
         .None => out,
     }
 }
 
 fn find_shard(ir_dir: str, work: str) -> str needs { std.sys.Fs } fails { EmitError } {
-    let entries: Vec<std.sys.DirEntry> = try {
-        std.sys.Fs.list(ir_dir)?
-    } catch { _ => {
-        fail EmitError { message: "cannot list IR directory: $ir_dir" }
-    } }
+    let entries = std.sys.Fs.list(ir_dir) catch {
+        std.sys.IoError { .. } => fail EmitError { message: "cannot list IR directory: $ir_dir" },
+    }
     let shard = ""
     let count: u64 = 0
     for e in entries {
         if e.name.ends_with(".ll") {
             let path = std.path.join(ir_dir, e.name)
-            let text: str = try { std.sys.Fs.read_text(path)? } catch { _ => "" }
+            let text = read_text_opt(path) ?? ""
             if text.contains("define hidden ccc i32 @pic_entry") {
                 shard = path.clone()
                 count += 1
@@ -184,54 +183,54 @@ fn find_shard(ir_dir: str, work: str) -> str needs { std.sys.Fs } fails { EmitEr
     if count != 1u64 {
         fail EmitError { message: "expected exactly one shard defining pic_entry, found $count" }
     }
-    let text: str = try {
-        std.sys.Fs.read_text(shard)?
-    } catch { _ => {
-        fail EmitError { message: "cannot read shard: $shard" }
-    } }
+    let text = match read_text_opt(shard) {
+        .Some(t) => t,
+        .None => fail EmitError { message: "cannot read shard: $shard" },
+    }
     let patched = patch_target_cpu(text)
     let out = std.path.join(work, "pic_shard.ll")
-    try {
-        std.sys.Fs.write(out, std.bytes.of_str(patched))?
-    } catch { _ => {
-        fail EmitError { message: "cannot write patched shard: $out" }
-    } }
+    std.sys.Fs.write(out, std.bytes.of_str(patched)) catch {
+        std.sys.IoError { .. } => fail EmitError { message: "cannot write patched shard: $out" },
+    }
     out
 }
 
-fn emit_ir(package: str, entry: str, triple: str, ir_dir: str, work: str) -> str needs { std.sys.Fs, std.sys.Process } fails { EmitError } {
-    try {
-        std.sys.Fs.make_dir_all(ir_dir)?
-    } catch { _ => {
-        fail EmitError { message: "cannot create IR directory: $ir_dir" }
-    } }
+fn emit_ir(e: Emit) -> str needs { std.sys.Fs, std.sys.Process } fails { EmitError } {
+    let ir_dir = std.path.join(e.work, "ir")
+    std.sys.Fs.make_dir_all(ir_dir) catch {
+        std.sys.IoError { .. } => fail EmitError { message: "cannot create IR directory: $ir_dir" },
+    }
     let args = Vec.new<str>()
     args.push("build")
-    args.push(entry.clone())
+    args.push(e.entry.clone())
     args.push("--emit")
     args.push("ir")
     args.push("--release")
     args.push("--target")
-    args.push(triple.clone())
+    args.push(e.triple.clone())
     args.push("-o")
-    args.push(ir_dir.clone())
-    let _ = run_checked("blood", args, package)?
-    find_shard(ir_dir, work)?
+    args.push(ir_dir)
+    let _ = run_checked("blood", args, e.package)?
+    find_shard(std.path.join(e.work, "ir"), e.work)?
 }
 
-fn compile_objects(shard_ll: str, triple: str, work: str, pic_dir: str) -> (str, str, str) needs { std.sys.Process } fails { EmitError } {
-    let shard_o = std.path.join(work, "shard.o")
-    let rt_o = std.path.join(work, "pic_rt.o")
-    let inject_o = std.path.join(work, "pic_inject.o")
-    let common = Vec.new<str>()
-    common.push("-ffunction-sections")
-    common.push("-fdata-sections")
-    common.push("-fno-stack-protector")
-    common.push("-fno-builtin")
-    common.push("-fno-asynchronous-unwind-tables")
-    common.push("-fno-unwind-tables")
-    common.push("-Wno-override-module")
-    common.push("--target=$triple")
+fn clang_base(e: Emit) -> Vec<str> {
+    let args = Vec.new<str>()
+    args.push("-ffunction-sections")
+    args.push("-fdata-sections")
+    args.push("-fno-stack-protector")
+    args.push("-fno-builtin")
+    args.push("-fno-asynchronous-unwind-tables")
+    args.push("-fno-unwind-tables")
+    args.push("-Wno-override-module")
+    args.push("--target=${e.triple}")
+    args
+}
+
+fn compile_objects(shard_ll: str, e: Emit) -> Objects needs { std.sys.Process } fails { EmitError } {
+    let shard_o = std.path.join(e.work, "shard.o")
+    let rt_o = std.path.join(e.work, "pic_rt.o")
+    let inject_o = std.path.join(e.work, "pic_inject.o")
 
     let sargs = Vec.new<str>()
     sargs.push("-c")
@@ -239,10 +238,10 @@ fn compile_objects(shard_ll: str, triple: str, work: str, pic_dir: str) -> (str,
     sargs.push("-o")
     sargs.push(shard_o.clone())
     sargs.push("-O3")
-    for a in common { sargs.push(a.clone()) }
+    for a in move clang_base(e) { sargs.push(a) }
     let _ = run_checked("clang-19", sargs, "")?
 
-    let runtime = std.path.join(std.path.join(pic_dir, "runtime"), "pic_rt.c")
+    let runtime = std.path.join(std.path.join(e.pic_dir, "runtime"), "pic_rt.c")
     let rargs = Vec.new<str>()
     rargs.push("-c")
     rargs.push(runtime)
@@ -250,10 +249,10 @@ fn compile_objects(shard_ll: str, triple: str, work: str, pic_dir: str) -> (str,
     rargs.push(rt_o.clone())
     rargs.push("-O2")
     rargs.push("-ffreestanding")
-    for a in common { rargs.push(a.clone()) }
+    for a in move clang_base(e) { rargs.push(a) }
     let _ = run_checked("clang-19", rargs, "")?
 
-    let inject_src = std.path.join(std.path.join(pic_dir, "runtime"), "pic_inject.c")
+    let inject_src = std.path.join(std.path.join(e.pic_dir, "runtime"), "pic_inject.c")
     let iargs = Vec.new<str>()
     iargs.push("-c")
     iargs.push(inject_src)
@@ -261,14 +260,14 @@ fn compile_objects(shard_ll: str, triple: str, work: str, pic_dir: str) -> (str,
     iargs.push(inject_o.clone())
     iargs.push("-O2")
     iargs.push("-ffreestanding")
-    for a in common { iargs.push(a.clone()) }
+    for a in move clang_base(e) { iargs.push(a) }
     let _ = run_checked("clang-19", iargs, "")?
-    (shard_o, rt_o, inject_o)
+    Objects { shard: shard_o, rt: rt_o, inject: inject_o }
 }
 
-fn link_linux(shard_o: str, rt_o: str, inject_o: str, work: str, pic_dir: str) -> str needs { std.sys.Process } fails { EmitError } {
-    let linker = std.path.join(std.path.join(pic_dir, "linker"), "pic.ld")
-    let elf = std.path.join(work, "payload.elf")
+fn link_linux(objs: Objects, e: Emit) -> str needs { std.sys.Process } fails { EmitError } {
+    let linker = std.path.join(std.path.join(e.pic_dir, "linker"), "pic.ld")
+    let elf = std.path.join(e.work, "payload.elf")
     let args = Vec.new<str>()
     args.push("-T")
     args.push(linker)
@@ -279,15 +278,15 @@ fn link_linux(shard_o: str, rt_o: str, inject_o: str, work: str, pic_dir: str) -
     args.push("noexecstack")
     args.push("-o")
     args.push(elf.clone())
-    args.push(shard_o.clone())
-    args.push(rt_o.clone())
-    args.push(inject_o.clone())
+    args.push(objs.shard.clone())
+    args.push(objs.rt.clone())
+    args.push(objs.inject.clone())
     let _ = run_checked("ld.lld-19", args, "")?
     elf
 }
 
-fn link_windows(shard_o: str, rt_o: str, inject_o: str, work: str) -> str needs { std.sys.Process } fails { EmitError } {
-    let pe = std.path.join(work, "payload.exe")
+fn link_windows(objs: Objects, e: Emit) -> str needs { std.sys.Process } fails { EmitError } {
+    let pe = std.path.join(e.work, "payload.exe")
     let args = Vec.new<str>()
     args.push("/nologo")
     args.push("/machine:x64")
@@ -297,26 +296,24 @@ fn link_windows(shard_o: str, rt_o: str, inject_o: str, work: str) -> str needs 
     args.push("/merge:.rdata=.text")
     args.push("/opt:ref")
     args.push("/out:$pe")
-    args.push(shard_o.clone())
-    args.push(rt_o.clone())
-    args.push(inject_o.clone())
+    args.push(objs.shard.clone())
+    args.push(objs.rt.clone())
+    args.push(objs.inject.clone())
     let _ = run_checked("lld-link-19", args, "")?
     pe
 }
 
 fn extract_elf(path: str) -> (Vec<u8>, u64) needs { std.sys.Fs } fails { EmitError } {
-    let data: Vec<u8> = try {
-        std.sys.Fs.read(path)?
-    } catch { _ => {
-        fail EmitError { message: "cannot read ELF: $path" }
-    } }
+    let data: Vec<u8> = std.sys.Fs.read(path) catch {
+        std.sys.IoError { .. } => fail EmitError { message: "cannot read ELF: $path" },
+    }
     if data.len() < 64 || data[0] != 0x7fu8 || data[1] != 69u8 || data[2] != 76u8 || data[3] != 70u8 || data[4] != 2u8 || data[5] != 1u8 {
         fail EmitError { message: "$path is not a 64-bit little-endian ELF" }
     }
-    let shoff = u64_le(data.view_of(), 0x28)
-    let shentsize = u16_le(data.view_of(), 0x3A).to_u64()
-    let shnum = u16_le(data.view_of(), 0x3C).to_u64()
-    let shstrndx = u16_le(data.view_of(), 0x3E).to_u64()
+    let shoff = c2.bytes.u64_le(data.view_of(), 0x28)
+    let shentsize = c2.bytes.u16_le(data.view_of(), 0x3A).to_u64()
+    let shnum = c2.bytes.u16_le(data.view_of(), 0x3C).to_u64()
+    let shstrndx = c2.bytes.u16_le(data.view_of(), 0x3E).to_u64()
     if shentsize != 64u64 || shnum == 0u64 {
         fail EmitError { message: "$path has an unsupported section header table" }
     }
@@ -327,14 +324,14 @@ fn extract_elf(path: str) -> (Vec<u8>, u64) needs { std.sys.Fs } fails { EmitErr
             fail EmitError { message: "$path has a truncated section header table" }
         }
         let s = Section {
-            name: "".clone(),
-            typ: u32_le(data.view_of(), off + 4),
-            flags: u64_le(data.view_of(), off + 8),
-            addr: u64_le(data.view_of(), off + 16),
-            offset: u64_le(data.view_of(), off + 24),
-            size: u64_le(data.view_of(), off + 32),
-            link: u32_le(data.view_of(), off + 40),
-            entsize: u64_le(data.view_of(), off + 56),
+            name: "",
+            typ: c2.bytes.u32_le(data.view_of(), off + 4),
+            flags: c2.bytes.u64_le(data.view_of(), off + 8),
+            addr: c2.bytes.u64_le(data.view_of(), off + 16),
+            offset: c2.bytes.u64_le(data.view_of(), off + 24),
+            size: c2.bytes.u64_le(data.view_of(), off + 32),
+            link: c2.bytes.u32_le(data.view_of(), off + 40),
+            entsize: c2.bytes.u64_le(data.view_of(), off + 56),
         }
         sections.push(s)
     }
@@ -345,7 +342,7 @@ fn extract_elf(path: str) -> (Vec<u8>, u64) needs { std.sys.Fs } fails { EmitErr
     let shstr_size = sections[shstrndx].size
     let shstr_end = shstr_off + shstr_size
     for i in 0..sections.len() {
-        let noff = u32_le(data.view_of(), shoff + i * shentsize).to_u64()
+        let noff = c2.bytes.u32_le(data.view_of(), shoff + i * shentsize).to_u64()
         let name = cstr_at(data.view_of(), shstr_off + noff, shstr_end)
         sections[i].name = name.clone()
         if sections[i].typ == 4u32 || sections[i].typ == 9u32 || name.starts_with(".rel") {
@@ -383,9 +380,9 @@ fn extract_elf(path: str) -> (Vec<u8>, u64) needs { std.sys.Fs } fails { EmitErr
         let entsize = if symtab.entsize > 0u64 { symtab.entsize } else { 24u64 }
         let off = symtab.offset
         while off + entsize <= symtab.offset + symtab.size && off + 24 <= data.len() {
-            let st_name = u32_le(data.view_of(), off).to_u64()
-            let st_shndx = u16_le(data.view_of(), off + 6)
-            let st_value = u64_le(data.view_of(), off + 8)
+            let st_name = c2.bytes.u32_le(data.view_of(), off).to_u64()
+            let st_shndx = c2.bytes.u16_le(data.view_of(), off + 6)
+            let st_value = c2.bytes.u64_le(data.view_of(), off + 8)
             let name = cstr_at(data.view_of(), strtab.offset + st_name, str_end)
             if st_shndx == 0u16 && name.len() > 0 {
                 fail EmitError { message: "linked ELF has undefined symbol: $name" }
@@ -417,26 +414,24 @@ fn extract_elf(path: str) -> (Vec<u8>, u64) needs { std.sys.Fs } fails { EmitErr
 }
 
 fn extract_pe(path: str) -> (Vec<u8>, u64) needs { std.sys.Fs } fails { EmitError } {
-    let data: Vec<u8> = try {
-        std.sys.Fs.read(path)?
-    } catch { _ => {
-        fail EmitError { message: "cannot read PE: $path" }
-    } }
+    let data: Vec<u8> = std.sys.Fs.read(path) catch {
+        std.sys.IoError { .. } => fail EmitError { message: "cannot read PE: $path" },
+    }
     if data.len() < 0x40 || data[0] != 77u8 || data[1] != 90u8 {
         fail EmitError { message: "$path is not a PE image" }
     }
-    let pe_off = u32_le(data.view_of(), 0x3C).to_u64()
+    let pe_off = c2.bytes.u32_le(data.view_of(), 0x3C).to_u64()
     if pe_off + 24 > data.len() || data[pe_off] != 80u8 || data[pe_off + 1] != 69u8 || data[pe_off + 2] != 0u8 || data[pe_off + 3] != 0u8 {
         fail EmitError { message: "$path has no PE signature" }
     }
     let coff = pe_off + 4u64
-    let nsections = u16_le(data.view_of(), coff + 2).to_u64()
-    let opt_size = u16_le(data.view_of(), coff + 16).to_u64()
+    let nsections = c2.bytes.u16_le(data.view_of(), coff + 2).to_u64()
+    let opt_size = c2.bytes.u16_le(data.view_of(), coff + 16).to_u64()
     let opt = coff + 20u64
-    if opt + 20 > data.len() || u16_le(data.view_of(), opt) != 0x20Bu16 {
+    if opt + 20 > data.len() || c2.bytes.u16_le(data.view_of(), opt) != 0x20Bu16 {
         fail EmitError { message: "$path is not a PE32+ image" }
     }
-    let entry_rva = u32_le(data.view_of(), opt + 16).to_u64()
+    let entry_rva = c2.bytes.u32_le(data.view_of(), opt + 16).to_u64()
     let sections_off = opt + opt_size
     let sections = Vec.new<PeSection>()
     for i in 0..nsections {
@@ -447,10 +442,10 @@ fn extract_pe(path: str) -> (Vec<u8>, u64) needs { std.sys.Fs } fails { EmitErro
         let name = cstr_at(data.view_of(), off, off + 8)
         let s = PeSection {
             name: name.clone(),
-            vsize: u32_le(data.view_of(), off + 8).to_u64(),
-            vaddr: u32_le(data.view_of(), off + 12).to_u64(),
-            rawsize: u32_le(data.view_of(), off + 16).to_u64(),
-            rawptr: u32_le(data.view_of(), off + 20).to_u64(),
+            vsize: c2.bytes.u32_le(data.view_of(), off + 8).to_u64(),
+            vaddr: c2.bytes.u32_le(data.view_of(), off + 12).to_u64(),
+            rawsize: c2.bytes.u32_le(data.view_of(), off + 16).to_u64(),
+            rawptr: c2.bytes.u32_le(data.view_of(), off + 20).to_u64(),
         }
         sections.push(s)
     }
@@ -487,22 +482,21 @@ fn extract_pe(path: str) -> (Vec<u8>, u64) needs { std.sys.Fs } fails { EmitErro
 }
 
 fn ensure_parent(path: str) needs { std.sys.Fs } fails { EmitError } {
-    let parent_opt: Option<str> = try { .Some(std.path.parent(path)?) } catch { _ => .None }
-    match parent_opt {
-        .Some(p) => {
-            if p.len() > 0 {
-                try {
-                    std.sys.Fs.make_dir_all(p)?
-                } catch { _ => {
-                    fail EmitError { message: "cannot create output directory: $p" }
-                } }
+    let parent_opt: Option<str> = try {
+        .Some(std.path.parent(path)?)
+    } catch {
+        std.NotFound { .. } => .None,
+    }
+    if parent_opt is .Some(p) {
+        if p.len() > 0 {
+            std.sys.Fs.make_dir_all(p) catch {
+                std.sys.IoError { .. } => fail EmitError { message: "cannot create output directory: $p" },
             }
-        },
-        .None => { },
+        }
     }
 }
 
-fn remove_tree(path: str) needs { std.sys.Process } {
+fn remove_tree(path: str) -> bool needs { std.sys.Process } {
     let cmd = if std.os.windows() { std.sys.command("cmd.exe") } else { std.sys.command("rm") }
     if std.os.windows() {
         std.sys.arg(mut cmd, "/C")
@@ -514,80 +508,94 @@ fn remove_tree(path: str) needs { std.sys.Process } {
         std.sys.arg(mut cmd, "-rf")
         std.sys.arg(mut cmd, path)
     }
-    let _ = std.sys.Process.run_status(cmd) catch { _ => return }
+    let ok = std.sys.Process.run_status(cmd) catch { std.sys.IoError { .. } => return false }
+    let _ = ok
+    true
 }
 
-fn emit(package: str, target: str, out: str, manifest: str, work_arg: str, pic_dir: str) -> (u64, str, str, u64) needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { EmitError } {
-    let triple = if target == "linux" {
-        "x86_64-unknown-linux-musl".clone()
-    } else if target == "windows" {
-        "x86_64-pc-windows-msvc".clone()
-    } else {
-        fail EmitError { message: "unsupported target: $target" }
+fn triple_for(target: str) -> str fails { EmitError } {
+    match target {
+        "linux" => "x86_64-unknown-linux-musl",
+        "windows" => "x86_64-pc-windows-msvc",
+        _ => fail EmitError { message: "unsupported target: $target" },
     }
-    let entry = package_entry(package)?
+}
+
+fn emit(req: EmitRequest) -> (u64, str, str, u64) needs { std.sys.Fs, std.sys.Process } fails { EmitError } {
+    let triple = triple_for(req.target)?
+    let entry = package_entry(req.package)?
     let pid = std.sys.Process.pid()
-    let temp = work_arg.len() == 0
-    let work = if temp { "/tmp/draccula-pic-$pid".clone() } else { work_arg.clone() }
-    try {
-        std.sys.Fs.make_dir_all(work)?
-    } catch { _ => {
-        fail EmitError { message: "cannot create work directory: $work" }
-    } }
-    let ir_dir = std.path.join(work, "ir")
-    let shard = emit_ir(package, entry, triple, ir_dir, work)?
-    let (shard_o, rt_o, inject_o) = compile_objects(shard, triple, work, pic_dir)?
-    let blob_and_entry: (Vec<u8>, u64) = if target == "linux" {
-        let artifact = link_linux(shard_o, rt_o, inject_o, work, pic_dir)?
+    let temp = req.work_arg.len() == 0
+    let work = if temp { "/tmp/draccula-pic-$pid" } else { req.work_arg.clone() }
+    std.sys.Fs.make_dir_all(work) catch {
+        std.sys.IoError { .. } => fail EmitError { message: "cannot create work directory: $work" },
+    }
+    let e = Emit {
+        package: req.package.clone(),
+        entry: entry.clone(),
+        target: req.target.clone(),
+        triple: triple.clone(),
+        out: req.out.clone(),
+        manifest: req.manifest.clone(),
+        work: work.clone(),
+        pic_dir: req.pic_dir.clone(),
+    }
+    let shard = emit_ir(e)?
+    let objs = compile_objects(shard, e)?
+    let blob_and_entry: (Vec<u8>, u64) = if req.target == "linux" {
+        let artifact = link_linux(objs, e)?
         extract_elf(artifact)?
     } else {
-        let artifact = link_windows(shard_o, rt_o, inject_o, work)?
+        let artifact = link_windows(objs, e)?
         extract_pe(artifact)?
     }
     let blob = blob_and_entry.0
     let entry_offset = blob_and_entry.1
-    ensure_parent(out)?
-    try {
-        std.sys.Fs.write(out, blob)?
-    } catch { _ => {
-        fail EmitError { message: "cannot write output: $out" }
-    } }
-    let digest = std.enc.hex_str(std.crypto.sha256(blob.view_of()))
-    let manifest_json = "{\n  \"schema\": \"$MANIFEST_SCHEMA\",\n  \"abi_version\": $ABI_VERSION,\n  \"target\": \"$triple\",\n  \"platform\": \"$target\",\n  \"symbol\": \"$SYMBOL\",\n  \"entry_offset\": $entry_offset,\n  \"size\": ${blob.len()},\n  \"sha256\": \"$digest\"\n}\n"
-    if manifest.len() > 0 {
-        ensure_parent(manifest)?
-        try {
-            std.sys.write_text(manifest, manifest_json)?
-        } catch { _ => {
-            fail EmitError { message: "cannot write manifest: $manifest" }
-        } }
+    ensure_parent(e.out)?
+    std.sys.Fs.write(e.out, blob) catch {
+        std.sys.IoError { .. } => fail EmitError { message: "cannot write output: ${e.out}" },
     }
-    if temp { remove_tree(work) }
+    let digest = std.enc.hex_str(std.crypto.sha256(blob.view_of()))
+    let manifest_json = "{\n  \"schema\": \"$MANIFEST_SCHEMA\",\n  \"abi_version\": $ABI_VERSION,\n  \"target\": \"$triple\",\n  \"platform\": \"${e.target}\",\n  \"symbol\": \"$SYMBOL\",\n  \"entry_offset\": $entry_offset,\n  \"size\": ${blob.len()},\n  \"sha256\": \"$digest\"\n}\n"
+    if e.manifest.len() > 0 {
+        ensure_parent(e.manifest)?
+        std.sys.write_text(e.manifest, manifest_json) catch {
+            std.sys.IoError { .. } => fail EmitError { message: "cannot write manifest: ${e.manifest}" },
+        }
+    }
+    if temp { let _ = remove_tree(work) }
     (blob.len(), digest, triple, entry_offset)
+}
+
+fn say(text: str) -> bool needs { std.sys.Stdio } {
+    let ok = std.sys.Stdio.write_out(std.bytes.of_str(text)) catch { std.sys.IoError { .. } => return false }
+    let _ = ok
+    true
 }
 
 pub fn main() -> u8 {
     provide { std.sys.Host } {
         let args = std.os.args()
-        let package = arg_value(args, "--package", "")
-        let target = arg_value(args, "--target", "")
-        let out = arg_value(args, "--out", "")
-        let manifest = arg_value(args, "--manifest", "")
-        let work_dir = arg_value(args, "--work-dir", "")
-        let pic_dir = arg_value(args, "--pic-dir", "pic")
+        let package = c2.cli.value(args, "--package", "")
+        let target = c2.cli.value(args, "--target", "")
+        let out = c2.cli.value(args, "--out", "")
+        let manifest = c2.cli.value(args, "--manifest", "")
+        let work_dir = c2.cli.value(args, "--work-dir", "")
+        let pic_dir = c2.cli.value(args, "--pic-dir", "pic")
         if package.len() == 0 || target.len() == 0 || out.len() == 0 {
-            let _ = std.sys.Stdio.write_out("usage: pic-emit --package DIR --target linux|windows --out FILE [--manifest FILE] [--work-dir DIR] [--pic-dir DIR]\n") catch { _ => () }
+            let _ = say("usage: pic-emit --package DIR --target linux|windows --out FILE [--manifest FILE] [--work-dir DIR] [--pic-dir DIR]\n")
             return 2u8
         }
+        let req = EmitRequest { package, target, out, manifest, work_arg: work_dir, pic_dir }
         let result: Option<(u64, str, str, u64)> = try {
-            .Some(emit(package, target, out, manifest, work_dir, pic_dir)?)
+            .Some(emit(req)?)
         } catch { err => {
-            let _ = std.sys.Stdio.write_out("pic-emit: error: ${err.message}\n") catch { _ => () }
+            let _ = say("pic-emit: error: ${err.message}\n")
             .None
         } }
         match result {
             .Some(info) => {
-                let _ = std.sys.Stdio.write_out("wrote $out (${info.0} bytes, sha256 ${info.1}, entry offset ${info.3}, target ${info.2})\n") catch { _ => () }
+                let _ = say("wrote ${req.out} (${info.0} bytes, sha256 ${info.1}, entry offset ${info.3}, target ${info.2})\n")
                 0u8
             },
             .None => 1u8,

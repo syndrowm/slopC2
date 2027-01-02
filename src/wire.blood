@@ -35,21 +35,22 @@ pub fn random_nonce() -> [u8; 12] needs { std.sys.Random } fails { std.os.Errno 
     n
 }
 
+pub fn random_u64() -> u64 needs { std.sys.Random } fails { std.os.Errno } {
+    let r = std.sys.Random.bytes(8)?
+    c2.bytes.u64_le(r.view_of(), 0)
+}
+
 pub fn pack(psk: str, session_id: u64, plain: [u8]) -> Vec<u8> needs { std.sys.Random } fails { std.os.Errno } {
     let key = derive_key(psk, session_id)
     let nonce = random_nonce()?
-    let aad: [u8; 8] = [0u8; 8]
-    for i in 0..8 {
-        aad[i] = ((session_id >> (i * 8)) & 0xFF).to_u8()
-    }
     let out = std.bytes.Bytes.with_capacity(HEADER_LEN + plain.len() + TAG_LEN)
     out.push_u64_le(session_id)
     for i in 0..12 {
         out.push_byte(nonce[i])
     }
     let sealed = std.bytes.Bytes.with_capacity(plain.len() + TAG_LEN)
-    std.crypto.chacha20_poly1305_seal(key, nonce, aad, plain, mut sealed) catch {
-        _ => { return out.into_vec() }
+    std.crypto.chacha20_poly1305_seal(key, nonce, out.view_of()[0..8], plain, mut sealed) catch {
+        std.crypto.AeadSealError.InputTooLong => return out.into_vec(),
     }
     out.push_bytes(sealed.view_of())
     out.into_vec()
@@ -59,23 +60,17 @@ pub fn unpack(psk: str, packet: [u8]) -> Option<(u64, Vec<u8>)> {
     if packet.len() < HEADER_LEN + TAG_LEN {
         return .None
     }
-    let sid: u64 = 0
-    for i in 0..8 {
-        sid = sid | (packet[i].to_u64() << (i * 8))
-    }
+    let sid = c2.bytes.u64_le(packet, 0)
     let nonce: [u8; 12] = [0u8; 12]
     for i in 0..12 {
         nonce[i] = packet[8 + i]
     }
-    let aad: [u8; 8] = [0u8; 8]
-    for i in 0..8 {
-        aad[i] = packet[i]
-    }
     let key = derive_key(psk, sid)
     let body = packet[HEADER_LEN..]
     let opened = std.bytes.Bytes.with_capacity(body.len())
-    std.crypto.chacha20_poly1305_open(key, nonce, aad, body, mut opened) catch {
-        _ => { return .None }
+    std.crypto.chacha20_poly1305_open(key, nonce, packet[0..8], body, mut opened) catch {
+        std.crypto.AeadOpenError.BadTag => return .None,
+        std.crypto.AeadOpenError.InputTooLong => return .None,
     }
     .Some((sid, opened.into_vec()))
 }

@@ -1,0 +1,7 @@
+// Small helpers for fallible Vec operations.
+namespace c2.vec
+
+pub fn take<T: ?Discard>(mut v: Vec<T>, i: u64) -> Option<T> {
+    let x = v.remove(i) catch { std.NotFound { .. } => return .None }
+    .Some(x)
+}

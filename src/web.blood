@@ -24,93 +24,84 @@ pub fn find_header_end(raw: [u8]) -> Option<u64> {
 pub fn header_value(headers: str, name_lower: str) -> Option<str> {
     for line in headers.lines() {
         let l = line.trim()
-        let p: Option<std.text.Pair> = try { .Some(l.split_once(":")?) } catch { _ => .None }
-        if p is .Some(kv) {
-            if std.text.eq_ignore_ascii_case(kv.before.trim(), name_lower) {
-                return .Some(kv.after.trim().clone())
-            }
+        let kv = l.split_once(":") catch { std.NotFound { .. } => continue }
+        if std.text.eq_ignore_ascii_case(kv.before.trim(), name_lower) {
+            return .Some(kv.after.trim().clone())
         }
     }
     .None
 }
 
 pub fn content_length(raw: [u8], header_end: u64) -> u64 {
-    let hs = raw[0..header_end].to_vec().to_str() catch { _ => "" }
+    let hs = raw[0..header_end].to_vec().to_str() catch { std.Malformed { .. } => return 0u64 }
     let v = header_value(hs, "content-length")
     match v {
-        .Some(s) => {
-            let n = std.num.parse_u64(s) catch { _ => { return 0u64 } }
-            n
+        .Some(s) => std.num.parse_u64(s) catch {
+            std.Malformed { .. } => return 0u64,
+            std.Overflow { .. } => return 0u64,
         },
         .None => 0u64,
     }
 }
 
 pub fn request_complete(raw: [u8]) -> bool {
-    let he_opt = find_header_end(raw)
-    match he_opt {
-        .Some(he) => {
-            let cl = content_length(raw, he)
-            raw.len() >= he + 4 + cl
-        },
+    match find_header_end(raw) {
+        .Some(he) => raw.len() >= he + 4 + content_length(raw, he),
         .None => false,
     }
 }
 
 pub fn parse_request(raw: [u8]) -> Option<Request> {
-    let he_opt = find_header_end(raw)
-    match he_opt {
-        .Some(he) => {
-            let hs = raw[0..he].to_vec().to_str() catch { _ => { return .None } }
-            let cl = content_length(raw, he)
-            if raw.len() < he + 4 + cl { return .None }
-            let first = hs.lines()
-            if first.len() == 0 { return .None }
-            let parts = first[0].split(" ")
-            if parts.len() < 2 { return .None }
-            let method = parts[0].clone()
-            let target = parts[1].clone()
-            let path_q: std.text.Pair = try { target.split_once("?")? } catch { _ => std.text.Pair { before: target.clone(), after: "".clone() } }
-            let body = raw[he + 4..he + 4 + cl].to_vec()
-            .Some(Request { method, path: path_q.before.clone(), query: path_q.after.clone(), body })
-        },
-        .None => .None,
+    let he = match find_header_end(raw) {
+        .Some(off) => off,
+        .None => return .None,
     }
+    let hs = raw[0..he].to_vec().to_str() catch { std.Malformed { .. } => return .None }
+    let cl = content_length(raw, he)
+    if raw.len() < he + 4 + cl { return .None }
+    let lines = hs.lines()
+    if lines.len() == 0 { return .None }
+    let parts = lines[0].split(" ")
+    if parts.len() < 2 { return .None }
+    let method = parts[0].clone()
+    let target = parts[1].clone()
+    let path_q = target.split_once("?") catch {
+        std.NotFound { .. } => std.text.Pair { before: target.clone(), after: "" },
+    }
+    let body = raw[he + 4..he + 4 + cl].to_vec()
+    .Some(Request { method, path: path_q.before.clone(), query: path_q.after.clone(), body })
 }
 
 pub fn query_param(query: str, key: str) -> Option<str> {
     if query.len() == 0 { return .None }
     for part in query.split("&") {
-        let kv: Option<std.text.Pair> = try { .Some(part.split_once("=")?) } catch { _ => .None }
-        if kv is .Some(p) {
-            if p.before == key { return .Some(p.after.clone()) }
-        }
+        let p = part.split_once("=") catch { std.NotFound { .. } => continue }
+        if p.before == key { return .Some(p.after.clone()) }
     }
     .None
 }
 
 pub fn json_escape(s: str) -> str {
-    let b = std.bytes.Bytes.with_capacity(s.len() + 16)
+    let b = std.text.Builder.new()
+    let start: u64 = 0
     for i in 0..s.len() {
         let c = s.byte(i)
-        if c == '"' {
-            b.push_str("\\\"")
-        } else if c == '\\' {
-            b.push_str("\\\\")
-        } else if c == '\n' {
-            b.push_str("\\n")
-        } else if c == '\r' {
-            b.push_str("\\r")
-        } else if c == '\t' {
-            b.push_str("\\t")
-        } else if c < 32u8 {
-            b.push_str("\\u00")
-            b.push_str(std.enc.hex_str([c]))
-        } else {
-            b.push_byte(c)
+        let esc = match c {
+            '"' => "\\\"",
+            '\\' => "\\\\",
+            '\n' => "\\n",
+            '\r' => "\\r",
+            '\t' => "\\t",
+            _ => if c < 32u8 { "\\u00" } else { "" },
         }
+        if esc.len() == 0 { continue }
+        if i > start { b.push_str_range(s, start, i - start) }
+        b.push_str(esc)
+        if c < 32u8 && esc.len() == 4u64 { b.push_str(std.enc.hex_str([c])) }
+        start = i + 1
     }
-    b.to_str() catch { _ => "" }
+    if s.len() > start { b.push_str_range(s, start, s.len() - start) }
+    b.finish()
 }
 
 pub fn json_str(s: str) -> str {

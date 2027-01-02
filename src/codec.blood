@@ -1,0 +1,21 @@
+// Text encodings used by the operator line protocol and the web API.
+namespace c2.codec
+
+pub fn b64_encode(data: [u8]) -> str {
+    std.enc.base64_str(data, std.enc.Base64.Standard)
+}
+
+pub fn b64_decode(s: str) -> Vec<u8> {
+    if s.len() == 0 || s == "-" {
+        return Vec.new<u8>()
+    }
+    let bs = std.bytes.of_str(s)
+    std.enc.base64_decode_vec(bs.view_of(), std.enc.Base64.Standard) catch {
+        std.Malformed { .. } => Vec.new<u8>(),
+    }
+}
+
+pub fn utf8(data: [u8]) -> Option<str> {
+    let s = std.bytes.to_str(data) catch { std.Malformed { .. } => return .None }
+    .Some(s)
+}

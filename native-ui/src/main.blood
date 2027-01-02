@@ -36,6 +36,26 @@ pub struct ResultResp {
     pub output_b64: str,
 }
 
+struct HttpRequest {
+    method: str,
+    path: str,
+    body: str,
+}
+
+struct TaskSpec {
+    op: str,
+    arg1: str,
+    arg2: str,
+    label: str,
+}
+
+struct TaskRequest {
+    beacon: str,
+    op: str,
+    arg1: str,
+    arg2: str,
+}
+
 struct State {
     server: str,
     user: str,
@@ -78,24 +98,26 @@ enum Msg {
 }
 
 fn json_escape(s: str) -> str {
-    let b = std.bytes.Bytes.with_capacity(s.len() + 16)
+    let b = std.text.Builder.new()
+    let start: u64 = 0
     for i in 0..s.len() {
         let c = s.byte(i)
-        if c == '"' {
-            b.push_str("\\\"")
-        } else if c == '\\' {
-            b.push_str("\\\\")
-        } else if c == '\n' {
-            b.push_str("\\n")
-        } else if c == '\r' {
-            b.push_str("\\r")
-        } else if c == '\t' {
-            b.push_str("\\t")
-        } else {
-            b.push_byte(c)
+        let esc = match c {
+            '"' => "\\\"",
+            '\\' => "\\\\",
+            '\n' => "\\n",
+            '\r' => "\\r",
+            '\t' => "\\t",
+            _ => if c < 32u8 { "\\u00" } else { "" },
         }
+        if esc.len() == 0 { continue }
+        if i > start { b.push_str_range(s, start, i - start) }
+        b.push_str(esc)
+        if c < 32u8 && esc.len() == 4u64 { b.push_str(std.enc.hex_str([c])) }
+        start = i + 1
     }
-    b.to_str() catch { _ => "" }
+    if s.len() > start { b.push_str_range(s, start, s.len() - start) }
+    b.finish()
 }
 
 fn b64enc(data: [u8]) -> str {
@@ -105,24 +127,40 @@ fn b64enc(data: [u8]) -> str {
 fn b64dec(s: str) -> Vec<u8> {
     if s.len() == 0 || s == "-" { return Vec.new<u8>() }
     let bs = std.bytes.of_str(s)
-    std.enc.base64_decode_vec(bs.view_of(), std.enc.Base64.Standard) catch { _ => Vec.new<u8>() }
+    std.enc.base64_decode_vec(bs.view_of(), std.enc.Base64.Standard) catch {
+        std.Malformed { .. } => Vec.new<u8>(),
+    }
 }
 
 fn b64dec_text(s: str) -> str {
     let bytes = b64dec(s)
-    std.text.from_utf8(bytes) catch { _ => "" }
+    let text: Option<str> = try {
+        .Some(std.text.from_utf8(bytes)?)
+    } catch {
+        std.Malformed { .. } => .None,
+    }
+    text ?? ""
 }
 
 fn net_send(raw: i32, data: [u8]) -> bool needs { std.sys.Net, std.os.Libc } {
     let fd = std.os.from_raw(raw)
-    let res: bool = try { std.sys.Net.send(fd, data)?; true } catch { _ => false }
+    let res: bool = try {
+        std.sys.Net.send(fd, data)?
+        true
+    } catch {
+        std.sys.IoError { .. } => false,
+    }
     let _ = std.os.into_raw(move fd)
     res
 }
 
 fn net_recv(raw: i32, mut buf: std.bytes.Bytes) -> bool needs { std.sys.Net, std.os.Libc } {
     let fd = std.os.from_raw(raw)
-    let res: Option<u64> = try { .Some(std.sys.Net.recv_upto(fd, mut buf, 65536)?) } catch { _ => .None }
+    let res: Option<u64> = try {
+        .Some(std.sys.Net.recv_upto(fd, mut buf, 65536)?)
+    } catch {
+        std.sys.IoError { .. } => .None,
+    }
     let _ = std.os.into_raw(move fd)
     match res {
         .Some(n) => n > 0,
@@ -135,12 +173,19 @@ fn close_raw(raw: i32) needs { std.sys.Net, std.os.Libc } {
     std.sys.Net.close_quiet(move fd)
 }
 
-fn http_call(server: str, method: str, path: str, body: str) -> Option<str> needs { std.sys.Net, std.os.Libc } {
-    let addr = std.sys.SocketAddr.parse(server) catch { _ => { return .None } }
-    let fd = std.sys.Net.connect(addr, .Some(std.os.Timespec { sec: 3, nsec: 0 })) catch { _ => { return .None } }
+fn decode_json<T: std.Json>(text: str) -> Option<T> {
+    let value = std.json.decode<T>(text) catch { std.json.Bad { .. } => return .None }
+    .Some(value)
+}
+
+fn http_call(server: str, req: HttpRequest) -> Option<str> needs { std.sys.Net, std.os.Libc } {
+    let addr = std.sys.SocketAddr.parse(server) catch { std.Malformed { .. } => return .None }
+    let fd = std.sys.Net.connect(addr, .Some(std.os.Timespec { sec: 3, nsec: 0 })) catch {
+        std.sys.IoError { .. } => return .None,
+    }
     let raw = std.os.into_raw(move fd)
-    let req = "$method $path HTTP/1.1\r\nHost: $server\r\nContent-Type: application/json\r\nContent-Length: ${body.len()}\r\nConnection: close\r\n\r\n$body"
-    let rb = std.bytes.of_str(req)
+    let wire = "${req.method} ${req.path} HTTP/1.1\r\nHost: $server\r\nContent-Type: application/json\r\nContent-Length: ${req.body.len()}\r\nConnection: close\r\n\r\n${req.body}"
+    let rb = std.bytes.of_str(wire)
     let ok = net_send(raw, rb.view_of())
     let buf = std.bytes.Bytes.with_capacity(16384)
     if ok {
@@ -155,76 +200,65 @@ fn http_call(server: str, method: str, path: str, body: str) -> Option<str> need
     let he = std.bytes.find(rawv, 0, rawv.len(), sep.view_of())
     if he >= rawv.len() { return .None }
     let body_bytes = rawv[he + 4..rawv.len()].to_vec()
-    let out: Option<str> = try { .Some(std.text.from_utf8(body_bytes)?) } catch { _ => .None }
+    let out: Option<str> = try {
+        .Some(std.text.from_utf8(body_bytes)?)
+    } catch {
+        std.Malformed { .. } => .None,
+    }
     out
 }
 
 fn login(server: str, user: str, pass: str) -> Option<str> needs { std.sys.Net, std.os.Libc } {
     let body = "{\"user\":\"${json_escape(user)}\",\"pass\":\"${json_escape(pass)}\"}"
-    let resp = http_call(server, "POST", "/api/login", body)
+    let resp = http_call(server, HttpRequest { method: "POST", path: "/api/login", body })
     match resp {
-        .Some(s) => {
-            let r_opt: Option<LoginResp> = try { .Some(std.json.decode<LoginResp>(s)?) } catch { _ => .None }
-            match r_opt {
-                .Some(r) => .Some(r.token.clone()),
-                .None => .None,
-            }
+        .Some(s) => match decode_json<LoginResp>(s) {
+            .Some(r) => .Some(r.token.clone()),
+            .None => .None,
         },
         .None => .None,
     }
 }
 
 fn fetch_beacons(server: str, token: str) -> Vec<Beacon> needs { std.sys.Net, std.os.Libc } {
-    let resp = http_call(server, "GET", "/api/beacons?token=$token", "")
+    let resp = http_call(server, HttpRequest { method: "GET", path: "/api/beacons?token=$token", body: "" })
     match resp {
-        .Some(s) => {
-            let r_opt: Option<BeaconsResp> = try { .Some(std.json.decode<BeaconsResp>(s)?) } catch { _ => .None }
-            match r_opt {
-                .Some(r) => r.beacons,
-                .None => Vec.new<Beacon>(),
-            }
+        .Some(s) => match decode_json<BeaconsResp>(s) {
+            .Some(r) => r.beacons,
+            .None => Vec.new<Beacon>(),
         },
         .None => Vec.new<Beacon>(),
     }
 }
 
 fn fetch_events(server: str, token: str) -> Vec<str> needs { std.sys.Net, std.os.Libc } {
-    let resp = http_call(server, "GET", "/api/events?token=$token", "")
+    let resp = http_call(server, HttpRequest { method: "GET", path: "/api/events?token=$token", body: "" })
     match resp {
-        .Some(s) => {
-            let r_opt: Option<EventsResp> = try { .Some(std.json.decode<EventsResp>(s)?) } catch { _ => .None }
-            match r_opt {
-                .Some(r) => r.events,
-                .None => Vec.new<str>(),
-            }
+        .Some(s) => match decode_json<EventsResp>(s) {
+            .Some(r) => r.events,
+            .None => Vec.new<str>(),
         },
         .None => Vec.new<str>(),
     }
 }
 
-fn submit_task(server: str, token: str, beacon: str, op: str, arg1: str, arg2: str) -> Option<str> needs { std.sys.Net, std.os.Libc } {
-    let a1 = b64enc(std.bytes.of_str(arg1).view_of())
-    let body = "{\"token\":\"$token\",\"beacon\":\"$beacon\",\"op\":\"$op\",\"arg1\":\"$a1\",\"arg2\":\"$arg2\"}"
-    let resp = http_call(server, "POST", "/api/task", body)
+fn submit_task(server: str, token: str, req: TaskRequest) -> Option<str> needs { std.sys.Net, std.os.Libc } {
+    let a1 = b64enc(std.bytes.of_str(req.arg1).view_of())
+    let body = "{\"token\":\"$token\",\"beacon\":\"${req.beacon}\",\"op\":\"${req.op}\",\"arg1\":\"$a1\",\"arg2\":\"${req.arg2}\"}"
+    let resp = http_call(server, HttpRequest { method: "POST", path: "/api/task", body })
     match resp {
-        .Some(s) => {
-            let r_opt: Option<TaskResp> = try { .Some(std.json.decode<TaskResp>(s)?) } catch { _ => .None }
-            match r_opt {
-                .Some(r) => .Some(r.task_id.clone()),
-                .None => .None,
-            }
+        .Some(s) => match decode_json<TaskResp>(s) {
+            .Some(r) => .Some(r.task_id.clone()),
+            .None => .None,
         },
         .None => .None,
     }
 }
 
 fn poll_result(server: str, token: str, tid: str) -> Option<ResultResp> needs { std.sys.Net, std.os.Libc } {
-    let resp = http_call(server, "GET", "/api/result?token=$token&id=$tid", "")
+    let resp = http_call(server, HttpRequest { method: "GET", path: "/api/result?token=$token&id=$tid", body: "" })
     match resp {
-        .Some(s) => {
-            let r_opt: Option<ResultResp> = try { .Some(std.json.decode<ResultResp>(s)?) } catch { _ => .None }
-            r_opt
-        },
+        .Some(s) => decode_json<ResultResp>(s),
         .None => .None,
     }
 }
@@ -233,29 +267,30 @@ fn push_console(mut console: Vec<str>, text: str) {
     for line in text.split("\n") {
         console.push(line.clone())
     }
-    while console.len() > 400 {
-        let _r: Option<str> = try { .Some(console.remove(0)?) } catch { _ => .None }
+    if console.len() > 400 {
+        console = console.slice(console.len() - 400, console.len())
     }
 }
 
-fn start_task(mut s: State, op: str, arg1: str, arg2: str, label: str, mut cmds: ui.Cmds<Msg>) needs { std.sys.Net, std.os.Libc } {
+fn start_task(mut s: State, spec: TaskSpec, mut cmds: ui.Cmds<Msg>) needs { std.sys.Net, std.os.Libc } {
     if !s.has_sel || s.selected >= s.beacons.len() {
-        s.status = "select a beacon first".clone()
+        s.status = "select a beacon first"
         return
     }
     let bid = s.beacons[s.selected].id.clone()
-    let tid_opt = submit_task(s.server, s.token, bid, op, arg1, arg2)
+    let req = TaskRequest { beacon: bid, op: spec.op.clone(), arg1: spec.arg1.clone(), arg2: spec.arg2.clone() }
+    let tid_opt = submit_task(s.server, s.token, req)
     match tid_opt {
         .Some(tid) => {
             s.pending_tid = tid.clone()
-            s.pending_label = label.clone()
-            s.status = "task #$tid running ($label)".clone()
-            push_console(mut s.console, "[task #$tid] $label")
+            s.pending_label = spec.label.clone()
+            s.status = "task #$tid running (${spec.label})"
+            push_console(mut s.console, "[task #$tid] ${spec.label}")
             cmds.after(std.time.millis(250i64), .PollResult)
         },
         .None => {
-            s.status = "task failed to queue".clone()
-            push_console(mut s.console, "[error] failed to queue $label")
+            s.status = "task failed to queue"
+            push_console(mut s.console, "[error] failed to queue ${spec.label}")
         },
     }
 }
@@ -273,7 +308,6 @@ fn do_refresh(mut s: State) needs { std.sys.Net, std.os.Libc } {
 }
 
 fn draw(s: State, mut v: ui.View<Msg>) {
-    let t = ui.Theme.dark()
     let accent = ui.Color.srgb(255u8, 77u8, 77u8, 1.0)
     let green = ui.Color.srgb(56u8, 211u8, 159u8, 1.0)
     let amber = ui.Color.srgb(245u8, 185u8, 66u8, 1.0)
@@ -470,9 +504,9 @@ fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.Net, 
                             push_console(mut s.console, "┌─ result #${s.pending_tid} · status ${r.status} · ${out.len()} B")
                             push_console(mut s.console, out)
                             push_console(mut s.console, "└─")
-                            s.status = "task #${s.pending_tid} done (status ${r.status})".clone()
-                            s.pending_tid = "".clone()
-                            s.pending_label = "".clone()
+                            s.status = "task #${s.pending_tid} done (status ${r.status})"
+                            s.pending_tid = ""
+                            s.pending_label = ""
                             do_refresh(mut s)
                         } else {
                             cmds.after(std.time.millis(300i64), .PollResult)
@@ -499,28 +533,32 @@ fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.Net, 
         .RunExec => {
             let cmd = s.cmd.clone()
             if cmd.len() > 0 {
-                s.cmd = "".clone()
-                start_task(mut s, "exec", cmd.clone(), "", cmd, mut cmds)
+                s.cmd = ""
+                let label = cmd.clone()
+                start_task(mut s, TaskSpec { op: "exec", arg1: cmd, arg2: "", label }, mut cmds)
             }
         },
-        .Sysinfo => { start_task(mut s, "sysinfo", "", "", "sysinfo", mut cmds) },
-        .Ps => { start_task(mut s, "ps", "", "", "ps", mut cmds) },
-        .Netstat => { start_task(mut s, "netstat", "", "", "netstat", mut cmds) },
-        .Env => { start_task(mut s, "env", "", "", "env", mut cmds) },
-        .Persist => { start_task(mut s, "persist", "", "", "persist", mut cmds) },
-        .ExitBeacon => { start_task(mut s, "exit", "", "", "exit beacon", mut cmds) },
+        .Sysinfo => start_task(mut s, TaskSpec { op: "sysinfo", arg1: "", arg2: "", label: "sysinfo" }, mut cmds),
+        .Ps => start_task(mut s, TaskSpec { op: "ps", arg1: "", arg2: "", label: "ps" }, mut cmds),
+        .Netstat => start_task(mut s, TaskSpec { op: "netstat", arg1: "", arg2: "", label: "netstat" }, mut cmds),
+        .Env => start_task(mut s, TaskSpec { op: "env", arg1: "", arg2: "", label: "env" }, mut cmds),
+        .Persist => start_task(mut s, TaskSpec { op: "persist", arg1: "", arg2: "", label: "persist" }, mut cmds),
+        .ExitBeacon => start_task(mut s, TaskSpec { op: "exit", arg1: "", arg2: "", label: "exit beacon" }, mut cmds),
         .Ls => {
-            let p = if s.path.len() > 0 { s.path.clone() } else { ".".clone() }
-            start_task(mut s, "ls", p.clone(), "", "ls $p", mut cmds)
+            let p = if s.path.len() > 0 { s.path.clone() } else { "." }
+            let label = "ls $p"
+            start_task(mut s, TaskSpec { op: "ls", arg1: p, arg2: "", label }, mut cmds)
         },
         .Cat => {
             let p = s.path.clone()
-            start_task(mut s, "cat", p.clone(), "", "cat $p", mut cmds)
+            let label = "cat $p"
+            start_task(mut s, TaskSpec { op: "cat", arg1: p, arg2: "", label }, mut cmds)
         },
         .Sleep => {
             let ms = s.sleep_ms.clone()
             let jit = s.jitter.clone()
-            start_task(mut s, "sleep", ms.clone(), jit.clone(), "sleep $ms $jit%", mut cmds)
+            let label = "sleep $ms $jit%"
+            start_task(mut s, TaskSpec { op: "sleep", arg1: ms, arg2: jit, label }, mut cmds)
         },
     }
 }
@@ -563,14 +601,14 @@ pub fn main() -> u8 {
             events,
             selected: 0u64,
             has_sel: beacons.len() > 0,
-            cmd: "".clone(),
-            path: ".".clone(),
-            sleep_ms: "5000".clone(),
-            jitter: "20".clone(),
+            cmd: "",
+            path: ".",
+            sleep_ms: "5000",
+            jitter: "20",
             console,
-            pending_tid: "".clone(),
-            pending_label: "".clone(),
-            status: "ready".clone(),
+            pending_tid: "",
+            pending_label: "",
+            status: "ready",
             ticking: false,
         }
         provide { ui.WindowHost } {
