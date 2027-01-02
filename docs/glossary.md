@@ -32,7 +32,9 @@ Terms used across the DRACCULA codebase, docs, UI, and release media.
 | **MSS / MTU** | KCP maximum segment size (1376 bytes) and maximum transmission unit (1400 bytes). |
 | **`frg`** | KCP fragment index byte. 8-bit, which limits a single KCP message to roughly 350 KB. |
 | **Wire envelope** | Encrypted UDP datagram format: `[u64 session_id LE][12-byte random nonce][ChaCha20-Poly1305 ciphertext + tag]`. |
-| **PSK** | Pre-shared key. Combined with the session ID to derive the per-session ChaCha20-Poly1305 key. |
+| **PSK** | Pre-shared key. Combined with the session ID to derive the enrollment key that protects HELLO/HELLO_ACK; the session key itself comes from the hybrid X25519 + ML-KEM-768 exchange. |
+| **Hybrid key agreement** | Per-beacon session key exchange that combines X25519 and ML-KEM-768 shared secrets with both public keys, the ML-KEM encapsulation key and ciphertext, and the session ID (`c2/session/v3`). Secure if either algorithm is broken. |
+| **ML-KEM-768** | FIPS 203 module-lattice key encapsulation (`src/mlkem.blood`): 1184-byte encapsulation key, 2400-byte decapsulation key, 1088-byte ciphertext, 32-byte shared secret. |
 | **Message** | A typed application payload inside KCP (`src/msg.blood`): HELLO, HELLO_ACK, POLL, TASK, RESULT, CONFIG, PING, PONG, CHUNK. |
 | **Task** | A command queued for a beacon (`exec`, `ls`, `download`, `upload`, `sysinfo`, `ps`, `netstat`, `sleep`, `persist`, `cat`, `env`, `pic`, and future operations). |
 | **Result** | The output and status returned by a beacon for a task. |

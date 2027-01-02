@@ -68,7 +68,10 @@ test "hello and hello ack roundtrip with public keys" {
     let pub_key: [u8; 32] = [0u8; 32]
     pub_key[0] = 9u8
     pub_key[31] = 0xabu8
-    let h = c2.msg.Hello { beacon_id: 7u64, hostname: "h", username: "u", os: "linux", arch: "x86_64", pid: 99u32, ips: "10.0.0.1", info: "ok", sleep_ms: 5000u32, jitter: 20u8, pub_key }
+    let kem_pub: [u8; 1184] = [0u8; 1184]
+    kem_pub[0] = 0x11u8
+    kem_pub[1183] = 0xeeu8
+    let h = c2.msg.Hello { beacon_id: 7u64, hostname: "h", username: "u", os: "linux", arch: "x86_64", pid: 99u32, ips: "10.0.0.1", info: "ok", sleep_ms: 5000u32, jitter: 20u8, pub_key, kem_pub }
     let enc = c2.msg.encode_hello(h)
     let dec = c2.msg.decode(move enc).unwrap_or(c2.msg.Message.Poll(0u64))
     match dec {
@@ -80,12 +83,17 @@ test "hello and hello ack roundtrip with public keys" {
             assert x.jitter == 20u8
             assert x.pub_key[0] == 9u8
             assert x.pub_key[31] == 0xabu8
+            assert x.kem_pub[0] == 0x11u8
+            assert x.kem_pub[1183] == 0xeeu8
         },
         _ => assert false,
     }
     let server_pub: [u8; 32] = [0u8; 32]
     server_pub[5] = 0x77u8
-    let ack = c2.msg.HelloAck { beacon_id: 7u64, sleep_ms: 5000u32, jitter: 20u8, server_pub }
+    let kem_ct: [u8; 1088] = [0u8; 1088]
+    kem_ct[0] = 0x22u8
+    kem_ct[1087] = 0xddu8
+    let ack = c2.msg.HelloAck { beacon_id: 7u64, sleep_ms: 5000u32, jitter: 20u8, server_pub, kem_ct }
     let enc2 = c2.msg.encode_hello_ack(ack)
     let dec2 = c2.msg.decode(move enc2).unwrap_or(c2.msg.Message.Poll(0u64))
     match dec2 {
@@ -94,6 +102,8 @@ test "hello and hello ack roundtrip with public keys" {
             assert a.sleep_ms == 5000u32
             assert a.jitter == 20u8
             assert a.server_pub[5] == 0x77u8
+            assert a.kem_ct[0] == 0x22u8
+            assert a.kem_ct[1087] == 0xddu8
         },
         _ => assert false,
     }

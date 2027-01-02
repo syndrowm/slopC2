@@ -1,0 +1,498 @@
+// ML-KEM-768 (FIPS 203) key encapsulation, used for the hybrid X25519 +
+// ML-KEM-768 beacon handshake. Pure Blood over std.crypto SHA3/SHAKE.
+namespace c2.mlkem
+
+pub const EK_LEN: u64 = 1184
+pub const DK_LEN: u64 = 2400
+pub const CT_LEN: u64 = 1088
+pub const SS_LEN: u64 = 32
+pub const SEED_LEN: u64 = 64
+
+const K: u64 = 3
+const Q: u32 = 3329
+const Q64: u64 = 3329
+const PKE_DK_LEN: u64 = 1152
+const PKE_EK_LEN: u64 = 1152
+const PKE_CT_U: u64 = 960
+const DU: u64 = 10
+const DV: u64 = 4
+
+// ZETAS[i] = 17^BitRev_7(i) mod q (NTT twiddle factors).
+const ZETAS: [u32; 128] = [
+    1u32, 1729u32, 2580u32, 3289u32, 2642u32, 630u32, 1897u32, 848u32,
+    1062u32, 1919u32, 193u32, 797u32, 2786u32, 3260u32, 569u32, 1746u32,
+    296u32, 2447u32, 1339u32, 1476u32, 3046u32, 56u32, 2240u32, 1333u32,
+    1426u32, 2094u32, 535u32, 2882u32, 2393u32, 2879u32, 1974u32, 821u32,
+    289u32, 331u32, 3253u32, 1756u32, 1197u32, 2304u32, 2277u32, 2055u32,
+    650u32, 1977u32, 2513u32, 632u32, 2865u32, 33u32, 1320u32, 1915u32,
+    2319u32, 1435u32, 807u32, 452u32, 1438u32, 2868u32, 1534u32, 2402u32,
+    2647u32, 2617u32, 1481u32, 648u32, 2474u32, 3110u32, 1227u32, 910u32,
+    17u32, 2761u32, 583u32, 2649u32, 1637u32, 723u32, 2288u32, 1100u32,
+    1409u32, 2662u32, 3281u32, 233u32, 756u32, 2156u32, 3015u32, 3050u32,
+    1703u32, 1651u32, 2789u32, 1789u32, 1847u32, 952u32, 1461u32, 2687u32,
+    939u32, 2308u32, 2437u32, 2388u32, 733u32, 2337u32, 268u32, 641u32,
+    1584u32, 2298u32, 2037u32, 3220u32, 375u32, 2549u32, 2090u32, 1645u32,
+    1063u32, 319u32, 2773u32, 757u32, 2099u32, 561u32, 2466u32, 2594u32,
+    2804u32, 1092u32, 403u32, 1026u32, 1143u32, 2150u32, 2775u32, 886u32,
+    1722u32, 1212u32, 1874u32, 1029u32, 2110u32, 2935u32, 885u32, 2154u32,
+]
+
+// GAMMAS[i] = 17^(2*BitRev_7(i)+1) mod q (degree-2 base-case multipliers).
+const GAMMAS: [u32; 128] = [
+    17u32, 3312u32, 2761u32, 568u32, 583u32, 2746u32, 2649u32, 680u32,
+    1637u32, 1692u32, 723u32, 2606u32, 2288u32, 1041u32, 1100u32, 2229u32,
+    1409u32, 1920u32, 2662u32, 667u32, 3281u32, 48u32, 233u32, 3096u32,
+    756u32, 2573u32, 2156u32, 1173u32, 3015u32, 314u32, 3050u32, 279u32,
+    1703u32, 1626u32, 1651u32, 1678u32, 2789u32, 540u32, 1789u32, 1540u32,
+    1847u32, 1482u32, 952u32, 2377u32, 1461u32, 1868u32, 2687u32, 642u32,
+    939u32, 2390u32, 2308u32, 1021u32, 2437u32, 892u32, 2388u32, 941u32,
+    733u32, 2596u32, 2337u32, 992u32, 268u32, 3061u32, 641u32, 2688u32,
+    1584u32, 1745u32, 2298u32, 1031u32, 2037u32, 1292u32, 3220u32, 109u32,
+    375u32, 2954u32, 2549u32, 780u32, 2090u32, 1239u32, 1645u32, 1684u32,
+    1063u32, 2266u32, 319u32, 3010u32, 2773u32, 556u32, 757u32, 2572u32,
+    2099u32, 1230u32, 561u32, 2768u32, 2466u32, 863u32, 2594u32, 735u32,
+    2804u32, 525u32, 1092u32, 2237u32, 403u32, 2926u32, 1026u32, 2303u32,
+    1143u32, 2186u32, 2150u32, 1179u32, 2775u32, 554u32, 886u32, 2443u32,
+    1722u32, 1607u32, 1212u32, 2117u32, 1874u32, 1455u32, 1029u32, 2300u32,
+    2110u32, 1219u32, 2935u32, 394u32, 885u32, 2444u32, 2154u32, 1175u32,
+]
+
+fn mod_add(a: u32, b: u32) -> u32 {
+    let s = a + b
+    if s >= Q { s - Q } else { s }
+}
+
+fn mod_sub(a: u32, b: u32) -> u32 {
+    if a >= b { a - b } else { a + Q - b }
+}
+
+fn ntt(mut f: [u32; 256]) {
+    let k: u64 = 1
+    let len: u64 = 128
+    while len >= 2 {
+        let start: u64 = 0
+        while start < 256 {
+            let z = ZETAS[k]
+            k += 1
+            let j: u64 = start
+            let end = start + len
+            while j < end {
+                let t = (z * f[j + len]) % Q
+                let a = f[j]
+                f[j] = mod_add(a, t)
+                f[j + len] = mod_sub(a, t)
+                j += 1
+            }
+            start += 2 * len
+        }
+        len = len / 2
+    }
+}
+
+fn inv_ntt(mut f: [u32; 256]) {
+    let k: u64 = 127
+    let len: u64 = 2
+    while len <= 128 {
+        let start: u64 = 0
+        while start < 256 {
+            let z = ZETAS[k]
+            k -= 1
+            let j: u64 = start
+            let end = start + len
+            while j < end {
+                let t = f[j]
+                let b = f[j + len]
+                f[j] = mod_add(t, b)
+                f[j + len] = (mod_sub(b, t) * z) % Q
+                j += 1
+            }
+            start += 2 * len
+        }
+        len *= 2
+    }
+    for i in 0..256 {
+        f[i] = (f[i] * 3303u32) % Q
+    }
+}
+
+fn mul_ntt(f: [u32; 256], g: [u32; 256]) -> [u32; 256] {
+    let out: [u32; 256] = [0u32; 256]
+    for i in 0..128 {
+        let i2 = 2 * i
+        let a0 = f[i2].to_u64()
+        let a1 = f[i2 + 1].to_u64()
+        let b0 = g[i2].to_u64()
+        let b1 = g[i2 + 1].to_u64()
+        let gamma = GAMMAS[i].to_u64()
+        let c0 = (a0 * b0 % Q64 + (a1 * b1 % Q64) * gamma % Q64) % Q64
+        let c1 = (a0 * b1 + a1 * b0) % Q64
+        out[i2] = c0.to_u32()
+        out[i2 + 1] = c1.to_u32()
+    }
+    out
+}
+
+fn poly_add(a: [u32; 256], b: [u32; 256]) -> [u32; 256] {
+    let out: [u32; 256] = [0u32; 256]
+    for i in 0..256 {
+        out[i] = mod_add(a[i], b[i])
+    }
+    out
+}
+
+fn sample_ntt(rho: [u8; 32], x: u8, y: u8) -> [u32; 256] {
+    let h = std.crypto.Shake128.new()
+    h.update(rho)
+    let xy: [u8; 2] = [x, y]
+    h.update(xy)
+    let a: [u32; 256] = [0u32; 256]
+    let j: u64 = 0
+    let buf: [u8; 3] = [0u8; 3]
+    while j < 256 {
+        h.squeeze(mut buf)
+        let b0 = buf[0].to_u32()
+        let b1 = buf[1].to_u32()
+        let b2 = buf[2].to_u32()
+        let d1 = b0 + 256u32 * (b1 % 16u32)
+        let d2 = (b1 / 16u32) + 16u32 * b2
+        if d1 < Q {
+            a[j] = d1
+            j += 1
+        }
+        if d2 < Q && j < 256 {
+            a[j] = d2
+            j += 1
+        }
+    }
+    a
+}
+
+// SamplePolyCBD_2(PRF(2, seed, nonce)): eta = 2 for ML-KEM-768.
+fn sample_cbd2(seed: [u8; 32], nonce: u8) -> [u32; 256] {
+    let input: [u8; 33] = [0u8; 33]
+    for i in 0..32 {
+        input[i] = seed[i]
+    }
+    input[32] = nonce
+    let buf: [u8; 128] = [0u8; 128]
+    std.crypto.shake256_into(input, mut buf)
+    let f: [u32; 256] = [0u32; 256]
+    for i in 0..256 {
+        let bi = i / 2
+        let nib = if (i % 2) == 0 { buf[bi] & 15u8 } else { buf[bi] >> 4 }
+        let b0 = (nib & 1u8).to_u32()
+        let b1 = ((nib >> 1) & 1u8).to_u32()
+        let b2 = ((nib >> 2) & 1u8).to_u32()
+        let b3 = ((nib >> 3) & 1u8).to_u32()
+        let x = b0 + b1
+        let y = b2 + b3
+        f[i] = if x >= y { x - y } else { Q + x - y }
+    }
+    f
+}
+
+fn encode_bits(d: u64, f: [u32; 256], mut out: [u8]) {
+    let acc: u64 = 0
+    let bits: u64 = 0
+    let oi: u64 = 0
+    let mask: u64 = (1u64 << d) - 1u64
+    for i in 0..256 {
+        acc = acc | ((f[i].to_u64() & mask) << bits)
+        bits += d
+        while bits >= 8 {
+            out[oi] = (acc & 0xffu64).to_u8()
+            oi += 1
+            acc = acc >> 8
+            bits -= 8
+        }
+    }
+}
+
+fn decode_bits(d: u64, data: [u8]) -> [u32; 256] {
+    let f: [u32; 256] = [0u32; 256]
+    let acc: u64 = 0
+    let bits: u64 = 0
+    let idx: u64 = 0
+    let mask: u64 = (1u64 << d) - 1u64
+    let m: u64 = if d == 12u64 { Q64 } else { 1u64 << d }
+    for i in 0..256 {
+        while bits < d {
+            acc = acc | (data[idx].to_u64() << bits)
+            idx += 1
+            bits += 8
+        }
+        f[i] = ((acc & mask) % m).to_u32()
+        acc = acc >> d
+        bits -= d
+    }
+    f
+}
+
+fn compress(d: u64, x: u32) -> u32 {
+    let v = ((x.to_u64() << d) + 1664u64) / Q64
+    (v & ((1u64 << d) - 1u64)).to_u32()
+}
+
+fn decompress(d: u64, y: u32) -> u32 {
+    ((y.to_u64() * Q64 + (1u64 << (d - 1))) >> d).to_u32()
+}
+
+fn kpke_encrypt(ek: [u8], m: [u8; 32], r: [u8; 32]) -> [u8; 1088] {
+    let t_hat: [[u32; 256]; 3] = [[0u32; 256], [0u32; 256], [0u32; 256]]
+    for i in 0..3 {
+        let start = i * 384
+        t_hat[i] = decode_bits(12u64, ek[start..start + 384])
+    }
+    let rho: [u8; 32] = [0u8; 32]
+    for i in 0..32 {
+        rho[i] = ek[1152 + i]
+    }
+    let y_hat: [[u32; 256]; 3] = [[0u32; 256], [0u32; 256], [0u32; 256]]
+    let e1: [[u32; 256]; 3] = [[0u32; 256], [0u32; 256], [0u32; 256]]
+    let nonce: u8 = 0
+    for i in 0..3 {
+        let yp = sample_cbd2(r, nonce)
+        nonce += 1
+        ntt(mut yp)
+        y_hat[i] = yp
+    }
+    for i in 0..3 {
+        e1[i] = sample_cbd2(r, nonce)
+        nonce += 1
+    }
+    let e2 = sample_cbd2(r, nonce)
+    let u: [[u32; 256]; 3] = [[0u32; 256], [0u32; 256], [0u32; 256]]
+    for i in 0..3 {
+        let acc: [u32; 256] = [0u32; 256]
+        for j in 0..3 {
+            // A^T[i][j] = A[j][i] = SampleNTT(rho || i || j)
+            let aji = sample_ntt(rho, i.to_u8(), j.to_u8())
+            acc = poly_add(acc, mul_ntt(aji, y_hat[j]))
+        }
+        inv_ntt(mut acc)
+        u[i] = poly_add(acc, e1[i])
+    }
+    let acc2: [u32; 256] = [0u32; 256]
+    for i in 0..3 {
+        acc2 = poly_add(acc2, mul_ntt(t_hat[i], y_hat[i]))
+    }
+    inv_ntt(mut acc2)
+    let v = poly_add(acc2, e2)
+    let mbits = decode_bits(1u64, m)
+    for i in 0..256 {
+        if mbits[i] == 1u32 {
+            v[i] = mod_add(v[i], 1665u32)
+        }
+    }
+    let ct: [u8; 1088] = [0u8; 1088]
+    for i in 0..3 {
+        let cu: [u32; 256] = [0u32; 256]
+        for j in 0..256 {
+            cu[j] = compress(10u64, u[i][j])
+        }
+        let enc: [u8; 320] = [0u8; 320]
+        encode_bits(10u64, cu, mut enc)
+        for j in 0..320 {
+            ct[i * 320 + j] = enc[j]
+        }
+    }
+    let cv: [u32; 256] = [0u32; 256]
+    for j in 0..256 {
+        cv[j] = compress(4u64, v[j])
+    }
+    let enc2: [u8; 128] = [0u8; 128]
+    encode_bits(4u64, cv, mut enc2)
+    for j in 0..128 {
+        ct[960 + j] = enc2[j]
+    }
+    ct
+}
+
+fn kpke_decrypt(dk_pke: [u8], ct: [u8]) -> [u8; 32] {
+    let u: [[u32; 256]; 3] = [[0u32; 256], [0u32; 256], [0u32; 256]]
+    for i in 0..3 {
+        let start = i * 320
+        let dec = decode_bits(10u64, ct[start..start + 320])
+        let up: [u32; 256] = [0u32; 256]
+        for j in 0..256 {
+            up[j] = decompress(10u64, dec[j])
+        }
+        u[i] = up
+    }
+    let dec2 = decode_bits(4u64, ct[960..1088])
+    let v: [u32; 256] = [0u32; 256]
+    for j in 0..256 {
+        v[j] = decompress(4u64, dec2[j])
+    }
+    let s_hat: [[u32; 256]; 3] = [[0u32; 256], [0u32; 256], [0u32; 256]]
+    for i in 0..3 {
+        let start = i * 384
+        s_hat[i] = decode_bits(12u64, dk_pke[start..start + 384])
+    }
+    let acc: [u32; 256] = [0u32; 256]
+    for i in 0..3 {
+        let ui = u[i]
+        ntt(mut ui)
+        acc = poly_add(acc, mul_ntt(s_hat[i], ui))
+    }
+    inv_ntt(mut acc)
+    let w: [u32; 256] = [0u32; 256]
+    for j in 0..256 {
+        w[j] = mod_sub(v[j], acc[j])
+    }
+    let cw: [u32; 256] = [0u32; 256]
+    for j in 0..256 {
+        cw[j] = compress(1u64, w[j])
+    }
+    let out: [u8; 32] = [0u8; 32]
+    encode_bits(1u64, cw, mut out)
+    out
+}
+
+fn ct_equal(a: [u8], b: [u8]) -> bool {
+    if a.len() != b.len() {
+        return false
+    }
+    let diff: u8 = 0
+    for i in 0..a.len() {
+        diff = diff | (a[i] ^ b[i])
+    }
+    diff == 0
+}
+
+// Deterministic keygen from a 64-byte seed (d || z). Returns (ek, dk).
+pub fn keygen_from_seed(seed: [u8]) -> ([u8; 1184], [u8; 2400]) {
+    // K-PKE.KeyGen: (rho, sigma) = G(d || k)
+    let inp: [u8; 33] = [0u8; 33]
+    for i in 0..32 {
+        inp[i] = seed[i]
+    }
+    inp[32] = 3u8
+    let g = std.crypto.sha3_512(inp)
+    let rho: [u8; 32] = [0u8; 32]
+    let sigma: [u8; 32] = [0u8; 32]
+    for i in 0..32 {
+        rho[i] = g[i]
+        sigma[i] = g[32 + i]
+    }
+    let s_hat: [[u32; 256]; 3] = [[0u32; 256], [0u32; 256], [0u32; 256]]
+    let e_hat: [[u32; 256]; 3] = [[0u32; 256], [0u32; 256], [0u32; 256]]
+    let nonce: u8 = 0
+    for i in 0..3 {
+        let sp = sample_cbd2(sigma, nonce)
+        nonce += 1
+        ntt(mut sp)
+        s_hat[i] = sp
+    }
+    for i in 0..3 {
+        let ep = sample_cbd2(sigma, nonce)
+        nonce += 1
+        ntt(mut ep)
+        e_hat[i] = ep
+    }
+    let t_hat: [[u32; 256]; 3] = [[0u32; 256], [0u32; 256], [0u32; 256]]
+    for i in 0..3 {
+        let acc = e_hat[i]
+        for j in 0..3 {
+            // A[i][j] = SampleNTT(rho || j || i)
+            let aij = sample_ntt(rho, j.to_u8(), i.to_u8())
+            acc = poly_add(acc, mul_ntt(aij, s_hat[j]))
+        }
+        t_hat[i] = acc
+    }
+    let ek: [u8; 1184] = [0u8; 1184]
+    for i in 0..3 {
+        let enc: [u8; 384] = [0u8; 384]
+        encode_bits(12u64, t_hat[i], mut enc)
+        for j in 0..384 {
+            ek[i * 384 + j] = enc[j]
+        }
+    }
+    for i in 0..32 {
+        ek[1152 + i] = rho[i]
+    }
+    let dk: [u8; 2400] = [0u8; 2400]
+    for i in 0..3 {
+        let enc: [u8; 384] = [0u8; 384]
+        encode_bits(12u64, s_hat[i], mut enc)
+        for j in 0..384 {
+            dk[i * 384 + j] = enc[j]
+        }
+    }
+    for i in 0..1184 {
+        dk[1152 + i] = ek[i]
+    }
+    let h = std.crypto.sha3_256(ek)
+    for i in 0..32 {
+        dk[2336 + i] = h[i]
+    }
+    for i in 0..32 {
+        dk[2368 + i] = seed[32 + i]
+    }
+    (ek, dk)
+}
+
+pub fn keygen() -> ([u8; 1184], [u8; 2400]) needs { std.sys.Random } fails { std.os.Errno } {
+    let r = std.sys.Random.bytes(64)?
+    let seed: [u8; 64] = [0u8; 64]
+    for i in 0..64 {
+        seed[i] = r[i]
+    }
+    keygen_from_seed(seed)
+}
+
+// Deterministic encaps with explicit 32-byte message m. Returns (shared, ct).
+pub fn encaps_with_m(ek: [u8], m: [u8; 32]) -> ([u8; 32], [u8; 1088]) {
+    let h = std.crypto.sha3_256(ek)
+    let inp: [u8; 64] = [0u8; 64]
+    for i in 0..32 {
+        inp[i] = m[i]
+        inp[32 + i] = h[i]
+    }
+    let g = std.crypto.sha3_512(inp)
+    let kss: [u8; 32] = [0u8; 32]
+    let r: [u8; 32] = [0u8; 32]
+    for i in 0..32 {
+        kss[i] = g[i]
+        r[i] = g[32 + i]
+    }
+    let ct = kpke_encrypt(ek, m, r)
+    (kss, ct)
+}
+
+pub fn encaps(ek: [u8]) -> ([u8; 32], [u8; 1088]) needs { std.sys.Random } fails { std.os.Errno } {
+    let r = std.sys.Random.bytes(32)?
+    let m: [u8; 32] = [0u8; 32]
+    for i in 0..32 {
+        m[i] = r[i]
+    }
+    encaps_with_m(ek, m)
+}
+
+// Decapsulate; implicit rejection returns a pseudorandom key on invalid ct.
+pub fn decaps(dk: [u8], ct: [u8]) -> [u8; 32] {
+    let m = kpke_decrypt(dk[0..1152], ct)
+    let inp: [u8; 64] = [0u8; 64]
+    for i in 0..32 {
+        inp[i] = m[i]
+        inp[32 + i] = dk[2336 + i]
+    }
+    let g = std.crypto.sha3_512(inp)
+    let kp: [u8; 32] = [0u8; 32]
+    let rp: [u8; 32] = [0u8; 32]
+    for i in 0..32 {
+        kp[i] = g[i]
+        rp[i] = g[32 + i]
+    }
+    let zc: [u8; 1120] = [0u8; 1120]
+    for i in 0..32 {
+        zc[i] = dk[2368 + i]
+    }
+    for i in 0..1088 {
+        zc[32 + i] = ct[i]
+    }
+    let kbar: [u8; 32] = [0u8; 32]
+    std.crypto.shake256_into(zc, mut kbar)
+    let cp = kpke_encrypt(dk[1152..2336], m, rp)
+    if ct_equal(ct, cp) { kp } else { kbar }
+}

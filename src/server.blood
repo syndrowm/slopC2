@@ -34,7 +34,9 @@ struct BeaconRec {
     psk: c2.wire.Session,
     sess: Option<c2.wire.Session>,
     beacon_pub: [u8; 32],
+    beacon_kem_hash: [u8; 32],
     server_pub: [u8; 32],
+    server_kem_ct: [u8; 1088],
     established: bool,
     last_seen: u64,
     first_seen: u64,
@@ -273,7 +275,9 @@ fn new_beacon_rec(sid: u64, addr: str, wall: u64, psk: str) -> BeaconRec {
         psk: c2.wire.Session.new(sid, c2.wire.derive_psk_key(psk, sid)),
         sess: .None,
         beacon_pub: [0u8; 32],
+        beacon_kem_hash: [0u8; 32],
         server_pub: [0u8; 32],
+        server_kem_ct: [0u8; 1088],
         established: false,
         last_seen: wall,
         first_seen: wall,
@@ -535,9 +539,10 @@ fn Teamserver.queue_task(mut s: Teamserver, bid: u64, op: u8, move arg1: Vec<u8>
     .Some(tid)
 }
 
-fn Teamserver.ensure_session(mut s: Teamserver, idx: u64, sid: u64, pub_key: [u8; 32]) -> bool needs { std.sys.Random } {
+fn Teamserver.ensure_session(mut s: Teamserver, idx: u64, sid: u64, pub_key: [u8; 32], kem_pub: [u8; 1184]) -> bool needs { std.sys.Random } {
+    let kem_hash = std.crypto.sha256(kem_pub)
     let same = match s.beacons[idx].sess {
-        .Some(_) => s.beacons[idx].beacon_pub == pub_key,
+        .Some(_) => s.beacons[idx].beacon_pub == pub_key && s.beacons[idx].beacon_kem_hash == kem_hash,
         .None => false,
     }
     if same { return true }
@@ -546,10 +551,15 @@ fn Teamserver.ensure_session(mut s: Teamserver, idx: u64, sid: u64, pub_key: [u8
         .Some(x) => x,
         .None => return false,
     }
-    let key = c2.wire.session_key(shared, pub_key, kp.1, sid)
+    let enc = c2.mlkem.encaps(kem_pub) catch { std.os.Errno { .. } => return false }
+    let kem_shared = enc.0
+    let kem_ct = enc.1
+    let key = c2.wire.session_key(shared, kem_shared, pub_key, kp.1, kem_pub, kem_ct, sid)
     s.beacons[idx].sess = .Some(c2.wire.Session.new(sid, key))
     s.beacons[idx].beacon_pub = pub_key
+    s.beacons[idx].beacon_kem_hash = kem_hash
     s.beacons[idx].server_pub = kp.1
+    s.beacons[idx].server_kem_ct = kem_ct
     s.beacons[idx].established = false
     true
 }
@@ -635,7 +645,7 @@ fn Teamserver.handle_packet(mut s: Teamserver, packet: [u8], src: str, now: u32,
                             }
                         }
                     }
-                    if !s.ensure_session(idx, sid, h.pub_key) {
+                    if !s.ensure_session(idx, sid, h.pub_key, h.kem_pub) {
                         continue
                     }
                     s.beacons[idx].id = h.beacon_id
@@ -656,6 +666,7 @@ fn Teamserver.handle_packet(mut s: Teamserver, packet: [u8], src: str, now: u32,
                         sleep_ms: h.sleep_ms,
                         jitter: h.jitter,
                         server_pub: s.beacons[idx].server_pub,
+                        kem_ct: s.beacons[idx].server_kem_ct,
                     }
                     let _ = c2.kcp.send(mut s.beacons[idx].kcp, c2.msg.encode_hello_ack(ack))
                     let addr = s.beacons[idx].addr.clone()

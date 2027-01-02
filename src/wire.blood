@@ -4,9 +4,11 @@
 // each direction of a session has a monotonic counter and the receiver rejects
 // replays with a 64-packet sliding window.
 //
-// Enrollment (Hello/HelloAck) uses a PSK-derived key; once the server has seen
-// the beacon's X25519 public key it derives a per-session key from the shared
-// secret, so every beacon runs on its own key.
+// Enrollment (Hello/HelloAck) uses a PSK-derived key; the handshake carries an
+// X25519 public key and an ML-KEM-768 encapsulation key from the beacon, and
+// the server replies with its X25519 public key and an ML-KEM-768 ciphertext.
+// The per-session key is derived from both shared secrets (hybrid PQC), so
+// every beacon runs on its own key.
 namespace c2.wire
 
 pub const NONCE_LEN: u64 = 12
@@ -22,7 +24,7 @@ fn base_point() -> [u8; 32] {
 
 pub fn derive_psk_key(psk: str, session_id: u64) -> [u8; 32] {
     let b = std.bytes.Bytes.with_capacity(64)
-    b.push_str("c2/psk/v2")
+    b.push_str("c2/psk/v3")
     b.push_str(psk)
     b.push_u64_le(session_id)
     std.crypto.sha256(b.view_of())
@@ -59,12 +61,19 @@ pub fn shared_secret(sk: [u8; 32], peer_pub: [u8; 32]) -> Option<[u8; 32]> {
     .Some(s)
 }
 
-pub fn session_key(shared: [u8; 32], beacon_pub: [u8; 32], server_pub: [u8; 32], session_id: u64) -> [u8; 32] {
-    let b = std.bytes.Bytes.with_capacity(128)
-    b.push_str("c2/session/v2")
-    b.push_bytes(shared)
+// Hybrid session key: SHA256("c2/session/v3" || X25519 shared || ML-KEM shared ||
+// beacon X25519 pub || server X25519 pub || beacon ML-KEM ek || ML-KEM ct ||
+// session id LE). Both secrets are mixed in, so the session stays secure if
+// either X25519 or ML-KEM-768 is broken.
+pub fn session_key(shared_x: [u8; 32], shared_kem: [u8; 32], beacon_pub: [u8; 32], server_pub: [u8; 32], kem_pub: [u8], kem_ct: [u8], session_id: u64) -> [u8; 32] {
+    let b = std.bytes.Bytes.with_capacity(192 + kem_pub.len() + kem_ct.len())
+    b.push_str("c2/session/v3")
+    b.push_bytes(shared_x)
+    b.push_bytes(shared_kem)
     b.push_bytes(beacon_pub)
     b.push_bytes(server_pub)
+    b.push_bytes(kem_pub)
+    b.push_bytes(kem_ct)
     b.push_u64_le(session_id)
     std.crypto.sha256(b.view_of())
 }

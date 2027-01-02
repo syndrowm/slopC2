@@ -11,6 +11,9 @@ pub const MSG_PING: u8 = 7
 pub const MSG_PONG: u8 = 8
 pub const MSG_CHUNK: u8 = 9
 
+pub const KEM_PUB_LEN: u64 = 1184
+pub const KEM_CT_LEN: u64 = 1088
+
 pub const OP_EXEC: u8 = 1
 pub const OP_LS: u8 = 2
 pub const OP_DOWNLOAD: u8 = 3
@@ -125,6 +128,26 @@ pub fn Reader.fixed32(mut r: Reader) -> [u8; 32] fails { std.Malformed } {
     out
 }
 
+pub fn Reader.fixed1184(mut r: Reader) -> [u8; 1184] fails { std.Malformed } {
+    if r.off + 1184 > r.data.len() { fail std.Malformed { at: r.off } }
+    let out: [u8; 1184] = [0u8; 1184]
+    for i in 0..1184 {
+        out[i] = r.data[r.off + i]
+    }
+    r.off += 1184
+    out
+}
+
+pub fn Reader.fixed1088(mut r: Reader) -> [u8; 1088] fails { std.Malformed } {
+    if r.off + 1088 > r.data.len() { fail std.Malformed { at: r.off } }
+    let out: [u8; 1088] = [0u8; 1088]
+    for i in 0..1088 {
+        out[i] = r.data[r.off + i]
+    }
+    r.off += 1088
+    out
+}
+
 pub struct Hello {
     pub beacon_id: u64,
     pub hostname: str,
@@ -137,14 +160,15 @@ pub struct Hello {
     pub sleep_ms: u32,
     pub jitter: u8,
     pub pub_key: [u8; 32],
+    pub kem_pub: [u8; 1184],
 }
 
-@derive(Copy)
 pub struct HelloAck {
     pub beacon_id: u64,
     pub sleep_ms: u32,
     pub jitter: u8,
     pub server_pub: [u8; 32],
+    pub kem_ct: [u8; 1088],
 }
 
 pub struct TaskMsg {
@@ -186,7 +210,7 @@ pub enum Message {
 }
 
 pub fn encode_hello(h: Hello) -> Vec<u8> {
-    let b = std.bytes.Bytes.with_capacity(256)
+    let b = std.bytes.Bytes.with_capacity(2048)
     b.push_byte(MSG_HELLO)
     b.push_u64_le(h.beacon_id)
     put_str(mut b, h.hostname)
@@ -199,16 +223,18 @@ pub fn encode_hello(h: Hello) -> Vec<u8> {
     b.push_u32_le(h.sleep_ms)
     b.push_byte(h.jitter)
     b.push_bytes(h.pub_key)
+    b.push_bytes(h.kem_pub)
     b.into_vec()
 }
 
 pub fn encode_hello_ack(h: HelloAck) -> Vec<u8> {
-    let b = std.bytes.Bytes.with_capacity(64)
+    let b = std.bytes.Bytes.with_capacity(1280)
     b.push_byte(MSG_HELLO_ACK)
     b.push_u64_le(h.beacon_id)
     b.push_u32_le(h.sleep_ms)
     b.push_byte(h.jitter)
     b.push_bytes(h.server_pub)
+    b.push_bytes(h.kem_ct)
     b.into_vec()
 }
 
@@ -292,12 +318,14 @@ fn decode_reader(mut r: Reader) -> Option<Message> fails { std.Malformed } {
             sleep_ms: r.u32()?,
             jitter: r.u8()?,
             pub_key: r.fixed32()?,
+            kem_pub: r.fixed1184()?,
         }),
         MSG_HELLO_ACK => Message.HelloAck(HelloAck {
             beacon_id: r.u64()?,
             sleep_ms: r.u32()?,
             jitter: r.u8()?,
             server_pub: r.fixed32()?,
+            kem_ct: r.fixed1088()?,
         }),
         MSG_POLL => Message.Poll(r.u64()?),
         MSG_TASK => Message.Task(TaskMsg {

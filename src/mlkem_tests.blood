@@ -1,0 +1,35 @@
+namespace c2.mlkem_tests
+
+// KAT from an independent FIPS 203 reference cross-checked against OpenSSL 3.5
+// ML-KEM-768 (encaps/decaps interop in both directions).
+test "ml-kem-768 deterministic kat" {
+    let seed: [u8; 64] = [0u8; 64]
+    for i in 0..64 {
+        seed[i] = i.to_u8()
+    }
+    let (ek, dk) = c2.mlkem.keygen_from_seed(seed)
+    assert std.enc.hex_str(std.crypto.sha256(ek)) == "0b7934c83125c788995e2ba6bd761e33046b3e40571be53e023309a29f398cc9"
+    assert std.enc.hex_str(std.crypto.sha256(dk)) == "dac268bde6a8dd238e9887117d6b664e7a7a9350ad6b7c08a948e504809572a5"
+    let m: [u8; 32] = [0u8; 32]
+    for i in 0..32 {
+        m[i] = i.to_u8()
+    }
+    let (ss, ct) = c2.mlkem.encaps_with_m(ek, m)
+    assert std.enc.hex_str(std.crypto.sha256(ct)) == "39826fe40dc54a3fef68b7c228ed8fb22931012b6fa3bd3e7f204d54db0ac1e1"
+    assert std.enc.hex_str(ss) == "42f558b0bc5d700a911b0fc67f62376f7aee4667f1969e03f18bdfdf3c59fbdc"
+    let got = c2.mlkem.decaps(dk, ct)
+    assert got == ss
+    // tampered ciphertext takes the implicit-rejection path
+    let bad = ct
+    bad[0] = bad[0] ^ 1u8
+    let got_bad = c2.mlkem.decaps(dk, bad)
+    assert got_bad != ss
+}
+
+test "ml-kem-768 randomized roundtrip" {
+    provide { std.sys.Host } {
+        let (ek, dk) = c2.mlkem.keygen()?
+        let (ss, ct) = c2.mlkem.encaps(ek)?
+        assert c2.mlkem.decaps(dk, ct) == ss
+    }
+}

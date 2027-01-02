@@ -43,23 +43,31 @@ test "replay window accepts reorder and rejects stale" {
     }
 }
 
-test "x25519 session key agreement" {
+test "hybrid x25519 + ml-kem-768 session key agreement" {
     provide { std.sys.Host } {
         let (ask, apub) = c2.wire.gen_keypair()?
         let (bsk, bpub) = c2.wire.gen_keypair()?
+        let (ek, dk) = c2.mlkem.keygen()?
+        let (kem_shared, ct) = c2.mlkem.encaps(ek)?
+        let kem_shared2 = c2.mlkem.decaps(dk, ct)
         let s1 = c2.wire.shared_secret(ask, bpub)
         let s2 = c2.wire.shared_secret(bsk, apub)
         assert s1.is_some()
         assert s2.is_some()
         let sid = 42u64
-        let k1 = c2.wire.session_key(s1.unwrap_or([0u8; 32]), apub, bpub, sid)
-        let k2 = c2.wire.session_key(s2.unwrap_or([0u8; 32]), apub, bpub, sid)
+        let k1 = c2.wire.session_key(s1.unwrap_or([0u8; 32]), kem_shared, apub, bpub, ek, ct, sid)
+        let k2 = c2.wire.session_key(s2.unwrap_or([0u8; 32]), kem_shared2, apub, bpub, ek, ct, sid)
+        assert k1 == k2
         let a = c2.wire.Session.new(sid, k1)
         let b = c2.wire.Session.new(sid, k2)
         let pkt = a.pack(std.bytes.of_str("session"))
         let got = b.unpack(pkt.view_of())
         assert got.is_some()
         assert got.unwrap_or(Vec.new<u8>()).to_str()? == "session"
+        // changing either shared secret or transcript input changes the key
+        let other_kem: [u8; 32] = [7u8; 32]
+        let wrong = c2.wire.session_key(s1.unwrap_or([0u8; 32]), other_kem, apub, bpub, ek, ct, sid)
+        assert wrong != k1
     }
 }
 
