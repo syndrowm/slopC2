@@ -1,0 +1,1412 @@
+/// DRACCULA 0.0.6 — Hybrid PQC. A gothic 96 BPM release film: harvest-now/decrypt-later,
+/// the hybrid X25519 + ML-KEM-768 handshake, the FIPS 203 lattice, a live handshake log,
+/// operator proof, and Clot the bandit hopping across the ledge.
+namespace bloodshot.draccula_006
+
+// ── Canvas and typography ───────────────────────────────────────────────────────────────────────
+
+priv const BPM: f64 = 96.0
+priv const BRAND_FACE: u8 = 16u8
+priv const HEAD_FACE: u8 = 17u8
+priv const W: f32 = 960.0
+priv const H: f32 = 540.0
+priv const CX: f32 = 480.0
+priv const CY: f32 = 270.0
+priv const FLOOR: f32 = 512.0
+priv const LEDGE_Y: f32 = 486.0
+
+priv const BRAND_PT: f32 = 128.0
+priv const DISC_PT: f32 = 68.0
+priv const TITLE_PT: f32 = 34.0
+priv const SUB_PT: f32 = 24.0
+priv const DOMAIN_PT: f32 = 22.0
+priv const H1_PT: f32 = 36.0
+priv const WARN_PT: f32 = 22.0
+priv const HYBRID_PT: f32 = 32.0
+priv const CARD_T_PT: f32 = 28.0
+priv const SKEY_PT: f32 = 22.0
+priv const SECURE_PT: f32 = 22.0
+priv const HS_PT: f32 = 28.0
+priv const HELLO_PT: f32 = 22.0
+priv const DERIVE_PT: f32 = 30.0
+priv const FIPS_PT: f32 = 32.0
+priv const SIZES_PT: f32 = 30.0
+priv const LIVE_PT: f32 = 30.0
+priv const VERIFIED_PT: f32 = 32.0
+priv const HSESS_PT: f32 = 22.0
+priv const FINALE_PT: f32 = 30.0
+
+priv const DISC1: str = "FOR EDUCATIONAL"
+priv const DISC2: str = "PURPOSES ONLY"
+priv const DISC_SUB: str = "authorized red-team engagements · CTFs · isolated labs"
+priv const TITLE_TEXT: str = "0.0.6 · HYBRID PQC"
+priv const SUB_TEXT: str = "X25519 + ML-KEM-768"
+priv const DOMAIN_TEXT: str = "www.draccula.com"
+priv const LEGAL_TEXT: str = "for authorized red-team use only"
+priv const REPO_TEXT: str = "github.com/syndrowm/draccula"
+priv const H1_TEXT: str = "HARVEST NOW."
+priv const H2_TEXT: str = "DECRYPT LATER."
+priv const WARN_TEXT: str = "ONE BROKEN ALGORITHM = GAME OVER"
+priv const HYBRID_TEXT: str = "HYBRID KEY AGREEMENT"
+priv const X_TEXT: str = "X25519"
+priv const KEM_TEXT: str = "ML-KEM-768"
+priv const SKEY_TEXT: str = "SESSION KEY"
+priv const SECURE_TEXT: str = "SECURE IF EITHER ALGORITHM FALLS"
+priv const B2S_TEXT: str = "BEACON TO SERVER"
+priv const S2B_TEXT: str = "SERVER TO BEACON"
+priv const HELLO_TEXT: str = "HELLO"
+priv const HELLOACK_TEXT: str = "HELLO_ACK"
+priv const DERIVE_TEXT: str = "DERIVE SESSION KEY"
+priv const FIPS_TEXT: str = "ML-KEM-768 · FIPS 203"
+priv const SIZES_TEXT: str = "SIZES · VERIFICATION"
+priv const LIVE_TEXT: str = "LIVE HANDSHAKE"
+priv const PROOF_TEXT: str = "OPERATOR PROOF"
+priv const VERIFIED_TEXT: str = "VERIFIED"
+priv const HSESS_TEXT: str = "HYBRID SESSION · X25519 + ML-KEM-768"
+
+// ── Palette ─────────────────────────────────────────────────────────────────────────────────────
+
+priv fn c_bg() -> ui.Color { ui.Color.srgb(6u8, 4u8, 5u8, 1.0) }
+priv fn c_card() -> ui.Color { ui.Color.srgb(19u8, 11u8, 13u8, 1.0) }
+priv fn c_card2() -> ui.Color { ui.Color.srgb(29u8, 16u8, 19u8, 1.0) }
+priv fn c_line() -> ui.Color { ui.Color.srgb(84u8, 24u8, 28u8, 1.0) }
+priv fn c_bone() -> ui.Color { ui.Color.srgb(242u8, 232u8, 213u8, 1.0) }
+priv fn c_red() -> ui.Color { ui.Color.srgb(232u8, 42u8, 46u8, 1.0) }
+priv fn c_hot() -> ui.Color { ui.Color.srgb(255u8, 92u8, 80u8, 1.0) }
+priv fn c_gold() -> ui.Color { ui.Color.srgb(232u8, 180u8, 90u8, 1.0) }
+priv fn c_ice() -> ui.Color { ui.Color.srgb(124u8, 216u8, 255u8, 1.0) }
+priv fn c_ice_dim() -> ui.Color { ui.Color.srgb(42u8, 90u8, 114u8, 1.0) }
+priv fn c_green() -> ui.Color { ui.Color.srgb(126u8, 226u8, 172u8, 1.0) }
+priv fn c_muted() -> ui.Color { ui.Color.srgb(188u8, 170u8, 162u8, 1.0) }
+priv fn c_ink() -> ui.Color { ui.Color.srgb(7u8, 4u8, 5u8, 1.0) }
+priv fn c_curtain() -> ui.Color { ui.Color.srgb(42u8, 6u8, 10u8, 1.0) }
+priv fn c_curtain_edge() -> ui.Color { ui.Color.srgb(64u8, 10u8, 14u8, 1.0) }
+priv fn c_fg() -> ui.Color { ui.Color.srgb(11u8, 7u8, 9u8, 1.0) }
+
+// ── Clock helpers ───────────────────────────────────────────────────────────────────────────────
+
+priv fn grid() -> bloodshot.BeatGrid { bloodshot.BeatGrid.new(BPM) }
+priv fn beat(n: u64) -> u64 { grid().beat_ns(n) }
+priv fn bar(n: u64) -> u64 { beat(n * 4u64) }
+priv fn total_ns() -> u64 { bar(12) }
+priv fn sec(t: u64) -> f64 { t.to_f64() / 1_000_000_000.0 }
+
+/// Fractional beats at the film's BPM (used for Clot's beat-synced keyframes).
+priv fn beats(n: f32) -> u64 {
+    let s = n.to_f64() * 60.0 / BPM
+    (s * 1_000_000_000.0 + 0.5).to_u64()
+}
+
+priv fn clamp01(x: f32) -> f32 { if x < 0.0 { 0.0 } else if x > 1.0 { 1.0 } else { x } }
+priv fn lerp(a: f32, b: f32, u: f32) -> f32 { a + (b - a) * u }
+priv fn snap(u: f32) -> f32 { bloodshot.ease_at(bloodshot.Ease.snap(), clamp01(u)) }
+priv fn whip(u: f32) -> f32 { bloodshot.ease_at(bloodshot.Ease.whip(), clamp01(u)) }
+priv fn c_inout(u: f32) -> f32 { bloodshot.ease_at(bloodshot.Ease.CubicInOut, clamp01(u)) }
+priv fn ramp(t: u64, start: u64, dur: u64) -> f32 { bloodshot.ramp(t, start, dur) }
+
+priv fn shot_frac(t: u64, start: u64, end: u64) -> f32 {
+    if end <= start { return 0.0 }
+    let x = if t <= start { 0.0 } else if t >= end { 1.0 } else { (t - start).to_f32() / (end - start).to_f32() }
+    clamp01(x)
+}
+
+// ── Shot table (single source of truth for boundaries, focus and cuts) ──────────────────────────
+
+@derive(Copy)
+priv enum CutKind { None, CurtainSoft, Curtain, Jump }
+@derive(Copy)
+priv enum ShotKind { Disclaimer, Title, Threat, Hybrid, Hello, HelloAck, Derive, Lattice, Sizes, Log, Proof, Finale }
+
+@derive(Copy)
+priv struct Shot {
+    kind: ShotKind
+    feat: u32
+    start: u64
+    end: u64
+    cx: f32
+    cy: f32
+    z: f32
+    punch: bool
+    cut: CutKind
+}
+
+priv fn shot(kind: ShotKind, feat: u32, start: u64, end: u64, cx: f32, cy: f32, z: f32, punch: bool, cut: CutKind) -> Shot {
+    Shot { kind, feat, start, end, cx, cy, z, punch, cut }
+}
+
+priv fn shots() -> [Shot; 15] {
+    [
+        shot(ShotKind.Disclaimer, 0u32, 0u64, beat(2), CX, CY, 1.0, false, CutKind.None),
+        shot(ShotKind.Title, 0u32, beat(2), bar(1), CX, CY, 1.0, false, CutKind.CurtainSoft),
+        shot(ShotKind.Threat, 0u32, bar(1), bar(2), CX, CY, 1.0, false, CutKind.Curtain),
+        shot(ShotKind.Hybrid, 0u32, bar(2), beat(10), CX, CY, 1.0, false, CutKind.Curtain),
+        shot(ShotKind.Hybrid, 0u32, beat(10), bar(3), 480.0, 290.0, 1.25, true, CutKind.Jump),
+        shot(ShotKind.Hello, 0u32, bar(3), beat(14), CX, CY, 1.0, false, CutKind.Curtain),
+        shot(ShotKind.Hello, 0u32, beat(14), bar(4), 480.0, 170.0, 1.65, true, CutKind.Jump),
+        shot(ShotKind.HelloAck, 0u32, bar(4), beat(18), CX, CY, 1.0, false, CutKind.Jump),
+        shot(ShotKind.HelloAck, 0u32, beat(18), bar(5), 480.0, 170.0, 1.65, true, CutKind.Jump),
+        shot(ShotKind.Derive, 0u32, bar(5), bar(6), 480.0, 270.0, 1.18, true, CutKind.Jump),
+        shot(ShotKind.Lattice, 0u32, bar(6), bar(7), CX, CY, 1.0, false, CutKind.Curtain),
+        shot(ShotKind.Sizes, 0u32, bar(7), bar(8), CX, CY, 1.0, false, CutKind.Jump),
+        shot(ShotKind.Log, 0u32, bar(8), bar(9), 480.0, 250.0, 1.18, true, CutKind.Curtain),
+        shot(ShotKind.Proof, 0u32, bar(9), bar(10), 480.0, 300.0, 1.32, true, CutKind.Jump),
+        shot(ShotKind.Finale, 0u32, bar(10), total_ns(), CX, CY, 1.0, false, CutKind.Curtain),
+    ]
+}
+
+priv fn shot_names() -> [str; 15] {
+    [
+        "Disclaimer", "Title", "Threat", "Hybrid", "Hybrid Key", "HELLO", "HELLO Packet",
+        "HELLO_ACK", "HELLO_ACK Packet", "Derive", "Lattice", "Sizes", "Log", "Proof", "Finale",
+    ]
+}
+
+priv fn shot_index(t: u64) -> u64 {
+    let list = shots()
+    for i in 0..list.len {
+        if t < list[i].end { return i }
+    }
+    list.len - 1u64
+}
+
+priv fn shot_at(t: u64) -> Shot { shots()[shot_index(t)] }
+
+priv fn is_curtain(k: CutKind) -> bool {
+    match k {
+        CutKind.Curtain => true
+        CutKind.CurtainSoft => true
+        _ => false,
+    }
+}
+
+priv fn is_soft(k: CutKind) -> bool {
+    match k {
+        CutKind.CurtainSoft => true
+        _ => false,
+    }
+}
+
+priv fn is_jump(k: CutKind) -> bool {
+    match k {
+        CutKind.Jump => true
+        _ => false,
+    }
+}
+
+// ── Jump-zoom focus ─────────────────────────────────────────────────────────────────────────────
+
+priv fn focus_at(t: u64) -> (f32, f32, f32) {
+    let shot = shot_at(t)
+    if shot.punch {
+        let frac = shot_frac(t, shot.start, shot.end)
+        let drift = 1.0 + 0.035 * frac
+        let settle = 0.95 + 0.05 * snap(ramp(t, shot.start, bloodshot.ms(150)))
+        (shot.cx, shot.cy, shot.z * settle * drift)
+    } else {
+        (shot.cx, shot.cy, shot.z)
+    }
+}
+
+priv fn zoom_xf(cx: f32, cy: f32, z: f32) -> bloodshot.gpu.LayerTransform {
+    let zi = if z > 0.01 { z } else { 0.01 }
+    bloodshot.gpu.LayerTransform {
+        anchor_x: cx, anchor_y: cy, sx: z, sy: z, tx: (CX - cx) / zi, ty: (CY - cy) / zi
+    }
+}
+
+priv fn screen_affine(cx: f32, cy: f32, z: f32, lx: f32, ly: f32, sx: f32, sy: f32, rot_deg: f32) -> bloodshot.gpu.LayerTransform {
+    let r = rot_deg * (std.f32.PI / 180.0)
+    let cs = std.f32.cos(r)
+    let sn = std.f32.sin(r)
+    let mxx = cs * sx
+    let mxy = -sn * sy
+    let myx = sn * sx
+    let myy = cs * sy
+    let tx0 = lx - (mxx * lx + mxy * ly)
+    let ty0 = ly - (myx * lx + myy * ly)
+    bloodshot.gpu.LayerTransform.identity().with_affine(
+        z * mxx, z * mxy, z * (tx0 - cx) + CX,
+        z * myx, z * myy, z * (ty0 - cy) + CY,
+    )
+}
+
+// ── Rig (measured text widths) ──────────────────────────────────────────────────────────────────
+
+@derive(Copy)
+pub struct Rig {
+    pub w_brand: f32
+    pub w_dra: f32
+    pub w_dracc: f32
+    pub w_disc1: f32
+    pub w_disc2: f32
+    pub w_title: f32
+    pub w_sub: f32
+    pub w_domain: f32
+    pub w_h1: f32
+    pub w_h2: f32
+    pub w_warn: f32
+    pub w_hybrid: f32
+    pub w_x: f32
+    pub w_kem: f32
+    pub w_skey: f32
+    pub w_secure: f32
+    pub w_b2s: f32
+    pub w_s2b: f32
+    pub w_hello: f32
+    pub w_helloack: f32
+    pub w_derive: f32
+    pub w_fips: f32
+    pub w_sizes: f32
+    pub w_live: f32
+    pub w_op: f32
+    pub w_verified: f32
+    pub w_hs: f32
+}
+
+// ── Drawing helpers ─────────────────────────────────────────────────────────────────────────────
+
+priv fn panel(
+    mut v: ui.View<bloodshot.PreviewMsg>,
+    mut stage: bloodshot.Stage,
+    key: str,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    fill_col: ui.Color,
+    border: ui.Color,
+    bw: f32,
+    radius: f32,
+    shadow: f32,
+) {
+    if w <= 0.01 || h <= 0.01 { return }
+    let eff_bw = if bw > 0.0 && border.a > 0.001 { bw } else { 0.0 }
+    let sa = clamp01(shadow)
+    let has_shadow = sa > 0.001
+    let g = stage.place_signed(mut v, "${key}_p", x, y, w, h)
+    let st = v.style(ui.Style {
+        radius: if radius > 0.0 { radius } else { 0.0 }
+        corners: if radius > 0.0 { ui.CornerShape.Squircle } else { ui.CornerShape.Sharp }
+        border_w: eff_bw
+        bg: if fill_col.a > 0.001 { .Some(fill_col) } else if eff_bw > 0.0 || has_shadow { .Some(ui.Color.clear()) } else { .None }
+        border: if eff_bw > 0.0 { .Some(border) } else { .None }
+        shadow_blur: if has_shadow { 24.0 } else { 0.0 }
+        shadow_dy: if has_shadow { 8.0 } else { 0.0 }
+        shadow_alpha: if has_shadow { sa } else { 0.0 }
+    })
+    let body = v.open_stack(key, ui.Box { style: st, w: ui.Sizing.Fixed { pt: w }, h: ui.Sizing.Fixed { pt: h } })
+    v.end(move body)
+    v.end(move g)
+}
+
+priv fn fill(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, key: str, x: f32, y: f32, w: f32, h: f32, color: ui.Color) {
+    panel(mut v, mut stage, key, x, y, w, h, color, ui.Color.clear(), 0.0, 0.0, 0.0)
+}
+
+priv fn fill_r(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, key: str, x: f32, y: f32, w: f32, h: f32, color: ui.Color, radius: f32) {
+    panel(mut v, mut stage, key, x, y, w, h, color, ui.Color.clear(), 0.0, radius, 0.0)
+}
+
+priv fn card(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, key: str, x: f32, y: f32, w: f32, h: f32, fill_col: ui.Color, border: ui.Color, radius: f32) {
+    panel(mut v, mut stage, key, x, y, w, h, fill_col, border, 1.0, radius, 0.0)
+}
+
+priv fn card_bw(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, key: str, x: f32, y: f32, w: f32, h: f32, fill_col: ui.Color, border: ui.Color, bw: f32, radius: f32, shadow: f32) {
+    panel(mut v, mut stage, key, x, y, w, h, fill_col, border, bw, radius, shadow)
+}
+
+priv fn outline(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, key: str, x: f32, y: f32, w: f32, h: f32, border: ui.Color, bw: f32, radius: f32) {
+    panel(mut v, mut stage, key, x, y, w, h, ui.Color.clear(), border, bw, radius, 0.0)
+}
+
+priv fn face_text(
+    mut v: ui.View<bloodshot.PreviewMsg>,
+    mut stage: bloodshot.Stage,
+    key: str,
+    text: str,
+    x: f32,
+    y: f32,
+    size_pt: f32,
+    face: u8,
+    ink: ui.Color,
+    width: f32,
+) {
+    if text.len == 0 { return }
+    let lh = size_pt * 1.5
+    let g = stage.place_signed(mut v, key, x, y, width + 8.0, lh)
+    let st = v.style(ui.Style { font: ui.Font.sized(size_pt, face), color: .Some(ink) })
+    v.text_box("t", text, ui.Sizing.Fixed { pt: width + 8.0 }, ui.Sizing.Fixed { pt: lh }, st)
+    stage.glide_last_at(v, 1.0)
+    v.end(move g)
+}
+
+priv fn face_c(
+    mut v: ui.View<bloodshot.PreviewMsg>,
+    mut stage: bloodshot.Stage,
+    key: str,
+    text: str,
+    cx: f32,
+    y: f32,
+    size_pt: f32,
+    face: u8,
+    ink: ui.Color,
+    width: f32,
+) {
+    face_text(mut v, mut stage, key, text, cx - width * 0.5, y, size_pt, face, ink, width)
+}
+
+priv fn brand_wordmark(
+    mut v: ui.View<bloodshot.PreviewMsg>,
+    mut stage: bloodshot.Stage,
+    x: f32,
+    y: f32,
+    size_pt: f32,
+    r: Rig,
+) {
+    let k = size_pt / BRAND_PT
+    face_text(mut v, mut stage, "brand_dra", "DRA", x, y, size_pt, BRAND_FACE, c_bone(), r.w_dra * k)
+    face_text(mut v, mut stage, "brand_cc", "CC", x + r.w_dra * k, y, size_pt, BRAND_FACE, c_red(), (r.w_dracc - r.w_dra) * k)
+    face_text(mut v, mut stage, "brand_ula", "ULA", x + r.w_dracc * k, y, size_pt, BRAND_FACE, c_bone(), (r.w_brand - r.w_dracc) * k)
+}
+
+priv fn label(
+    mut v: ui.View<bloodshot.PreviewMsg>,
+    mut stage: bloodshot.Stage,
+    key: str,
+    text: str,
+    x: f32,
+    y: f32,
+    size_pt: f32,
+    face: u8,
+    ink: ui.Color,
+) {
+    bloodshot.draw_text(mut v, mut stage, key, text, bloodshot.TextSpec {
+        x, y, size_pt, face, ink, loose: 1.0
+    })
+}
+
+priv fn label_c(
+    mut v: ui.View<bloodshot.PreviewMsg>,
+    mut stage: bloodshot.Stage,
+    key: str,
+    text: str,
+    cx: f32,
+    y: f32,
+    size_pt: f32,
+    face: u8,
+    ink: ui.Color,
+) {
+    let w = bloodshot.text_w(text, size_pt, face)
+    bloodshot.draw_text(mut v, mut stage, key, text, bloodshot.TextSpec {
+        x: cx - w * 0.5, y, size_pt, face, ink, loose: 1.0
+    })
+}
+
+priv fn pill(
+    mut v: ui.View<bloodshot.PreviewMsg>,
+    mut stage: bloodshot.Stage,
+    key: str,
+    text: str,
+    cx: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    border: ui.Color,
+    ink: ui.Color,
+    size_pt: f32,
+) {
+    card_bw(mut v, mut stage, key, cx - w * 0.5, y, w, h, c_card2(), border, 1.5, h * 0.5, 0.0)
+    label_c(mut v, mut stage, "${key}_t", text, cx, y + (h - size_pt * 1.5) * 0.5, size_pt, ui.FACE_MONO, ink)
+}
+
+priv fn pill_a(
+    mut v: ui.View<bloodshot.PreviewMsg>,
+    mut stage: bloodshot.Stage,
+    key: str,
+    text: str,
+    cx: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    border: ui.Color,
+    ink: ui.Color,
+    size_pt: f32,
+    a: f32,
+) {
+    let aa = clamp01(a)
+    if aa <= 0.004 { return }
+    card_bw(mut v, mut stage, key, cx - w * 0.5, y, w, h, bloodshot.with_alpha(c_card2(), aa), bloodshot.with_alpha(border, aa), 1.5, h * 0.5, 0.0)
+    label_c(mut v, mut stage, "${key}_t", text, cx, y + (h - size_pt * 1.5) * 0.5, size_pt, ui.FACE_MONO, bloodshot.with_alpha(ink, aa))
+}
+
+// ── Clot the bandit ─────────────────────────────────────────────────────────────────────────────
+
+@derive(Copy)
+struct Key {
+    at: u64
+    x: f32
+    jump: f32
+    pose: u32
+}
+
+@derive(Copy)
+struct ClotState {
+    x: f32
+    jump: f32
+    sx: f32
+    sy: f32
+    rot: f32
+    slot: u32
+}
+
+priv fn key(b: f32, x: f32, pose: u32) -> Key {
+    Key { at: beats(b), x, jump: 0.0, pose }
+}
+
+priv fn hop(b: f32, x: f32, jump: f32) -> Key {
+    Key { at: beats(b), x, jump, pose: 2u32 }
+}
+
+priv fn clot_keys() -> [Key; 38] {
+    [
+        key(0.0, 90.0, 4u32),
+        key(1.0, 90.0, 1u32),
+        key(2.0, 130.0, 4u32),
+        key(3.0, 130.0, 1u32),
+        key(4.0, 150.0, 4u32),
+        key(5.0, 150.0, 1u32),
+        hop(6.2, 200.0, 10.0),
+        key(7.0, 200.0, 4u32),
+        key(8.0, 185.0, 1u32),
+        key(10.0, 200.0, 4u32),
+        key(11.0, 200.0, 1u32),
+        key(12.0, 170.0, 4u32),
+        key(14.0, 185.0, 1u32),
+        key(15.0, 180.0, 4u32),
+        key(16.0, 165.0, 1u32),
+        key(18.0, 180.0, 4u32),
+        key(19.0, 175.0, 1u32),
+        key(20.0, 160.0, 4u32),
+        key(22.0, 175.0, 1u32),
+        key(23.0, 170.0, 4u32),
+        key(24.0, 155.0, 1u32),
+        key(26.0, 170.0, 4u32),
+        key(27.0, 170.0, 1u32),
+        key(28.0, 160.0, 4u32),
+        key(30.0, 175.0, 1u32),
+        key(31.0, 170.0, 4u32),
+        key(32.0, 155.0, 1u32),
+        key(34.0, 170.0, 4u32),
+        key(35.0, 170.0, 1u32),
+        key(36.0, 160.0, 4u32),
+        key(37.0, 170.0, 1u32),
+        key(38.0, 170.0, 4u32),
+        key(39.0, 170.0, 1u32),
+        hop(39.7, 520.0, 20.0),
+        hop(40.4, 840.0, 16.0),
+        key(41.2, 860.0, 4u32),
+        key(42.0, 860.0, 5u32),
+        key(48.0, 860.0, 5u32),
+    ]
+}
+
+priv fn clot_x_at(t: u64) -> f32 {
+    let keys = clot_keys()
+    let last = keys.len - 1u64
+    if t <= keys[0].at { return keys[0].x }
+    if t >= keys[last].at { return keys[last].x }
+    for i in 0..last {
+        let a = keys[i]
+        let b = keys[i + 1u64]
+        if t >= a.at && t <= b.at {
+            let span = b.at - a.at
+            let u = if span == 0u64 { 1.0 } else { (t - a.at).to_f32() / span.to_f32() }
+            return lerp(a.x, b.x, c_inout(u))
+        }
+    }
+    keys[last].x
+}
+
+priv fn clot_state(t: u64) -> ClotState {
+    let keys = clot_keys()
+    let last = keys.len - 1u64
+    let x = clot_x_at(t)
+    let x2 = clot_x_at(if t + 16_666_667u64 < total_ns() { t + 16_666_667u64 } else { total_ns() })
+    let speed = (x2 - x).abs() / 0.016666667
+    let moving = clamp01(speed / 70.0)
+    let jump: f32 = 0.0
+    let pose: u32 = 4u32
+    if t >= keys[0].at && t <= keys[last].at {
+        for i in 0..last {
+            let a = keys[i]
+            let b = keys[i + 1u64]
+            if t >= a.at && t <= b.at {
+                let span = b.at - a.at
+                let u = if span == 0u64 { 1.0 } else { (t - a.at).to_f32() / span.to_f32() }
+                jump = lerp(a.jump, b.jump, c_inout(u))
+                if a.jump > 4.0 || b.jump > 4.0 {
+                    pose = 2u32
+                } else if u < 0.45 {
+                    pose = a.pose
+                } else {
+                    pose = b.pose
+                }
+                break
+            }
+        }
+    }
+    let ts = bloodshot.secs(t)
+    let bob = if pose == 4u32 { 1.6 * moving * std.f32.sin(ts * 8.5) } else { 0.0 }
+    let rot = if moving > 0.05 {
+        5.0 * moving * std.f32.sin(ts * 5.5)
+    } else {
+        4.0 * std.f32.sin(ts * 1.8 + 0.7)
+    }
+    let (sx, sy): (f32, f32) = if pose == 4u32 { (1.05, 0.94) } else if pose == 2u32 { (0.96, 1.05) } else { (1.0, 1.0) }
+    ClotState { x, jump: jump + bob, sx, sy, rot, slot: pose }
+}
+
+// ── Background, pillars, curtain, foreground ────────────────────────────────────────────────────
+
+priv fn draw_backdrop(mut stage: bloodshot.Stage, t: u64) {
+    let now_s = bloodshot.secs(t)
+    let water = bloodshot.gpu.InkWater.new()
+        .with_drop(CX, CY)
+        .with_ground(c_bg())
+        .boosted(1.7, 1.5)
+        .stirred(0.22)
+        .emerged(0.25 + 0.75 * clamp01(ramp(t, 0u64, bloodshot.ms(1200))))
+    let slot: u64 = 0u64
+    let first = bloodshot.gpu.InkPulse.fired(CX, CY, 0.0, now_s, 1.0)
+    if bloodshot.gpu.InkPulse.active(first) {
+        water = water.with_pulse(slot, first)
+        slot += 1u64
+    }
+    for s in shots() {
+        if is_curtain(s.cut) && t >= s.start && slot < 9u64 {
+            let p = bloodshot.gpu.InkPulse.fired(CX, CY, bloodshot.secs(s.start), now_s, 1.0)
+            if bloodshot.gpu.InkPulse.active(p) {
+                water = water.with_pulse(slot, p)
+                slot += 1u64
+            }
+        }
+    }
+    stage.ink_water(stage.canvas, water, now_s)
+}
+
+priv fn draw_embers(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64) {
+    let now = bloodshot.secs(t)
+    for i in 0..10u64 {
+        let fi = i.to_f32()
+        let x = 50.0 + fi * 92.0 + 20.0 * std.f32.sin(now * 0.35 + fi * 1.7)
+        let y = 260.0 + 180.0 * std.f32.sin(now * 0.22 + fi * 2.3)
+        let tw = 0.30 + 0.22 * std.f32.sin(now * 1.3 + fi * 2.1)
+        fill_r(mut v, mut stage, "ember${i}", x, y, 3.0, 3.0, bloodshot.with_alpha(c_gold(), tw), 1.5)
+    }
+}
+
+priv fn draw_pillars(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage) {
+    card(mut v, mut stage, "pillar_l", 12.0, 40.0, 34.0, 446.0, c_card(), c_line(), 6.0)
+    card(mut v, mut stage, "pillar_r", 914.0, 40.0, 34.0, 446.0, c_card(), c_line(), 6.0)
+}
+
+priv fn major_cut_at(t: u64) -> (bool, f32) {
+    let half = bloodshot.ms(430)
+    for s in shots() {
+        if is_curtain(s.cut) {
+            let c = s.start
+            if t >= c {
+                let since = t - c
+                if since < half {
+                    return (true, 0.5 + 0.5 * (since.to_f32() / half.to_f32()))
+                }
+            } else {
+                let before = c - t
+                if before < half {
+                    return (true, 0.5 - 0.5 * (before.to_f32() / half.to_f32()))
+                }
+            }
+        }
+    }
+    (false, 0.0)
+}
+
+priv fn draw_curtain(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64) {
+    let (in_tr, u) = major_cut_at(t)
+    let cover: f32 = 0.0
+    if in_tr {
+        if u < 0.42 {
+            cover = whip(u / 0.42)
+        } else if u < 0.58 {
+            cover = 1.0
+        } else {
+            cover = 1.0 - whip((u - 0.58) / 0.42)
+        }
+    }
+    let sx = if cover > 0.001 { cover } else { 0.001 }
+    stage.layer_begin(v, bloodshot.gpu.LayerTransform {
+        anchor_x: W, anchor_y: 0.0, sx, sy: 1.0, opacity: 1.0
+    })
+    stage.bleed_begin(v)
+    fill(mut v, mut stage, "curtain_body", 0.0, 0.0, W, H, c_curtain())
+    fill(mut v, mut stage, "curtain_r", W - 10.0, 0.0, 10.0, H, c_curtain_edge())
+    fill(mut v, mut stage, "curtain_l", 0.0, 0.0, 10.0, H, c_curtain_edge())
+    for i in 0..4u64 {
+        let d = 12.0 + (i % 2u64).to_f32() * 6.0
+        let y = 46.0 + i.to_f32() * 128.0
+        fill_r(mut v, mut stage, "cdrop_r${i}", W - 26.0 - (i % 2u64).to_f32() * 8.0, y, d, d, c_curtain_edge(), d * 0.5)
+        fill_r(mut v, mut stage, "cdrop_l${i}", 12.0 + (i % 2u64).to_f32() * 8.0, y + 28.0, d, d, c_curtain_edge(), d * 0.5)
+    }
+    stage.bleed_end(v)
+    stage.layer_end(v)
+}
+
+priv fn draw_clot(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64, cx: f32, cy: f32, z: f32) {
+    let cs = clot_state(t)
+    let h = 118.0
+    let w = h * 431.0 / 512.0
+    let feet = FLOOR - cs.jump
+    let rect = ui.Rect.new(cs.x - w * 0.5, feet - h, w, h)
+    let c_y = feet - h * 0.5
+    stage.layer_begin(v, screen_affine(cx, cy, z, cs.x, c_y, cs.sx, cs.sy, cs.rot))
+    stage.bleed_begin(v)
+    stage.image(cs.slot, rect, 1.0)
+    stage.bleed_end(v)
+    stage.layer_end(v)
+}
+
+priv fn draw_foreground(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, cx: f32, cy: f32, z: f32) {
+    stage.layer_begin(v, zoom_xf(cx, cy, z))
+    stage.bleed_begin(v)
+    fill(mut v, mut stage, "ledge", 0.0, LEDGE_Y, W, H - LEDGE_Y, c_fg())
+    fill(mut v, mut stage, "ledge_top", 0.0, LEDGE_Y, W, 2.0, c_line())
+    card(mut v, mut stage, "crate_l", 16.0, 430.0, 74.0, 56.0, c_card(), c_line(), 4.0)
+    fill(mut v, mut stage, "crate_l1", 22.0, 448.0, 62.0, 2.0, c_line())
+    fill(mut v, mut stage, "crate_l2", 22.0, 464.0, 62.0, 2.0, c_line())
+    card(mut v, mut stage, "crate_r", 870.0, 430.0, 74.0, 56.0, c_card(), c_line(), 4.0)
+    fill(mut v, mut stage, "crate_r1", 876.0, 448.0, 62.0, 2.0, c_line())
+    fill(mut v, mut stage, "crate_r2", 876.0, 464.0, 62.0, 2.0, c_line())
+    stage.bleed_end(v)
+    stage.layer_end(v)
+}
+
+// ── Effect layers ───────────────────────────────────────────────────────────────────────────────
+
+priv fn draw_candle_layer(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t: u64) {
+    let flick = 0.75 + 0.25 * std.f32.sin(bloodshot.secs(t) * 5.3)
+    stage.layer_begin(v, bloodshot.gpu.LayerTransform.identity())
+    stage.bleed_begin(v)
+    fill_r(mut v, mut stage, "candle_l", 54.0, 108.0, 12.0, 18.0, c_gold(), 6.0)
+    fill_r(mut v, mut stage, "candle_r", 894.0, 108.0, 12.0, 18.0, c_gold(), 6.0)
+    stage.bleed_end(v)
+    stage.layer_effect(bloodshot.gpu.LayerEffect.glow(bloodshot.gpu.Glow {
+        threshold: 0.3, knee: 0.2, tint: c_gold(), radius_px: 38.0 * flick, decay: 0.5, intensity: 1.05, alpha_falloff: 0.8
+    }))
+    stage.layer_end(v)
+}
+
+priv fn draw_disc_layer(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, r: Rig) {
+    stage.layer_begin(v, bloodshot.gpu.LayerTransform.identity())
+    stage.bleed_begin(v)
+    face_c(mut v, mut stage, "disc1", DISC1, CX, 130.0, DISC_PT, BRAND_FACE, c_bone(), r.w_disc1)
+    face_c(mut v, mut stage, "disc2", DISC2, CX, 242.0, DISC_PT, BRAND_FACE, c_red(), r.w_disc2)
+    stage.bleed_end(v)
+    stage.layer_effect(bloodshot.gpu.LayerEffect.drop_shadow(bloodshot.gpu.DropShadow {
+        radius_px: 0.0, spread_px: 4.0, dx_px: 0.0, dy_px: 6.0, tint: ui.Color.srgb(58u8, 5u8, 9u8, 1.0)
+    }))
+    stage.layer_effect(bloodshot.gpu.LayerEffect.glow(bloodshot.gpu.Glow {
+        threshold: 0.45, knee: 0.2, tint: c_hot(), radius_px: 38.0, decay: 0.5, intensity: 1.05, alpha_falloff: 0.8
+    }))
+    stage.layer_end(v)
+}
+
+priv fn draw_wordmark_layer(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, r: Rig, y: f32, radius: f32, intensity: f32) {
+    stage.layer_begin(v, bloodshot.gpu.LayerTransform.identity())
+    stage.bleed_begin(v)
+    brand_wordmark(mut v, mut stage, CX - r.w_brand * 0.5, y, BRAND_PT, r)
+    stage.bleed_end(v)
+    stage.layer_effect(bloodshot.gpu.LayerEffect.drop_shadow(bloodshot.gpu.DropShadow {
+        radius_px: 0.0, spread_px: 4.0, dx_px: 0.0, dy_px: 6.0, tint: ui.Color.srgb(58u8, 5u8, 9u8, 1.0)
+    }))
+    stage.layer_effect(bloodshot.gpu.LayerEffect.glow(bloodshot.gpu.Glow {
+        threshold: 0.45, knee: 0.2, tint: c_hot(), radius_px: radius, decay: 0.5, intensity, alpha_falloff: 0.8
+    }))
+    stage.layer_end(v)
+}
+
+// ── Content per shot ────────────────────────────────────────────────────────────────────────────
+
+priv fn draw_disclaimer(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage) {
+    fill_r(mut v, mut stage, "disc_bar", CX - 110.0, 360.0, 220.0, 3.0, c_red(), 1.5)
+    label_c(mut v, mut stage, "disc_sub", DISC_SUB, CX, 376.0, 10.5, ui.FACE_MONO, c_muted())
+    label_c(mut v, mut stage, "disc_ver", "DRACCULA 0.0.6 · HYBRID PQC", CX, 404.0, 9.0, ui.FACE_MONO, c_gold())
+}
+
+priv fn draw_title(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, r: Rig, t: u64) {
+    face_c(mut v, mut stage, "t_title", TITLE_TEXT, CX, 258.0, TITLE_PT, HEAD_FACE, c_red(), r.w_title)
+    face_c(mut v, mut stage, "t_sub", SUB_TEXT, CX, 316.0, SUB_PT, HEAD_FACE, c_ice(), r.w_sub)
+    fill_r(mut v, mut stage, "t_bar", CX - 90.0, 362.0, 180.0, 3.0, c_gold(), 1.5)
+    let dom_u = 0.9 + 0.1 * std.f32.sin(bloodshot.secs(t) * 1.2)
+    face_c(mut v, mut stage, "t_domain", DOMAIN_TEXT, CX, 378.0, DOMAIN_PT, HEAD_FACE, bloodshot.with_alpha(c_hot(), dom_u), r.w_domain)
+    label_c(mut v, mut stage, "t_legal", LEGAL_TEXT, CX, 428.0, 9.0, ui.FACE_MONO, c_muted())
+}
+
+priv fn draw_threat(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, r: Rig, t: u64) {
+    face_c(mut v, mut stage, "th_h1", H1_TEXT, CX, 34.0, H1_PT, HEAD_FACE, c_bone(), r.w_h1)
+    face_c(mut v, mut stage, "th_h2", H2_TEXT, CX, 92.0, H1_PT, HEAD_FACE, c_red(), r.w_h2)
+    label_c(mut v, mut stage, "th_sub", "classical key exchange has a shelf life", CX, 152.0, 9.5, ui.FACE_MONO, c_muted())
+
+    card_bw(mut v, mut stage, "cap", 64.0, 180.0, 400.0, 190.0, c_card(), c_line(), 1.5, 12.0, 0.45)
+    label(mut v, mut stage, "cap_t", "CAPTURED TRAFFIC · TODAY", 84.0, 192.0, 10.0, ui.FACE_MONO, c_gold())
+    let hex: [str; 5] = [
+        "48 45 4c 4c 4f 20 01 00 00 00 00 00",
+        "7a 3f c1 90 22 8e b4 51 0c 77 a1 6d",
+        "e0 4b 9c 13 5a f2 88 71 6c 09 dd 34",
+        "91 2f 6a c8 4d 17 b3 0e 5c aa 74 19",
+        "f8 03 62 9b e4 51 7d 20 8a c6 35 bf",
+    ]
+    for i in 0..5u64 {
+        label(mut v, mut stage, "hex${i}", hex[i], 84.0, 218.0 + i.to_f32() * 19.0, 8.5, ui.FACE_MONO, c_bone())
+    }
+    label(mut v, mut stage, "cap_f", "stored today · decrypt later", 84.0, 332.0, 9.0, ui.FACE_MONO, c_muted())
+
+    card_bw(mut v, mut stage, "qadv", 496.0, 180.0, 400.0, 190.0, c_card(), c_ice_dim(), 1.5, 12.0, 0.45)
+    label(mut v, mut stage, "qadv_t", "QUANTUM ADVERSARY · LATER", 516.0, 192.0, 10.0, ui.FACE_MONO, c_ice())
+    let now = bloodshot.secs(t)
+    for i in 0..5u64 {
+        for j in 0..4u64 {
+            let wave = 0.5 + 0.5 * std.f32.sin(now * 2.2 - (i + j).to_f32() * 0.75)
+            let sz = 5.0 + 4.0 * wave
+            let px = 530.0 + i.to_f32() * 34.0
+            let py = 226.0 + j.to_f32() * 30.0
+            fill_r(mut v, mut stage, "qd${i}_${j}", px - sz * 0.5, py - sz * 0.5, sz, sz, bloodshot.mix_color(c_ice_dim(), c_ice(), wave), sz * 0.5)
+        }
+    }
+    label(mut v, mut stage, "qadv_f", "breaks X25519 · not ML-KEM-768", 516.0, 332.0, 9.0, ui.FACE_MONO, c_muted())
+
+    face_c(mut v, mut stage, "th_warn", WARN_TEXT, CX, 388.0, WARN_PT, HEAD_FACE, c_red(), r.w_warn)
+}
+
+priv fn draw_hybrid(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, r: Rig, t: u64) {
+    face_c(mut v, mut stage, "hy_h", HYBRID_TEXT, CX, 32.0, HYBRID_PT, HEAD_FACE, c_bone(), r.w_hybrid)
+    label_c(mut v, mut stage, "hy_sub", "TWO INDEPENDENT SECRETS -> ONE SESSION KEY", CX, 88.0, 9.5, ui.FACE_MONO, c_muted())
+
+    card_bw(mut v, mut stage, "hy_x", 110.0, 116.0, 330.0, 112.0, c_card(), c_line(), 1.5, 12.0, 0.45)
+    face_c(mut v, mut stage, "hy_xt", X_TEXT, 275.0, 126.0, CARD_T_PT, HEAD_FACE, c_red(), r.w_x)
+    label_c(mut v, mut stage, "hy_x1", "classical ECDH · 32-byte public key", 275.0, 178.0, 8.5, ui.FACE_MONO, c_bone())
+    label_c(mut v, mut stage, "hy_x2", "ephemeral keypair per session", 275.0, 196.0, 8.5, ui.FACE_MONO, c_muted())
+
+    card_bw(mut v, mut stage, "hy_k", 520.0, 116.0, 330.0, 112.0, c_card(), c_ice_dim(), 1.5, 12.0, 0.45)
+    face_c(mut v, mut stage, "hy_kt", KEM_TEXT, 685.0, 126.0, CARD_T_PT, HEAD_FACE, c_ice(), r.w_kem)
+    label_c(mut v, mut stage, "hy_k1", "FIPS 203 module-lattice KEM", 685.0, 178.0, 8.5, ui.FACE_MONO, c_bone())
+    label_c(mut v, mut stage, "hy_k2", "encapsulation key · 1,184 B", 685.0, 196.0, 8.5, ui.FACE_MONO, c_muted())
+
+    pill(mut v, mut stage, "hy_mid", "HYBRID", 480.0, 156.0, 74.0, 30.0, c_gold(), c_gold(), 8.5)
+
+    card_bw(mut v, mut stage, "hy_key", 150.0, 244.0, 660.0, 108.0, c_card(), c_line(), 1.5, 12.0, 0.45)
+    face_c(mut v, mut stage, "hy_sk", SKEY_TEXT, CX, 250.0, SKEY_PT, HEAD_FACE, c_gold(), r.w_skey)
+    label_c(mut v, mut stage, "hy_f1", "SHA256(\"c2/session/v3\" || x25519_ss || mlkem_ss ||", CX, 288.0, 8.5, ui.FACE_MONO, c_bone())
+    label_c(mut v, mut stage, "hy_f2", "beacon_pub || server_pub || mlkem_ek || mlkem_ct || session_id)", CX, 306.0, 8.5, ui.FACE_MONO, c_bone())
+
+    face_c(mut v, mut stage, "hy_sec", SECURE_TEXT, CX, 366.0, SECURE_PT, HEAD_FACE, c_gold(), r.w_secure)
+}
+
+priv fn draw_handshake(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, r: Rig, t: u64, ack: bool) {
+    let is_ack = ack
+    let head = if is_ack { "HANDSHAKE · 2/3" } else { "HANDSHAKE · 1/3" }
+    let dir_text = if is_ack { S2B_TEXT } else { B2S_TEXT }
+    let dir_w = if is_ack { r.w_s2b } else { r.w_b2s }
+    label_c(mut v, mut stage, "hs_step", head, CX, 26.0, 10.0, ui.FACE_MONO, c_gold())
+    face_c(mut v, mut stage, "hs_dir", dir_text, CX, 48.0, HS_PT, HEAD_FACE, if is_ack { c_ice() } else { c_bone() }, dir_w)
+
+    card_bw(mut v, mut stage, "node_b", 48.0, 204.0, 150.0, 78.0, c_card(), c_line(), 1.5, 10.0, 0.35)
+    label(mut v, mut stage, "node_bt", "BEACON", 64.0, 214.0, 10.0, ui.FACE_MONO, c_hot())
+    label(mut v, mut stage, "node_bs", "ephemeral keys", 64.0, 238.0, 8.5, ui.FACE_MONO, c_muted())
+    card_bw(mut v, mut stage, "node_s", 762.0, 204.0, 150.0, 78.0, c_card(), c_ice_dim(), 1.5, 10.0, 0.35)
+    label(mut v, mut stage, "node_st", "SERVER", 778.0, 214.0, 10.0, ui.FACE_MONO, c_ice())
+    label(mut v, mut stage, "node_ss", "teamserver", 778.0, 238.0, 8.5, ui.FACE_MONO, c_muted())
+
+    fill_r(mut v, mut stage, "wire", 198.0, 241.0, 564.0, 4.0, c_line(), 2.0)
+
+    let start = if is_ack { bar(4) } else { bar(3) }
+    let u = c_inout(ramp(t, start + bloodshot.ms(100), bloodshot.ms(900)))
+    let px = if is_ack { lerp(500.0, 350.0, u) } else { lerp(215.0, 350.0, u) }
+    let py = 106.0
+    card_bw(mut v, mut stage, "pkt", px, py, 260.0, 114.0, c_card2(), if is_ack { c_ice() } else { c_hot() }, 1.5, 12.0, 0.5)
+    face_c(mut v, mut stage, "pkt_t", if is_ack { HELLOACK_TEXT } else { HELLO_TEXT }, px + 130.0, py + 8.0, HELLO_PT, HEAD_FACE, if is_ack { c_ice() } else { c_hot() }, if is_ack { r.w_helloack } else { r.w_hello })
+    let l1 = if is_ack { "server X25519 pub · 32 B" } else { "X25519 pub · 32 B" }
+    let l2 = if is_ack { "ML-KEM-768 ct · 1,088 B" } else { "ML-KEM-768 ek · 1,184 B" }
+    let l3 = if is_ack { "encapsulated shared secret" } else { "PSK enrollment key" }
+    label_c(mut v, mut stage, "pkt_l1", l1, px + 130.0, py + 46.0, 8.5, ui.FACE_MONO, c_bone())
+    label_c(mut v, mut stage, "pkt_l2", l2, px + 130.0, py + 62.0, 8.5, ui.FACE_MONO, c_ice())
+    label_c(mut v, mut stage, "pkt_l3", l3, px + 130.0, py + 78.0, 8.5, ui.FACE_MONO, c_gold())
+
+    let c1 = if is_ack {
+        "Server encapsulates to the beacon's ek: (shared, ct)."
+    } else {
+        "Beacon sends its ephemeral X25519 pubkey and ML-KEM-768 encapsulation key."
+    }
+    let c2 = if is_ack {
+        "No long-term KEM key on the server · beacon decapsulates with its dk"
+    } else {
+        "Sealed with the PSK enrollment key · server answers with HELLO_ACK"
+    }
+    label_c(mut v, mut stage, "hs_c1", c1, CX, 344.0, 9.5, ui.FACE_MONO, c_bone())
+    label_c(mut v, mut stage, "hs_c2", c2, CX, 364.0, 9.5, ui.FACE_MONO, c_muted())
+}
+
+priv fn draw_derive(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, r: Rig, t: u64) {
+    label_c(mut v, mut stage, "dv_step", "HANDSHAKE · 3/3", CX, 26.0, 10.0, ui.FACE_MONO, c_gold())
+    face_c(mut v, mut stage, "dv_h", DERIVE_TEXT, CX, 48.0, DERIVE_PT, HEAD_FACE, c_bone(), r.w_derive)
+
+    card_bw(mut v, mut stage, "dv_x", 80.0, 112.0, 260.0, 58.0, c_card(), c_line(), 1.5, 10.0, 0.35)
+    label_c(mut v, mut stage, "dv_xt", "X25519 shared", 210.0, 120.0, 9.5, ui.FACE_MONO, c_hot())
+    label_c(mut v, mut stage, "dv_xs", "32 B", 210.0, 138.0, 8.5, ui.FACE_MONO, c_muted())
+    card_bw(mut v, mut stage, "dv_k", 620.0, 112.0, 260.0, 58.0, c_card(), c_ice_dim(), 1.5, 10.0, 0.35)
+    label_c(mut v, mut stage, "dv_kt", "ML-KEM-768 shared", 750.0, 120.0, 9.5, ui.FACE_MONO, c_ice())
+    label_c(mut v, mut stage, "dv_ks", "32 B", 750.0, 138.0, 8.5, ui.FACE_MONO, c_muted())
+
+    let now = bloodshot.secs(t)
+    let s1 = 0.5 + 0.5 * std.f32.sin(now * 2.6)
+    let s2 = 0.5 + 0.5 * std.f32.sin(now * 2.6 + 3.14159)
+    fill_r(mut v, mut stage, "dv_a1", 340.0, 140.0, 80.0, 3.0, c_line(), 1.5)
+    fill_r(mut v, mut stage, "dv_a2", 540.0, 140.0, 80.0, 3.0, c_line(), 1.5)
+    fill_r(mut v, mut stage, "dv_v1", 418.0, 140.0, 3.0, 38.0, c_line(), 1.5)
+    fill_r(mut v, mut stage, "dv_v2", 539.0, 140.0, 3.0, 38.0, c_line(), 1.5)
+    fill_r(mut v, mut stage, "dv_d1", 342.0 + s1 * 72.0, 137.0, 9.0, 9.0, c_hot(), 4.5)
+    fill_r(mut v, mut stage, "dv_d2", 616.0 - s2 * 72.0, 137.0, 9.0, 9.0, c_ice(), 4.5)
+
+    let hit = bloodshot.flash(t, beat(22), bloodshot.ms(320))
+    let border = bloodshot.mix_color(c_line(), c_gold(), 0.35 + 0.65 * hit)
+    card_bw(mut v, mut stage, "dv_lock", 330.0, 176.0, 300.0, 166.0, c_card(), border, 1.5 + hit * 1.5, 14.0, 0.55)
+    outline(mut v, mut stage, "lock_sh", 452.0, 186.0, 56.0, 44.0, c_gold(), 3.0, 22.0)
+    card_bw(mut v, mut stage, "lock_body", 442.0, 208.0, 76.0, 48.0, c_card2(), c_gold(), 2.0, 8.0, 0.0)
+    fill_r(mut v, mut stage, "lock_hole", 476.0, 226.0, 8.0, 14.0, c_gold(), 4.0)
+    face_c(mut v, mut stage, "dv_sk", SKEY_TEXT, CX, 264.0, SKEY_PT, HEAD_FACE, c_gold(), r.w_skey)
+    label_c(mut v, mut stage, "dv_ver", "c2/session/v3", CX, 300.0, 8.5, ui.FACE_MONO, c_muted())
+
+    label_c(mut v, mut stage, "dv_tr", "transcript: beacon_pub · server_pub · mlkem_ek · mlkem_ct · session_id", CX, 352.0, 9.0, ui.FACE_MONO, c_bone())
+    face_c(mut v, mut stage, "dv_sec", SECURE_TEXT, CX, 374.0, SECURE_PT, HEAD_FACE, c_gold(), r.w_secure)
+    if t >= beat(22) {
+        let a = ramp(t, beat(22), bloodshot.ms(220))
+        pill_a(mut v, mut stage, "dv_est", "KEY ESTABLISHED", CX, 414.0, 160.0, 24.0, c_green(), c_green(), 8.5, a)
+    }
+}
+
+priv fn draw_lattice(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, r: Rig, t: u64) {
+    face_c(mut v, mut stage, "lt_h", FIPS_TEXT, CX, 32.0, FIPS_PT, HEAD_FACE, c_ice(), r.w_fips)
+    label_c(mut v, mut stage, "lt_sub", "MODULE-LWE · n = 256 · q = 3329 · k = 3", CX, 88.0, 9.5, ui.FACE_MONO, c_muted())
+
+    card_bw(mut v, mut stage, "lt_mat", 70.0, 122.0, 380.0, 252.0, c_card(), c_line(), 1.5, 12.0, 0.45)
+    label(mut v, mut stage, "lt_mat_t", "A · 3x3 MODULE MATRIX", 86.0, 134.0, 10.0, ui.FACE_MONO, c_gold())
+    let vals: [str; 9] = ["1247", "0891", "3104", "0517", "2766", "1630", "2298", "0073", "3021"]
+    let now = bloodshot.secs(t)
+    for i in 0..3u64 {
+        for j in 0..3u64 {
+            let idx = i * 3u64 + j
+            let cx0 = 86.0 + j.to_f32() * 116.0
+            let cy0 = 160.0 + i.to_f32() * 56.0
+            let wave = 0.5 + 0.5 * std.f32.sin(now * 2.0 - (i + j).to_f32() * 0.7)
+            let bcol = bloodshot.mix_color(c_line(), c_ice(), wave * 0.55)
+            card_bw(mut v, mut stage, "mc${i}_${j}", cx0, cy0, 104.0, 46.0, c_card2(), bcol, 1.0 + wave * 0.4, 6.0, 0.0)
+            label_c(mut v, mut stage, "mv${i}_${j}", vals[idx], cx0 + 52.0, cy0 + 16.0, 9.5, ui.FACE_MONO, bloodshot.mix_color(c_muted(), c_ice(), wave * 0.6))
+        }
+    }
+    label_c(mut v, mut stage, "lt_mat_f", "A[i][j] <- SampleNTT(rho || j || i)", 260.0, 344.0, 8.5, ui.FACE_MONO, c_muted())
+
+    card_bw(mut v, mut stage, "lt_eq", 480.0, 122.0, 410.0, 252.0, c_card(), c_ice_dim(), 1.5, 12.0, 0.45)
+    label(mut v, mut stage, "lt_eq_t", "KEYGEN · ENCRYPT · DECRYPT", 496.0, 134.0, 10.0, ui.FACE_MONO, c_ice())
+    label(mut v, mut stage, "lt_eq1", "t = A·s + e", 496.0, 160.0, 15.0, ui.FACE_MONO, c_bone())
+    label(mut v, mut stage, "lt_eq2", "s, e <- CBD_2(PRF(sigma, N))", 496.0, 204.0, 9.0, ui.FACE_MONO, c_bone())
+    label(mut v, mut stage, "lt_eq3", "t_hat = A_hat o s_hat + e_hat", 496.0, 226.0, 9.0, ui.FACE_MONO, c_bone())
+    label(mut v, mut stage, "lt_eq4", "NTT over Z_q[X] / (X^256 + 1)", 496.0, 248.0, 9.0, ui.FACE_MONO, c_muted())
+    label(mut v, mut stage, "lt_eq5", "Compress_du, Compress_dv -> ct", 496.0, 270.0, 9.0, ui.FACE_MONO, c_muted())
+    pill(mut v, mut stage, "lt_fips", "NIST FIPS 203", 575.0, 312.0, 150.0, 28.0, c_ice(), c_ice(), 8.5)
+
+    label_c(mut v, mut stage, "lt_foot", "pure Blood · src/mlkem.blood · cross-checked against OpenSSL 3.5", CX, 390.0, 9.0, ui.FACE_MONO, c_muted())
+}
+
+priv fn draw_sizes(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, r: Rig, t: u64) {
+    face_c(mut v, mut stage, "sz_h", SIZES_TEXT, CX, 32.0, SIZES_PT, HEAD_FACE, c_bone(), r.w_sizes)
+    label_c(mut v, mut stage, "sz_sub", "ML-KEM-768 byte sizes · every beacon session", CX, 86.0, 9.5, ui.FACE_MONO, c_muted())
+
+    let xs: [f32; 4] = [67.0, 277.0, 487.0, 697.0]
+    let nums: [str; 4] = ["1,184 B", "2,400 B", "1,088 B", "32 B"]
+    let labels: [str; 4] = ["encapsulation key", "decapsulation key", "ciphertext", "shared secret"]
+    let subs: [str; 4] = ["ek · beacon -> server", "dk · beacon only", "ct · server -> beacon", "both sides derive"]
+    let cols: [ui.Color; 4] = [c_ice(), c_gold(), c_hot(), c_green()]
+    for i in 0..4u64 {
+        let x = xs[i]
+        let c = cols[i]
+        card_bw(mut v, mut stage, "sz_c${i}", x, 116.0, 196.0, 106.0, c_card(), c_line(), 1.5, 10.0, 0.4)
+        label_c(mut v, mut stage, "sz_n${i}", nums[i], x + 98.0, 128.0, 16.0, ui.FACE_MONO, c)
+        label_c(mut v, mut stage, "sz_l${i}", labels[i], x + 98.0, 162.0, 8.5, ui.FACE_MONO, c_bone())
+        label_c(mut v, mut stage, "sz_s${i}", subs[i], x + 98.0, 182.0, 8.0, ui.FACE_MONO, c_muted())
+    }
+
+    card_bw(mut v, mut stage, "sz_term", 110.0, 240.0, 740.0, 144.0, c_card2(), c_line(), 1.5, 10.0, 0.45)
+    fill_r(mut v, mut stage, "sz_d1", 126.0, 254.0, 8.0, 8.0, c_red(), 4.0)
+    fill_r(mut v, mut stage, "sz_d2", 140.0, 254.0, 8.0, 8.0, c_gold(), 4.0)
+    fill_r(mut v, mut stage, "sz_d3", 154.0, 254.0, 8.0, 8.0, c_green(), 4.0)
+    label(mut v, mut stage, "sz_tt", "blood test -k ml-kem · src/mlkem_tests.blood", 174.0, 248.0, 8.5, ui.FACE_MONO, c_muted())
+    label(mut v, mut stage, "sz_t1", "$ blood test -k ml-kem", 130.0, 272.0, 9.0, ui.FACE_MONO, c_gold())
+    label(mut v, mut stage, "sz_t2", "ok listed=0 picked=2 executed=2 passed=2 failed=0", 130.0, 290.0, 9.0, ui.FACE_MONO, c_bone())
+    label(mut v, mut stage, "sz_t3", "KAT: ek / dk / ct / ss == OpenSSL 3.5 ML-KEM-768", 130.0, 308.0, 9.0, ui.FACE_MONO, c_ice())
+    label(mut v, mut stage, "sz_t4", "interop: encaps(ours) -> OpenSSL decaps == ss", 130.0, 326.0, 9.0, ui.FACE_MONO, c_bone())
+    label(mut v, mut stage, "sz_t5", "         OpenSSL encaps -> decaps(ours) == ss", 130.0, 344.0, 9.0, ui.FACE_MONO, c_bone())
+    let ok_u = ramp(t, bar(7) + bloodshot.ms(1100), bloodshot.ms(220))
+    pill_a(mut v, mut stage, "sz_pass", "PASS", 798.0, 326.0, 72.0, 28.0, c_green(), c_green(), 9.0, ok_u)
+    label_c(mut v, mut stage, "sz_foot", "FIPS 203 · deterministic KAT in src/mlkem_tests.blood", CX, 398.0, 9.0, ui.FACE_MONO, c_muted())
+}
+
+priv fn draw_log(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, r: Rig, t: u64) {
+    face_c(mut v, mut stage, "lg_h", LIVE_TEXT, CX, 28.0, LIVE_PT, HEAD_FACE, c_ice(), r.w_live)
+    card_bw(mut v, mut stage, "lg_term", 100.0, 92.0, 760.0, 320.0, c_card2(), c_line(), 1.5, 12.0, 0.5)
+    fill_r(mut v, mut stage, "lg_d1", 116.0, 105.0, 8.0, 8.0, c_red(), 4.0)
+    fill_r(mut v, mut stage, "lg_d2", 132.0, 105.0, 8.0, 8.0, c_gold(), 4.0)
+    fill_r(mut v, mut stage, "lg_d3", 148.0, 105.0, 8.0, 8.0, c_green(), 4.0)
+    label(mut v, mut stage, "lg_tt", "draccula — beacon session · 127.0.0.1:4000", 168.0, 99.0, 8.5, ui.FACE_MONO, c_muted())
+    fill(mut v, mut stage, "lg_sep", 100.0, 124.0, 760.0, 1.0, c_line())
+
+    let lines: [str; 8] = [
+        "[beacon] HELLO        x25519_pub=32 B   mlkem_ek=1,184 B",
+        "[server] HELLO_ACK    x25519_pub=32 B   mlkem_ct=1,088 B",
+        "[beacon] decaps(ct)   -> mlkem_ss",
+        "[both]   SHA256(\"c2/session/v3\" || x25519_ss || mlkem_ss ||",
+        "         beacon_pub || server_pub || ek || ct || session_id)",
+        "         -> session_key",
+        "session established · replay window 64 · ChaCha20-Poly1305",
+        "[both]   key agreement complete · 2 independent secrets mixed",
+    ]
+    let ys: [f32; 8] = [142.0, 170.0, 198.0, 226.0, 252.0, 278.0, 310.0, 340.0]
+    let cols: [ui.Color; 8] = [c_bone(), c_ice(), c_ice(), c_gold(), c_gold(), c_gold(), c_green(), c_ice()]
+    let starts: [u64; 8] = [
+        bar(8) + bloodshot.ms(120),
+        bar(8) + bloodshot.ms(560),
+        bar(8) + bloodshot.ms(1000),
+        bar(8) + bloodshot.ms(1360),
+        bar(8) + bloodshot.ms(1500),
+        bar(8) + bloodshot.ms(1640),
+        bar(8) + bloodshot.ms(1720),
+        bar(8) + bloodshot.ms(1980),
+    ]
+    for i in 0..8u64 {
+        let a = ramp(t, starts[i], bloodshot.ms(180))
+        if a > 0.001 {
+            label(mut v, mut stage, "lg_l${i}", lines[i], 126.0, ys[i], 9.5, ui.FACE_MONO, bloodshot.with_alpha(cols[i], a))
+        }
+    }
+    label_c(mut v, mut stage, "lg_foot", "HELLO is PSK-sealed; every later datagram uses the hybrid session key.", CX, 430.0, 9.0, ui.FACE_MONO, c_muted())
+}
+
+priv fn draw_proof(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, r: Rig, t: u64) {
+    face_c(mut v, mut stage, "pf_h", PROOF_TEXT, CX, 28.0, SIZES_PT, HEAD_FACE, c_bone(), r.w_op)
+    card_bw(mut v, mut stage, "pf_term", 120.0, 92.0, 720.0, 208.0, c_card2(), c_line(), 1.5, 12.0, 0.5)
+    fill_r(mut v, mut stage, "pf_d1", 136.0, 105.0, 8.0, 8.0, c_red(), 4.0)
+    fill_r(mut v, mut stage, "pf_d2", 152.0, 105.0, 8.0, 8.0, c_gold(), 4.0)
+    fill_r(mut v, mut stage, "pf_d3", 168.0, 105.0, 8.0, 8.0, c_green(), 4.0)
+    label(mut v, mut stage, "pf_tt", "alpha@draccula — exec", 188.0, 99.0, 8.5, ui.FACE_MONO, c_muted())
+    fill(mut v, mut stage, "pf_sep", 120.0, 124.0, 720.0, 1.0, c_line())
+    label(mut v, mut stage, "pf_cmd", "alpha $ exec 52070494542005794 echo hybrid-ok", 140.0, 138.0, 9.5, ui.FACE_MONO, c_gold())
+    label(mut v, mut stage, "pf_q", "task 2 queued · operator alpha", 140.0, 164.0, 9.5, ui.FACE_MONO, c_muted())
+    let r_u = ramp(t, bar(9) + bloodshot.ms(900), bloodshot.ms(200))
+    if r_u > 0.001 {
+        label(mut v, mut stage, "pf_res", "[beacon] result 2 · status 0 · 20 B", 140.0, 192.0, 9.5, ui.FACE_MONO, bloodshot.with_alpha(c_ice(), r_u))
+        label(mut v, mut stage, "pf_out", "hybrid-ok", 140.0, 222.0, 16.0, ui.FACE_MONO, bloodshot.with_alpha(c_green(), r_u))
+        label(mut v, mut stage, "pf_exit", "[exit 0]", 140.0, 258.0, 9.0, ui.FACE_MONO, bloodshot.with_alpha(c_muted(), r_u))
+    }
+    let v_u = ramp(t, bar(9) + bloodshot.ms(1400), bloodshot.ms(260))
+    if v_u > 0.004 {
+        let pw = r.w_verified + 56.0
+        card_bw(mut v, mut stage, "pf_pill", CX - pw * 0.5, 314.0, pw, 64.0, bloodshot.with_alpha(c_card2(), v_u), bloodshot.with_alpha(c_green(), v_u), 2.0, 12.0, 0.0)
+        face_c(mut v, mut stage, "pf_ver", VERIFIED_TEXT, CX, 322.0, VERIFIED_PT, HEAD_FACE, bloodshot.with_alpha(c_green(), v_u), r.w_verified)
+    }
+    let h_u = ramp(t, bar(9) + bloodshot.ms(1700), bloodshot.ms(260))
+    if h_u > 0.001 {
+        face_c(mut v, mut stage, "pf_hs", HSESS_TEXT, CX, 390.0, HSESS_PT, HEAD_FACE, bloodshot.with_alpha(c_ice(), h_u), r.w_hs)
+    }
+}
+
+priv fn draw_finale(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, r: Rig, t: u64) {
+    face_c(mut v, mut stage, "fi_title", TITLE_TEXT, CX, 244.0, FINALE_PT, HEAD_FACE, c_red(), r.w_title * (FINALE_PT / TITLE_PT))
+    face_c(mut v, mut stage, "fi_sub", SUB_TEXT, CX, 296.0, SUB_PT, HEAD_FACE, c_ice(), r.w_sub)
+    let labels: [str; 5] = ["X25519", "ML-KEM-768", "FIPS 203", "c2/session/v3", "ChaCha20-Poly1305"]
+    let ws: [f32; 5] = [
+        bloodshot.text_w(labels[0], 8.5, ui.FACE_MONO) + 28.0,
+        bloodshot.text_w(labels[1], 8.5, ui.FACE_MONO) + 28.0,
+        bloodshot.text_w(labels[2], 8.5, ui.FACE_MONO) + 28.0,
+        bloodshot.text_w(labels[3], 8.5, ui.FACE_MONO) + 28.0,
+        bloodshot.text_w(labels[4], 8.5, ui.FACE_MONO) + 28.0,
+    ]
+    let total = ws[0] + ws[1] + ws[2] + ws[3] + ws[4] + 40.0
+    let px = (W - total) * 0.5
+    for i in 0..5u64 {
+        let bcol = if i == 1u64 || i == 2u64 { c_ice_dim() } else { c_line() }
+        pill(mut v, mut stage, "fi_p${i}", labels[i], px + ws[i] * 0.5, 344.0, ws[i], 28.0, bcol, c_bone(), 8.5)
+        px += ws[i] + 10.0
+    }
+    face_c(mut v, mut stage, "fi_dom", DOMAIN_TEXT, CX, 386.0, DOMAIN_PT, HEAD_FACE, c_hot(), r.w_domain)
+    label_c(mut v, mut stage, "fi_repo", REPO_TEXT, CX, 424.0, 9.5, ui.FACE_MONO, c_gold())
+    label_c(mut v, mut stage, "fi_legal", LEGAL_TEXT, CX, 444.0, 8.5, ui.FACE_MONO, c_muted())
+}
+
+priv fn draw_content(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, r: Rig, t: u64) {
+    let shot = shot_at(t)
+    match shot.kind {
+        ShotKind.Disclaimer => draw_disclaimer(mut v, mut stage)
+        ShotKind.Title => draw_title(mut v, mut stage, r, t)
+        ShotKind.Threat => draw_threat(mut v, mut stage, r, t)
+        ShotKind.Hybrid => draw_hybrid(mut v, mut stage, r, t)
+        ShotKind.Hello => draw_handshake(mut v, mut stage, r, t, false)
+        ShotKind.HelloAck => draw_handshake(mut v, mut stage, r, t, true)
+        ShotKind.Derive => draw_derive(mut v, mut stage, r, t)
+        ShotKind.Lattice => draw_lattice(mut v, mut stage, r, t)
+        ShotKind.Sizes => draw_sizes(mut v, mut stage, r, t)
+        ShotKind.Log => draw_log(mut v, mut stage, r, t)
+        ShotKind.Proof => draw_proof(mut v, mut stage, r, t)
+        ShotKind.Finale => draw_finale(mut v, mut stage, r, t)
+    }
+}
+
+impl bloodshot.Painter for Rig {
+    fn draw(r: Rig, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+        let t = sample.t_ns
+        let shot = shot_at(t)
+        let (cx, cy, z) = focus_at(t)
+        let root_st = v.style(ui.Style { bg: .Some(c_bg()) })
+        v.stack("root", ui.Box { style: root_st, w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
+            stage.set_cinema_grade(bloodshot.gpu.CinemaGrade {
+                bloom_threshold: 0.55
+                bloom_radius_px: 32.0
+                bloom_intensity: 0.15
+                halation_intensity: 0.30
+                ca_px: 0.4
+                vignette: 0.34
+                grain: 0.018
+                ambient_rgb: ui.Color.srgb(20u8, 4u8, 6u8, 1.0)
+                ambient_strength: 0.85
+                ambient_radius: 0.95
+            }.with_grain_frame(sample.frame, 0u64))
+
+            draw_backdrop(mut stage, t)
+            draw_embers(mut v, mut stage, t)
+            draw_pillars(mut v, mut stage)
+
+            stage.layer_begin(v, zoom_xf(cx, cy, z))
+            stage.bleed_begin(v)
+            draw_content(mut v, mut stage, r, t)
+            stage.bleed_end(v)
+            stage.layer_end(v)
+
+            if shot.kind is ShotKind.Disclaimer {
+                draw_disc_layer(mut v, mut stage, r)
+            } else if shot.kind is ShotKind.Title {
+                draw_wordmark_layer(mut v, mut stage, r, 54.0, 40.0, 1.2)
+            } else if shot.kind is ShotKind.Finale {
+                draw_wordmark_layer(mut v, mut stage, r, 42.0, 38.0, 1.2)
+            }
+
+            draw_candle_layer(mut v, mut stage, t)
+            draw_clot(mut v, mut stage, t, cx, cy, z)
+            draw_foreground(mut v, mut stage, cx, cy, z)
+            draw_curtain(mut v, mut stage, t)
+        }
+    }
+}
+
+// ── Soundtrack: gothic 96 BPM with braams and hybrid-handshake cues ─────────────────────────────
+
+priv fn build_score(dur: u64) -> audio.Buffer {
+    let key = audio.Key.d_minor()
+    let g = audio.Groove.straight(BPM).with_humanize_ms(4.0).with_seed(606u64)
+    let sc = audio.Score.new(g, key, dur)
+    sc.master_target(-14.5, -1.5)
+    sc.space(4.0, 46.0, 0.46, 1.25)
+    sc.mono_below(110.0)
+    sc.sidechain_pump_db(-2.0)
+
+    let kit = audio.Rack.braun_kit().warm(0.62).room(0.45).bright(0.44).punch(0.62)
+    sc.drums(kit, audio.PadRole.Kick, 1u32, 3u32, "x.......x.......", "9.......6.......")
+    sc.drums(kit, audio.PadRole.Kick, 4u32, 12u32, "x...x...x...x...", "9...6...8...6...")
+    sc.drums(kit, audio.PadRole.Clap, 3u32, 12u32, "........x.......", "........6.......")
+    sc.drums(kit, audio.PadRole.ClosedHat, 4u32, 12u32, "..x...x...x...x.", "..3...2...3...2.")
+
+    let sub = audio.Rack.warm_analog_sub().warm(0.82).grit(0.36).room(0.35)
+    sc.reese(sub, 1u32, 4u32, "1~~~~...1~~~~...", "8.......7.......", 1, 45.0, audio.ReeseTone {})
+    sc.reese(sub, 5u32, 12u32, "1~~~5~~~1~~~5~~~", "8...6...7...6...", 1, 35.0, audio.ReeseTone {})
+
+    let arp = audio.Rack.glass_fm_pluck().warm(0.62).bright(0.50).room(0.66).tight(0.58)
+    sc.pluck(arp, 3u32, 7u32, "1...3...5...3...", "5...4...5...3...", 4)
+    sc.pluck(arp, 8u32, 12u32, "1...5...3...7...", "4...3...4...3...", 5)
+
+    let choir = audio.Chord.open_studio(key, 1, 3)
+    sc.vocal_chord_ns(bar(0), bar(2) - bar(0) - bloodshot.ms(250), choir, audio.Vowel.O, audio.Vowel.U, 0.50, 110.0)
+    sc.vocal_chord_ns(bar(2), bar(4) - bar(2) - bloodshot.ms(250), choir, audio.Vowel.O, audio.Vowel.O, 0.44, 110.0)
+    sc.vocal_chord_ns(bar(4), bar(6) - bar(4) - bloodshot.ms(250), choir, audio.Vowel.O, audio.Vowel.U, 0.46, 110.0)
+    sc.vocal_chord_ns(bar(6), bar(8) - bar(6) - bloodshot.ms(250), choir, audio.Vowel.O, audio.Vowel.A, 0.50, 110.0)
+    sc.vocal_chord_ns(bar(8), bar(10) - bar(8) - bloodshot.ms(250), choir, audio.Vowel.O, audio.Vowel.U, 0.48, 110.0)
+    sc.vocal_chord_ns(bar(10), bar(12) - bar(10) - bloodshot.ms(700), choir, audio.Vowel.O, audio.Vowel.U, 0.54, 110.0)
+
+    sc.string_plucks(5u32, 12u32, "1.......5.......", "4.......3.......", 3, 0.62, 0.22, 0.42)
+
+    sc.braam(audio.BraamSpec { at_ns: bar(1), dur_ns: bloodshot.ms(1300), midi: 26.0, vel: 0.72, swell_ms: 380.0, grit: 0.65, dissonant_st: 1.0, room: 0.64 })
+    sc.braam(audio.BraamSpec { at_ns: bar(2), dur_ns: bloodshot.ms(1100), midi: 26.0, vel: 0.76, swell_ms: 320.0, grit: 0.68, dissonant_st: 1.0, room: 0.64 })
+    sc.braam(audio.BraamSpec { at_ns: bar(6), dur_ns: bloodshot.ms(1200), midi: 26.0, vel: 0.74, swell_ms: 360.0, grit: 0.68, dissonant_st: 1.0, room: 0.64 })
+    sc.boom(audio.BoomSpec { at_ns: bar(10), midi: 31.0, vel: 0.85, decay_ms: 900.0, punch: 0.9, grit: 0.6, room: 0.6 })
+    sc.braam(audio.BraamSpec { at_ns: bar(10), dur_ns: bloodshot.ms(1800), midi: 26.0, vel: 0.80, swell_ms: 420.0, grit: 0.66, dissonant_st: 0.0, room: 0.64 })
+    sc.riser_ns(audio.Rack.tension_riser(), bar(10) - bloodshot.ms(700), bar(10), -17.0)
+    sc.swell(audio.SwellCue { end_ns: bar(3), len_ns: bloodshot.ms(700), midi: 62.0, gain_db: -10.0, bright: 0.45, breath: 0.45, t60_s: 3.0 })
+    sc.swell(audio.SwellCue { end_ns: bar(10), len_ns: bloodshot.ms(700), midi: 62.0, gain_db: -10.0, bright: 0.45, breath: 0.45, t60_s: 3.0 })
+
+    sc.tail_fade(dur - bloodshot.ms(2000))
+    sc.bounce(audio.KitBank.empty())
+}
+
+priv fn add_foley(mut mix: bloodshot.MixGraph) {
+    mix.foley.add_velvet_swell(0u64, audio.sfx.VelvetCue { dur_s: 3.2, hit_s: 2.45, bass_level: 0.85, sub_level: 0.55, gong_level: 0.85 })
+    mix.foley.add_bronze_gong(0u64, 0.42)
+    mix.foley.add_harmonic_tick(sec(beat(2)), 146.83, -0.2, -16.0)
+
+    for s in shots() {
+        if is_curtain(s.cut) {
+            let c = s.start
+            mix.foley.whoosh(c - bloodshot.ms(420), 900.0, 160.0, 900.0, -0.8, 0.8, audio.sfx.FoleyLevel.Accent)
+            mix.foley.add_anticipation_riser(sec(c), 0.42, -19.0)
+            if is_soft(s.cut) {
+                mix.foley.add_cinema_impact(sec(c), 0.5, -10.0)
+                mix.foley.chime(c + bloodshot.ms(60), 293.66, 1200.0, 0.24, 0.0, 0.10)
+            } else {
+                mix.foley.add_cinema_impact(sec(c), 0.62, -8.0)
+                mix.foley.add_bronze_gong(c, 0.30)
+            }
+        } else if is_jump(s.cut) {
+            let c = s.start
+            mix.foley.whoosh(c - bloodshot.ms(120), 300.0, 420.0, 1800.0, -0.5, 0.5, audio.sfx.FoleyLevel.Tactile)
+            mix.foley.add_harmonic_tick(sec(c), 293.66, 0.15, -16.0)
+        }
+    }
+
+    mix.foley.chime(beat(10) + bloodshot.ms(120), 440.0, 1000.0, 0.2, 0.1, 0.08)
+    mix.foley.lock_hit(beat(22), 146.83, 0.15, audio.sfx.FoleyLevel.Hero)
+    mix.foley.add_cinema_impact(sec(beat(22)), 0.55, -10.0)
+    mix.foley.chime(beat(22) + bloodshot.ms(80), 587.33, 1100.0, 0.18, -0.1, 0.08)
+
+    mix.foley.proof_stamp(bar(7) + bloodshot.ms(1100), audio.sfx.FoleyLevel.Accent)
+    mix.foley.verify_chime(bar(7) + bloodshot.ms(1260), audio.sfx.FoleyLevel.Shimmer)
+
+    let log_lines: [u64; 7] = [120, 560, 1000, 1360, 1500, 1640, 1980]
+    for i in 0..7u64 {
+        let at = bar(8) + bloodshot.ms(log_lines[i])
+        for k in 0..4u64 {
+            mix.foley.key_press(at - bloodshot.ms(150) + k * bloodshot.ms(28), -0.2 + 0.1 * k.to_f32(), audio.sfx.FoleyLevel.Tactile)
+        }
+    }
+
+    for k in 0..8u64 {
+        mix.foley.key_press(bar(9) + bloodshot.ms(120) + k * bloodshot.ms(45), -0.15 + 0.04 * k.to_f32(), audio.sfx.FoleyLevel.Tactile)
+    }
+    mix.foley.proof_stamp(bar(9) + bloodshot.ms(900), audio.sfx.FoleyLevel.Accent)
+    mix.foley.verify_chime(bar(9) + bloodshot.ms(1040), audio.sfx.FoleyLevel.Shimmer)
+    mix.foley.add_cinema_impact(sec(bar(9) + bloodshot.ms(1400)), 0.58, -9.5)
+    mix.foley.chime(bar(9) + bloodshot.ms(1500), 440.0, 1100.0, 0.22, 0.15, 0.10)
+
+    mix.foley.add_cinema_impact(sec(bar(10)), 0.72, -8.0)
+    mix.foley.chime(bar(10) + bloodshot.ms(420), 293.66, 1300.0, 0.25, -0.2, 0.10)
+    mix.foley.chime(bar(10) + bloodshot.ms(1200), 440.0, 1100.0, 0.22, 0.2, 0.09)
+    mix.foley.chime(bar(10) + bloodshot.ms(2100), 587.33, 1000.0, 0.18, -0.1, 0.08)
+
+    let keys = clot_keys()
+    let last = keys.len - 1u64
+    for i in 0..last {
+        let a = keys[i]
+        let b = keys[i + 1u64]
+        if (a.x - b.x).abs() > 40.0 && a.jump < 4.0 && b.jump < 4.0 {
+            let steps = 4u64
+            for k in 0..steps {
+                let span = b.at - a.at
+                let at = a.at + (span * (k * 2u64 + 1u64)) / (steps * 2u64)
+                let pan = clamp01((lerp(a.x, b.x, 0.5) - CX) / CX) * 2.0 - 1.0
+                mix.foley.strike(at, audio.sfx.ModalMaterial.Wood, 168.0, 38.0, 0.45, pan, 0.10)
+            }
+        }
+    }
+}
+
+priv fn write_delivery_wav(wav: str, bounce: bloodshot.MixBounce, dur: u64) needs { std.sys.Fs } fails { bloodshot.Error } {
+    let lead_f = audio.ns_to_frame(bloodshot.ms(25), 48000u32) * 2u64
+    let out_samples = audio.ns_to_frame(dur, 48000u32) * 2u64
+    let src = bounce.buffer.samples
+    let total = src.len()
+    let shifted: Vec<f32> = Vec.filled(out_samples, 0.0)
+    if out_samples > lead_f && total > 0u64 {
+        let copy_n = std.num.min<u64>(out_samples - lead_f, total)
+        for i in 0..copy_n { shifted[lead_f + i] = src[i] }
+    }
+    let fade_frames = audio.ns_to_frame(bloodshot.ms(1600), 48000u32)
+    let n_frames = out_samples / 2u64
+    if n_frames > fade_frames {
+        let start_f = n_frames - fade_frames
+        for i in 0..fade_frames {
+            let u = i.to_f32() / fade_frames.to_f32()
+            let g = 0.5 * (1.0 + std.f32.cos(std.f32.PI * u))
+            let idx = (start_f + i) * 2u64
+            shifted[idx] = shifted[idx] * g
+            shifted[idx + 1u64] = shifted[idx + 1u64] * g
+        }
+    }
+    let out = audio.Buffer { sample_rate: bounce.buffer.sample_rate, samples: move shifted }
+    bloodshot.write_wav_i16(wav, out)?
+}
+
+priv fn soundtrack(wav: str) needs { std.sys.Fs } fails { bloodshot.Error } {
+    let dur = total_ns()
+    let raw = build_score(dur)
+    let mix = bloodshot.MixGraph.new(dur, 48000u32)
+    mix.target_lufs = -14.5
+    mix.max_dbtp = -1.5
+    mix.reverb.decay_s = 4.0
+    mix.reverb.predelay_ms = 46.0
+    mix.reverb.damp = 0.48
+    mix.reverb.size = 1.25
+    mix.set_reverb_sends(0.0, 0.34, 0.26)
+    mix.add_music(raw, 0u64, 0u64, dur, -6.0)
+    add_foley(mut mix)
+    let bounce = mix.bounce_report()
+    write_delivery_wav(wav, bounce, dur)?
+}
+
+// ── Scene construction and CLI ──────────────────────────────────────────────────────────────────
+
+priv fn measure_texts() -> Rig needs { bloodshot.TextHost } {
+    Rig {
+        w_brand: bloodshot.exact_advance("DRACCULA", BRAND_PT, BRAND_FACE)
+        w_dra: bloodshot.exact_advance("DRA", BRAND_PT, BRAND_FACE)
+        w_dracc: bloodshot.exact_advance("DRACC", BRAND_PT, BRAND_FACE)
+        w_disc1: bloodshot.exact_advance(DISC1, DISC_PT, BRAND_FACE)
+        w_disc2: bloodshot.exact_advance(DISC2, DISC_PT, BRAND_FACE)
+        w_title: bloodshot.exact_advance(TITLE_TEXT, TITLE_PT, HEAD_FACE)
+        w_sub: bloodshot.exact_advance(SUB_TEXT, SUB_PT, HEAD_FACE)
+        w_domain: bloodshot.exact_advance(DOMAIN_TEXT, DOMAIN_PT, HEAD_FACE)
+        w_h1: bloodshot.exact_advance(H1_TEXT, H1_PT, HEAD_FACE)
+        w_h2: bloodshot.exact_advance(H2_TEXT, H1_PT, HEAD_FACE)
+        w_warn: bloodshot.exact_advance(WARN_TEXT, WARN_PT, HEAD_FACE)
+        w_hybrid: bloodshot.exact_advance(HYBRID_TEXT, HYBRID_PT, HEAD_FACE)
+        w_x: bloodshot.exact_advance(X_TEXT, CARD_T_PT, HEAD_FACE)
+        w_kem: bloodshot.exact_advance(KEM_TEXT, CARD_T_PT, HEAD_FACE)
+        w_skey: bloodshot.exact_advance(SKEY_TEXT, SKEY_PT, HEAD_FACE)
+        w_secure: bloodshot.exact_advance(SECURE_TEXT, SECURE_PT, HEAD_FACE)
+        w_b2s: bloodshot.exact_advance(B2S_TEXT, HS_PT, HEAD_FACE)
+        w_s2b: bloodshot.exact_advance(S2B_TEXT, HS_PT, HEAD_FACE)
+        w_hello: bloodshot.exact_advance(HELLO_TEXT, HELLO_PT, HEAD_FACE)
+        w_helloack: bloodshot.exact_advance(HELLOACK_TEXT, HELLO_PT, HEAD_FACE)
+        w_derive: bloodshot.exact_advance(DERIVE_TEXT, DERIVE_PT, HEAD_FACE)
+        w_fips: bloodshot.exact_advance(FIPS_TEXT, FIPS_PT, HEAD_FACE)
+        w_sizes: bloodshot.exact_advance(SIZES_TEXT, SIZES_PT, HEAD_FACE)
+        w_live: bloodshot.exact_advance(LIVE_TEXT, LIVE_PT, HEAD_FACE)
+        w_op: bloodshot.exact_advance(PROOF_TEXT, SIZES_PT, HEAD_FACE)
+        w_verified: bloodshot.exact_advance(VERIFIED_TEXT, VERIFIED_PT, HEAD_FACE)
+        w_hs: bloodshot.exact_advance(HSESS_TEXT, HSESS_PT, HEAD_FACE)
+    }
+}
+
+priv fn build_scene(path: Option<str>) -> bloodshot.Scene<Rig>
+    needs { std.sys.Fs, bloodshot.TextHost } fails { bloodshot.Error } {
+    let _ = bloodshot.register_font_file("assets/draccula/Creepster-Regular.ttf", BRAND_FACE)
+    let _ = bloodshot.register_font_file("assets/fonts/anton.ttf", HEAD_FACE)
+    let rig = measure_texts()
+
+    let list = shots()
+    let names = shot_names()
+    let seq = bloodshot.Seq.new()
+    for i in 0..list.len {
+        let _ = seq.beat(names[i])
+        if i + 1u64 < list.len {
+            seq.seek(list[i + 1u64].start)
+        } else {
+            seq.seek(total_ns())
+        }
+    }
+
+    let cuts_v: Vec<u64> = []
+    let whips: Vec<bloodshot.Span> = []
+    for s in list {
+        if is_curtain(s.cut) {
+            cuts_v.push(s.start)
+            whips.push(bloodshot.Span.new(s.start - bloodshot.ms(430), s.start + bloodshot.ms(430)))
+        } else if is_jump(s.cut) {
+            cuts_v.push(s.start)
+            whips.push(bloodshot.Span.new(s.start - bloodshot.ms(80), s.start + bloodshot.ms(320)))
+        }
+    }
+
+    let clips: Vec<bloodshot.AudioClip> = match path {
+        .Some(wav) => {
+            soundtrack(wav)?
+            let clip = bloodshot.AudioClip.single(wav)
+            clip.fade_in_ns = bloodshot.ms(30)
+            clip.fade_out_ns = bloodshot.ms(1000)
+            [clip]
+        }
+        .None => []
+    }
+
+    let images: Vec<bloodshot.ImageSpec> = [
+        bloodshot.ImageSpec { slot: 1u32, path: "assets/draccula/clot_sprite_stand.png" },
+        bloodshot.ImageSpec { slot: 2u32, path: "assets/draccula/clot_sprite_jump.png" },
+        bloodshot.ImageSpec { slot: 3u32, path: "assets/draccula/clot_sprite_land.png" },
+        bloodshot.ImageSpec { slot: 4u32, path: "assets/draccula/clot_sprite_sit.png" },
+        bloodshot.ImageSpec { slot: 5u32, path: "assets/draccula/clot_sprite_cheer.png" },
+    ]
+    let fonts: Vec<bloodshot.FontSpec> = [
+        bloodshot.FontSpec { slot: BRAND_FACE, spec: "assets/draccula/Creepster-Regular.ttf" },
+        bloodshot.FontSpec { slot: HEAD_FACE, spec: "assets/fonts/anton.ttf" },
+    ]
+    bloodshot.Scene<Rig> {
+        title: "DRACCULA 0.0.6 — Hybrid PQC"
+        duration_ns: total_ns()
+        tl: seq.compile_timeline()?
+        spec: bloodshot.CanvasSpec {
+            shutter_samples: bloodshot.SubSamples(4u8)
+            deep: true
+            ..bloodshot.CanvasSpec.hd1080p60()
+        }
+        rig
+        auto_glide: false
+        audio: clips
+        images
+        fonts
+        cuts: cuts_v
+        whips
+    }
+}
+
+pub fn draccula_006_scene() -> bloodshot.Scene<Rig> needs { std.sys.Fs, bloodshot.TextHost } fails { bloodshot.Error } {
+    build_scene(.Some("target/draccula_006.wav"))?
+}
+
+pub fn run(args: Vec<str>) -> u8 needs {
+    std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.Clock,
+    ui.WindowHost, bloodshot.Host, bloodshot.TextHost
+} {
+    let params = try { bloodshot.FilmParams.parse(args)? } catch { u => return cli.report(u) }
+    try {
+        params.apply_cli_overrides()?
+        let .Some(opts) = params.finish()? else { return 0u8 }
+        if !opts.uses_audio() {
+            return bloodshot.run_scene_cli(build_scene(.None)?, opts)
+        }
+        let tmp_dir = std.sys.temp_dir()
+        let (pid, nonce) = std.sys.Fs.temp_seed("draccula-006")
+        let wav = std.path.join_in(std.path.host_flavor(), tmp_dir, "bloodshot-draccula-006-${pid}-${nonce}.wav")
+        defer { std.sys.Fs.remove(wav) ?? () }
+        bloodshot.run_scene_cli(build_scene(.Some(wav.clone()))?, opts)
+    } catch {
+        e => { std.sys.Stdio.eprintln("DRACCULA 0.0.6: ${e.detail}"); 1u8 }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        run(std.os.args())
+    }
+}

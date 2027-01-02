@@ -1,5 +1,37 @@
 # DRACCULA release film assets
 
+## 0.0.6 — Hybrid PQC release film
+
+Final output: [`media/release-0.0.6.mp4`](../../media/release-0.0.6.mp4) — 30.0 s,
+1920x1080, 60 fps, H.264 + AAC stereo, poster `media/release-0.0.6.png`.
+
+- Code-first film written in Blood with [Bloodshot](https://github.com/anomalyco/bloodshot)
+  0.1.2: **FOR EDUCATIONAL PURPOSES ONLY** disclaimer, red-**CC** DRACCULA title with
+  `0.0.6 · HYBRID PQC`, the harvest-now/decrypt-later threat, two-secret hybrid key
+  agreement, the three-step handshake (HELLO: X25519 pub + ML-KEM-768 ek 1,184 B;
+  HELLO_ACK: X25519 pub + ML-KEM-768 ct 1,088 B; derive `c2/session/v3`), the FIPS 203
+  module lattice (`t = A·s + e`, NTT), byte sizes and the OpenSSL 3.5 KAT/interop check,
+  a live handshake log, `exec … echo hybrid-ok` operator proof, and the finale with
+  Clot cheering on the ledge. Jump zooms on the formula, handshake packets, lock, log
+  and result; InkWater and blood-curtain transitions; candle glow, embers and gothic
+  pillars.
+- Score: 96 BPM D-minor cue with choir pads, glass FM arpeggio, Reese sub, Karplus
+  strings, braams at the title/hybrid/lattice, boom + riser into the finale, and
+  handshake/lock/key/verify foley. Mixes to `-14.5 LUFS` / `-1.5 dBTP` with 0 clipped
+  samples. Final 1800-frame encode passes offline `bloodshot qa`: 0 flash violations
+  (peak 3/s general, 3/s red), 0 clipped samples, all audio checks true.
+- Source: `marketing/bloodshot/draccula_006_film/draccula_006.bloodsrc`.
+- Render (from a Bloodshot checkout, assets already in `bloodshot/assets/`):
+
+  ```sh
+  cp marketing/bloodshot/draccula_006_film/draccula_006.bloodsrc <bloodshot>/src/examples/flagship/draccula_006.blood
+  cd <bloodshot>
+  ./scripts/bloodshot verify draccula_006
+  ./scripts/bloodshot render draccula_006 /path/to/draccula/media/release-0.0.6.mp4 --backend nvenc --shutter-samples 4 --crf 20
+  ./target/draccula_006 --still target/release-0.0.6.png --at f1620 --no-audio
+  ffmpeg -y -i target/release-0.0.6.png -pix_fmt rgb24 -compression_level 9 /path/to/draccula/media/release-0.0.6.png
+  ```
+
 ## 0.0.5 — Hardened Sessions social GIF
 
 Final output: [`media/draccula-005.gif`](../../media/draccula-005.gif) — 10.7 s, 600x600,
