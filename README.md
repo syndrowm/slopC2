@@ -1,4 +1,4 @@
-# DRACCULA 0.0.5
+# DRACCULA
 
 **Multiplayer command & control written in [Blood](https://blood-lang.org/) 0.0.30 — KCP over UDP, ChaCha20-Poly1305, Linux + Windows beacons, raw Blood PIC payloads, operator CLI, web UI, and a native GPU operator console.**
 
