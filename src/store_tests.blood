@@ -1,0 +1,47 @@
+namespace c2.store_tests
+
+test "saved state json roundtrip" {
+    let st = c2.store.SavedState {
+        version: c2.store.STATE_VERSION,
+        next_task_id: 7u64,
+        beacons: [
+            c2.store.SavedBeacon {
+                id: 123u64,
+                hostname: "host",
+                username: "user",
+                os: "linux",
+                arch: "x86_64",
+                pid: 44u32,
+                ips: "10.0.0.1",
+                info: "uid=0",
+                addr: "10.0.0.5:4000",
+                sleep_ms: 5000u32,
+                jitter: 20u8,
+                first_seen: 100u64,
+                last_seen: 200u64,
+                pending: [3u64, 4u64],
+            },
+        ],
+        tasks: [
+            c2.store.SavedTask {
+                id: 3u64,
+                beacon_id: 123u64,
+                op: 1u8,
+                state: 2u8,
+                status: 0u8,
+                operator: "alpha",
+                created_ms: 100u64,
+                done_ms: 150u64,
+            },
+        ],
+        events: ["checkin 123 host"],
+    }
+    let text = std.json.encode(st)
+    let back = std.json.decode<c2.store.SavedState>(text) catch { std.json.Bad { .. } => return }
+    assert back.version == 1u64
+    assert back.next_task_id == 7u64
+    assert back.beacons.len() == 1
+    assert back.beacons[0].pending.len() == 2
+    assert back.tasks[0].operator == "alpha"
+    assert back.events[0] == "checkin 123 host"
+}

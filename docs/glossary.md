@@ -21,7 +21,7 @@ Terms used across the DRACCULA codebase, docs, UI, and release media.
 | **Beacon ID** | Stable identifier derived from `SHA256(PSK || hostname:machine-id)`. Used by operators to address a beacon across restarts. |
 | **Session ID** | Random 64-bit ID chosen by the beacon per start. Keys the wire envelope and KCP conversation; changes on reconnect. |
 | **Listener** | A server endpoint that accepts beacon or operator traffic. Current listeners: KCP/UDP for beacons, TCP for operators, HTTP for the web UI/API. |
-| **Operator token** | Random session token issued by the web login endpoint. In-memory on the teamserver; lost on restart. |
+| **Operator token** | Random session token issued by the web login endpoint, sent as `Authorization: Bearer <token>`, expires after `--token-ttl` seconds. In-memory on the teamserver; lost on restart. |
 
 ## Transport and protocol
 

@@ -1,15 +1,72 @@
 namespace c2.wire_tests
 
-test "pack and unpack roundtrip" {
+test "psk session roundtrip and replay rejection" {
     provide { std.sys.Host } {
-        let psk = "test-preshared-key"
         let sid = 123456789u64
-        let plain = std.bytes.of_str("hello kcp world")
-        let pkt = c2.wire.pack(psk, sid, plain)?
-        let got = c2.wire.unpack(psk, pkt).unwrap_or((0u64, Vec.new<u8>()))
-        assert got.0 == sid
-        assert got.1.to_str()? == "hello kcp world"
-        let bad = c2.wire.unpack("wrong-psk", pkt)
-        assert bad.is_none()
+        let key = c2.wire.derive_psk_key("test-preshared-key", sid)
+        let tx = c2.wire.Session.new(sid, key)
+        let rx = c2.wire.Session.new(sid, key)
+        let pkt = tx.pack(std.bytes.of_str("hello kcp world"))
+        let got = rx.unpack(pkt.view_of())
+        assert got.is_some()
+        assert got.unwrap_or(Vec.new<u8>()).to_str()? == "hello kcp world"
+        // exact replay is rejected by the counter window
+        assert rx.unpack(pkt.view_of()).is_none()
+        // wrong key fails
+        let wrong = c2.wire.Session.new(sid, c2.wire.derive_psk_key("wrong-psk", sid))
+        let pkt2 = tx.pack(std.bytes.of_str("second"))
+        assert wrong.unpack(pkt2.view_of()).is_none()
+        // wrong session id fails
+        let other = c2.wire.Session.new(sid + 1u64, key)
+        assert other.unpack(pkt2.view_of()).is_none()
     }
+}
+
+test "replay window accepts reorder and rejects stale" {
+    provide { std.sys.Host } {
+        let sid = 99u64
+        let key = c2.wire.derive_psk_key("k", sid)
+        let tx = c2.wire.Session.new(sid, key)
+        let rx = c2.wire.Session.new(sid, key)
+        let pkts = Vec.new<Vec<u8>>()
+        for i in 0..70 {
+            let p = tx.pack(std.bytes.of_str("m$i"))
+            pkts.push(p)
+        }
+        // newest arrives first, then older ones inside the 64-packet window
+        assert rx.unpack(pkts[69].view_of()).is_some()
+        assert rx.unpack(pkts[68].view_of()).is_some()
+        assert rx.unpack(pkts[68].view_of()).is_none()
+        assert rx.unpack(pkts[10].view_of()).is_some()
+        // counter 5 is now 64 behind 69 and outside the window
+        assert rx.unpack(pkts[5].view_of()).is_none()
+    }
+}
+
+test "x25519 session key agreement" {
+    provide { std.sys.Host } {
+        let (ask, apub) = c2.wire.gen_keypair()?
+        let (bsk, bpub) = c2.wire.gen_keypair()?
+        let s1 = c2.wire.shared_secret(ask, bpub)
+        let s2 = c2.wire.shared_secret(bsk, apub)
+        assert s1.is_some()
+        assert s2.is_some()
+        let sid = 42u64
+        let k1 = c2.wire.session_key(s1.unwrap_or([0u8; 32]), apub, bpub, sid)
+        let k2 = c2.wire.session_key(s2.unwrap_or([0u8; 32]), apub, bpub, sid)
+        let a = c2.wire.Session.new(sid, k1)
+        let b = c2.wire.Session.new(sid, k2)
+        let pkt = a.pack(std.bytes.of_str("session"))
+        let got = b.unpack(pkt.view_of())
+        assert got.is_some()
+        assert got.unwrap_or(Vec.new<u8>()).to_str()? == "session"
+    }
+}
+
+test "session id derivation is stable" {
+    let a = c2.wire.session_id_from(std.bytes.of_str("seed"), "label")
+    let b = c2.wire.session_id_from(std.bytes.of_str("seed"), "label")
+    let c = c2.wire.session_id_from(std.bytes.of_str("seed2"), "label")
+    assert a == b
+    assert a != c
 }

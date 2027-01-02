@@ -68,11 +68,12 @@ alpha ❯ pic <beacon_id> payload-linux.bin
 - **Blood → PIC payloads** — compile Blood source to raw x86_64 PIC for Linux and Windows, loaded in-memory by the beacon and called through `pic_entry(out_ptr, out_len, in_ptr, in_len)`.
 - **Blood PIC emitter** — `pic/emit.blood` compiles payloads and writes manifests entirely in Blood (no Python emitter dependency).
 - **Modular process injection** — `inject <beacon_id> <pid> <blob>` is implemented as a PIC module (`pic/modules/inject` → `bin/inject-linux.bin` / `bin/inject-win.bin`). The teamserver loads the right module and sends it as a normal PIC task with PID + payload input; the beacon has no injection code or injection FFI imports. Linux uses `ptrace` + remote `mmap` + a trampoline; Windows resolves kernel32 from the PEB and uses `CreateRemoteThread`.
-- **Multi-operator teamserver** — authenticated operators share live beacon state, task queue, and event feed; every task records the operator who ran it.
-- **KCP/UDP beacon protocol** — reliable ordered UDP with retransmit, fast resend, windowing, and fragmentation; encrypted per-session envelopes with random nonces.
+- **Multi-operator teamserver** — authenticated operators share live beacon state, task queue, and event feed; every task records the operator who ran it. Accounts are Argon2id hashes (`ops.txt`); web/API sessions use `Authorization: Bearer` tokens with a TTL (`--token-ttl`, default 12 h); repeated failed logins lock an account for 30 s.
+- **Durable state + audit log** — beacons, tasks, results, and events persist under `--state DIR` (JSON snapshot + task blobs); in-flight tasks are re-queued after a restart, results are pruned at `--max-tasks`, and every login, task, result, and beacon transition is appended to `audit.log` (rotated at `--audit-max`).
+- **KCP/UDP beacon protocol** — reliable ordered UDP with retransmit, fast resend, windowing, and fragmentation. Each beacon enrolls with the PSK and then runs on its own X25519 session key; datagram nonces are per-direction counters with a 64-packet replay window.
 - **Cross-platform beacons** — static stripped musl ELF for Linux and PE32+ for Windows. Same KCP/wire protocol; Windows branches for `cmd.exe`, `whoami`, `tasklist`, `ipconfig`/`netstat`, and HKCU Run persistence.
 - **Native Blood UI** — GPU-rendered operator console built with `pkg/ui`: beacon sidebar, session actions, framed output, live events.
-- **Web UI + API** — browser console served by the teamserver on `:8080` for remote operators over a tunnel; includes PIC blob run and process-injection controls.
+- **Web UI + API** — browser console served by the teamserver on `:8080` (bound to `127.0.0.1` by default; use `--bind 0.0.0.0` behind a tunnel or TLS reverse proxy for remote operators); includes PIC blob run and process-injection controls.
 - **Styled operator CLI** — colored tables, event icons, framed results, pretty prompt, plus machine-readable one-shot `--exec` mode.
 - **Chunked large-message transport** — tasks and results larger than 64 KiB are split into `CHUNK` frames and reassembled on the other side, lifting the KCP single-message limit; 1.2 MB upload/download round-trips are verified.
 
@@ -83,7 +84,9 @@ alpha ❯ pic <beacon_id> payload-linux.bin
 | `src/server.blood` | Teamserver: KCP/UDP listener (`:4000`), TCP operator server (`:4001`), web UI/API (`:8080`). |
 | `src/beacon.blood` | Beacon: static Linux musl ELF and Windows x86_64 PE builds. |
 | `src/kcp.blood` | KCP-compatible reliable UDP transport. |
-| `src/wire.blood` | ChaCha20-Poly1305 datagram envelopes. |
+| `src/wire.blood` | ChaCha20-Poly1305 datagram envelopes, X25519 per-beacon session keys, counter nonces with replay window. |
+| `src/auth.blood` | Argon2id operator password hashing and `ops.txt` parsing. |
+| `src/store.blood` | Persistent teamserver snapshot, task blobs, retention, and rotating audit log. |
 | `src/msg.blood` | Binary typed message protocol. |
 | `src/chunk.blood` | Application-level `CHUNK` framing and reassembly for large tasks/results. |
 | `src/operator.blood` | Interactive and one-shot operator CLI. |
@@ -94,7 +97,7 @@ alpha ❯ pic <beacon_id> payload-linux.bin
 | `web/index.html` | Browser UI served by the teamserver. |
 | `native-ui/` | Native Blood `pkg/ui` desktop operator console source. |
 | `scripts/build-windows.sh` | Windows cross-compile helper. |
-| `ops.txt` | Operator accounts in `user:password` form (`admin:redteam`, `alpha:alphapass`, `bravo:bravopass`). |
+| `ops.txt` | Operator accounts as `name:argon2id$...` hashes (lab defaults: `admin`/`redteam`, `alpha`/`alphapass`, `bravo`/`bravopass`). Generate a hash with `./bin/server --hash-password <pass>`; plaintext entries are rejected. |
 | `media/` | Demo videos, `draccula-com-demo.mp4` and `draccula-blood-in-the-wire.mp4` (Bloodshot films), `release-0.0.2.mp4`, `release-0.0.3.mp4`, and `release-0.0.4.mp4` release films, poster/title cards, release cards, and bundled OFL fonts. |
 | `marketing/` | `bloodshot/` code-first film sources (`draccula_film/`, `draccula_com_film/`), shared sprite/font/audio assets (`bloodshot/assets/`), legacy Python media generators (`legacy/`), and launch-post draft. |
 | `docs/` | Project glossary and 0.0.4 roadmap. |
@@ -129,14 +132,14 @@ Build outputs go to `bin/` (`server`, `beacon`, `beacon.exe`, `operator`, `pic-e
 ## Protocol
 
 - **Transport:** KCP-compatible reliable ordered UDP (`src/kcp.blood`): 24-byte header (`conv, cmd, frg, wnd, ts, sn, una, len`), PUSH/ACK/WASK/WINS, sequence reassembly, RTO retransmit, fast resend, windowing.
-- **Encryption:** each UDP datagram is `[u64 session_id LE][12-byte random nonce][ChaCha20-Poly1305 ciphertext+tag]`; key = `SHA256(psk || session_id LE)`, AAD = session id (`src/wire.blood`).
+- **Encryption:** each UDP datagram is `[u64 session_id LE][12-byte nonce][ChaCha20-Poly1305 ciphertext+tag]`, AAD = session id (`src/wire.blood`). HELLO/HELLO_ACK carry X25519 public keys and use the PSK-derived enrollment key (`SHA256("c2/psk/v2" || psk || session_id)`); both sides then derive a per-beacon session key from the X25519 shared secret. Nonces are `[4 zero bytes][u64 counter LE]`, one counter per direction; the receiver rejects duplicates and anything older than 64 packets.
 - **Messages:** binary typed protocol (`src/msg.blood`): HELLO/HELLO_ACK, POLL, TASK, RESULT, CONFIG, PING/PONG, CHUNK.
 - **Large messages:** `src/chunk.blood` splits payloads above 64 KiB into ordered `CHUNK` frames keyed by transfer ID and reassembles them before decoding the original TASK/RESULT.
 - **Ops:** `exec`, `ls`, `download`, `upload`, `sysinfo`, `ps`, `netstat`, `sleep`, `exit`, `persist`, `cat`, `env`, `pic`, `inject`.
 - **PIC loader:** `pic` tasks carry a raw flat blob in `arg1` and optional input bytes in `arg2`; the beacon allocates RW memory, copies the blob, protects it RX, calls `pic_entry(out_ptr, out_len, in_ptr, in_len)` indirectly, and returns the payload output.
 - **Process injection:** `inject` tasks carry a target PID and a raw flat blob. The teamserver translates them into a `pic` task: it loads `bin/inject-linux.bin` or `bin/inject-win.bin` for the beacon OS, packs `u32 pid + u32 payload_len + payload` as input, and sends the module. The PIC module performs Linux `ptrace` + remote `mmap` + trampoline or Windows PEB-resolved kernel32 + `CreateRemoteThread`; the beacon itself has no injection FFI.
 - **Multi-player:** multiple authenticated operators share beacon/task state; events (checkin/offline/task/result) are broadcast live to all connected operators; tasks record the operator name.
-- **Beacon behavior:** stable beacon ID (`SHA256(psk || hostname:machine-id)`), fresh random session ID per start, jittered poll (`--sleep` default 5000 ms, `--jitter` default 20%), resends HELLO until acked and every 30 s, static binary, defaults baked in so no secrets appear in `ps` when launched with no args.
+- **Beacon behavior:** stable per-install beacon ID from a random 16-byte seed persisted in `$TMPDIR/.draccula-beacon-id` (or `--id <seed>`), fresh random session ID and X25519 keypair per start, jittered poll (`--sleep` default 5000 ms, `--jitter` default 20%), resends HELLO until acked and every 30 s, static binary, defaults baked in so no secrets appear in `ps` when launched with no args.
 - **Stealth notes:** encrypted UDP, no plaintext protocol strings on the wire, randomized session IDs and nonces, jittered polling, stripped static binary. The default PSK is compiled into the binary for lab convenience; rebuild with `--psk` for real engagements.
 
 ## Build
@@ -159,11 +162,17 @@ scripts/build-windows.sh
 ## Run
 
 ```sh
-# teamserver (web UI on :8080 by default; --web PORT to change)
+# hash an operator password and add "name:<hash>" to ops.txt
+./bin/server --hash-password 'new-password'
+
+# teamserver: UDP 4000 for beacons, TCP 4001 + web 8080 bound to 127.0.0.1 by default.
+# Flags: --bind (operator/web address), --udp-bind, --state (default state/), --token-ttl seconds,
+#        --max-tasks, --audit-max bytes, --users (default ops.txt).
 ./bin/server --udp 4000 --tcp 4001 --web 8080 --psk 'blood-c2-lab-psk-2026' --users ops.txt
 
-# beacon (defaults: --server 127.0.0.1:4000 --psk blood-c2-lab-psk-2026 --sleep 5000 --jitter 20)
-./bin/beacon
+# beacon (defaults: --server 10.77.0.3:4000 --psk blood-c2-lab-psk-2026 --sleep 5000 --jitter 20;
+# identity seed persisted in $TMPDIR/.draccula-beacon-id, override with --id <seed>)
+./bin/beacon --server 127.0.0.1:4000
 
 # web UI: open http://127.0.0.1:8080/ and log in with an ops.txt account
 

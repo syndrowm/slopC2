@@ -1,0 +1,41 @@
+namespace c2.auth_tests
+
+test "argon2id hash verifies and rejects wrong password" {
+    provide { std.sys.Host } {
+        let encoded = c2.auth.hash_password("s3cret") ?? ""
+        assert encoded.len() > 0
+        assert encoded.starts_with("argon2id$")
+        assert c2.auth.verify_password("s3cret", encoded)
+        assert !c2.auth.verify_password("wrong", encoded)
+        // tampered tag fails
+        let parts = encoded.split("$")
+        assert parts.len() == 6
+        let b = std.text.Builder.new()
+        for i in 0..6 {
+            if i > 0 { b.push_str("$") }
+            b.push_str(parts[i])
+        }
+        b.push_str("x")
+        assert !c2.auth.verify_password("s3cret", b.finish())
+    }
+}
+
+test "parse_entry accepts hashed lines and rejects plaintext" {
+    provide { std.sys.Host } {
+        let encoded = c2.auth.hash_password("pw") ?? ""
+        assert encoded.len() > 0
+        let line = "alpha:$encoded"
+        let u = c2.auth.parse_entry(line)
+        assert u.is_some()
+        match u {
+            .Some(x) => {
+                assert x.name == "alpha"
+                assert c2.auth.verify_password("pw", x.hash)
+            },
+            .None => assert false,
+        }
+        assert c2.auth.parse_entry("alpha:plaintext").is_none()
+        assert c2.auth.parse_entry("# comment").is_none()
+        assert c2.auth.parse_entry("").is_none()
+    }
+}

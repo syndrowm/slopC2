@@ -1,0 +1,144 @@
+// Operator accounts: Argon2id password hashes in `ops.txt` (`name:argon2id$m$t$p$salt$hash`).
+namespace c2.auth
+
+pub const SCHEME: str = "argon2id"
+pub const MEM_KIB: u32 = 8192
+pub const ITERATIONS: u32 = 2
+pub const PARALLELISM: u32 = 1
+pub const SALT_LEN: u64 = 16
+pub const HASH_LEN: u64 = 32
+// Bounds for parameters read back from a user file, so a hostile entry cannot
+// request gigabytes of Argon2 memory or thousands of passes.
+const MAX_MEM_KIB: u32 = 65_536
+const MAX_ITERATIONS: u32 = 10
+const MAX_PARALLELISM: u32 = 16
+
+pub struct User {
+    pub name: str,
+    pub hash: str,
+}
+
+pub struct UserFile {
+    pub users: Vec<User>,
+    pub skipped: u64,
+}
+
+fn ct_eq(a: [u8], b: [u8]) -> bool {
+    if a.len() != b.len() { return false }
+    let d: u8 = 0
+    for i in 0..a.len() { d = d | (a[i] ^ b[i]) }
+    d == 0
+}
+
+fn derive(pass: str, salt: [u8], mem_kib: u32, iterations: u32, parallelism: u32, out_len: u64) -> Vec<u8> {
+    let params = std.crypto.Argon2Params {
+        mem_kib,
+        iterations,
+        parallelism,
+        variant: std.crypto.Argon2Variant.Argon2id,
+    }
+    std.crypto.argon2(std.bytes.of_str(pass), salt, [], [], params, out_len) catch {
+        std.crypto.Argon2Error.InvalidParallelism
+        | std.crypto.Argon2Error.InvalidIterations
+        | std.crypto.Argon2Error.MemoryTooSmall
+        | std.crypto.Argon2Error.PasswordTooLong
+        | std.crypto.Argon2Error.SaltTooShort
+        | std.crypto.Argon2Error.SaltTooLong
+        | std.crypto.Argon2Error.SecretTooLong
+        | std.crypto.Argon2Error.AssociatedDataTooLong
+        | std.crypto.Argon2Error.TagTooShort
+        | std.crypto.Argon2Error.TagTooLong => Vec.new<u8>(),
+    }
+}
+
+pub fn hash_password(pass: str) -> Option<str> needs { std.sys.Random } {
+    let r = std.sys.Random.bytes(SALT_LEN) catch { std.os.Errno { .. } => return .None }
+    let salt: [u8; 16] = [0u8; 16]
+    for i in 0..16 { salt[i] = r[i] }
+    let tag = derive(pass, salt, MEM_KIB, ITERATIONS, PARALLELISM, HASH_LEN)
+    if tag.len() != HASH_LEN { return .None }
+    let salt_b64 = std.enc.base64_str(salt, std.enc.Base64.Standard)
+    let tag_b64 = std.enc.base64_str(tag.view_of(), std.enc.Base64.Standard)
+    let b = std.text.Builder.new()
+    b.push_str(SCHEME)
+    b.push_str("$")
+    b.push_str("$MEM_KIB")
+    b.push_str("$")
+    b.push_str("$ITERATIONS")
+    b.push_str("$")
+    b.push_str("$PARALLELISM")
+    b.push_str("$")
+    b.push_str(salt_b64)
+    b.push_str("$")
+    b.push_str(tag_b64)
+    .Some(b.finish())
+}
+
+fn parse_u32_bounded(s: str, fallback: u32, lo: u32, hi: u32) -> u32 {
+    let v = std.num.parse_u64(s) catch {
+        std.Malformed { .. } => return fallback,
+        std.Overflow { .. } => return fallback,
+    }
+    if v < lo.to_u64() || v > hi.to_u64() { return fallback }
+    v.to_u32()
+}
+
+fn b64_bytes(s: str) -> Option<Vec<u8>> {
+    let raw = std.bytes.of_str(s)
+    let v = std.enc.base64_decode_vec(raw.view_of(), std.enc.Base64.Standard) catch {
+        std.Malformed { .. } => return .None,
+    }
+    .Some(v)
+}
+
+pub fn verify_password(pass: str, encoded: str) -> bool {
+    let parts = encoded.split("$")
+    if parts.len() != 6 { return false }
+    if parts[0] != SCHEME { return false }
+    let mem = parse_u32_bounded(parts[1], MEM_KIB, 8, MAX_MEM_KIB)
+    let iters = parse_u32_bounded(parts[2], ITERATIONS, 1, MAX_ITERATIONS)
+    let par = parse_u32_bounded(parts[3], PARALLELISM, 1, MAX_PARALLELISM)
+    let salt = match b64_bytes(parts[4]) { .Some(v) => v, .None => return false }
+    let want = match b64_bytes(parts[5]) { .Some(v) => v, .None => return false }
+    if salt.len() < 8 || want.len() < 16 || want.len() > 64 { return false }
+    let got = derive(pass, salt.view_of(), mem, iters, par, want.len())
+    ct_eq(got.view_of(), want.view_of())
+}
+
+pub fn parse_entry(line: str) -> Option<User> {
+    let l = line.trim()
+    if l.len() == 0 || l.starts_with("#") { return .None }
+    let pair = l.split_once(":") catch { std.NotFound { .. } => return .None }
+    let name = pair.before.trim()
+    let hash = pair.after.trim()
+    if name.len() == 0 || !hash.starts_with(SCHEME) { return .None }
+    if hash.len() <= SCHEME.len() || hash.byte(SCHEME.len()) != '$' { return .None }
+    .Some(User { name: name.clone(), hash: hash.clone() })
+}
+
+pub fn load_users(path: str) -> UserFile needs { std.sys.Fs } {
+    let out = Vec.new<User>()
+    let text = std.sys.Fs.read_text(path) catch {
+        std.sys.IoError { .. } => return UserFile { users: out, skipped: 0 },
+        std.Malformed { .. } => return UserFile { users: out, skipped: 0 },
+    }
+    let skipped: u64 = 0
+    for line in text.lines() {
+        let t = line.trim()
+        if t.len() == 0 || t.starts_with("#") { continue }
+        match parse_entry(t) {
+            .Some(u) => out.push(u),
+            .None => skipped += 1,
+        }
+    }
+    UserFile { users: out, skipped }
+}
+
+pub fn check(users: Vec<User>, user: str, pass: str) -> bool {
+    for u in users {
+        if u.name == user {
+            return verify_password(pass, u.hash)
+        }
+    }
+    false
+}

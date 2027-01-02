@@ -1,23 +1,37 @@
 // Wire envelope: encrypted UDP datagram carrying KCP segments.
 // [u64 session_id LE][12-byte nonce][ChaCha20-Poly1305 ciphertext+tag]
-// key = SHA256(psk || session_id LE); AAD = session_id LE.
+// AAD = session_id LE. The nonce is `[4 zero bytes][u64 packet counter LE]`, so
+// each direction of a session has a monotonic counter and the receiver rejects
+// replays with a 64-packet sliding window.
+//
+// Enrollment (Hello/HelloAck) uses a PSK-derived key; once the server has seen
+// the beacon's X25519 public key it derives a per-session key from the shared
+// secret, so every beacon runs on its own key.
 namespace c2.wire
 
 pub const NONCE_LEN: u64 = 12
 pub const TAG_LEN: u64 = 16
 pub const HEADER_LEN: u64 = 8 + 12
+const REPLAY_WINDOW: u64 = 64
 
-pub fn derive_key(psk: str, session_id: u64) -> [u8; 32] {
+fn base_point() -> [u8; 32] {
+    let b: [u8; 32] = [0u8; 32]
+    b[0] = 9u8
+    b
+}
+
+pub fn derive_psk_key(psk: str, session_id: u64) -> [u8; 32] {
     let b = std.bytes.Bytes.with_capacity(64)
+    b.push_str("c2/psk/v2")
     b.push_str(psk)
     b.push_u64_le(session_id)
     std.crypto.sha256(b.view_of())
 }
 
-pub fn session_from(psk: str, seed: str) -> u64 {
-    let b = std.bytes.Bytes.with_capacity(64)
-    b.push_str(psk)
-    b.push_str(seed)
+pub fn session_id_from(seed: [u8], label: str) -> u64 {
+    let b = std.bytes.Bytes.with_capacity(64 + seed.len())
+    b.push_str(label)
+    b.push_bytes(seed)
     let h = std.crypto.sha256(b.view_of())
     let v: u64 = 0
     for i in 0..8 {
@@ -26,13 +40,33 @@ pub fn session_from(psk: str, seed: str) -> u64 {
     v
 }
 
-pub fn random_nonce() -> [u8; 12] needs { std.sys.Random } fails { std.os.Errno } {
-    let r = std.sys.Random.bytes(12)?
-    let n: [u8; 12] = [0u8; 12]
-    for i in 0..12 {
-        n[i] = r[i]
-    }
-    n
+pub fn gen_keypair() -> ([u8; 32], [u8; 32]) needs { std.sys.Random } fails { std.os.Errno } {
+    let r = std.sys.Random.bytes(32)?
+    let sk: [u8; 32] = [0u8; 32]
+    for i in 0..32 { sk[i] = r[i] }
+    (sk, std.crypto.x25519(sk, base_point()))
+}
+
+fn is_zero(k: [u8; 32]) -> bool {
+    let z: u8 = 0
+    for i in 0..32 { z = z | k[i] }
+    z == 0
+}
+
+pub fn shared_secret(sk: [u8; 32], peer_pub: [u8; 32]) -> Option<[u8; 32]> {
+    let s = std.crypto.x25519(sk, peer_pub)
+    if is_zero(s) { return .None }
+    .Some(s)
+}
+
+pub fn session_key(shared: [u8; 32], beacon_pub: [u8; 32], server_pub: [u8; 32], session_id: u64) -> [u8; 32] {
+    let b = std.bytes.Bytes.with_capacity(128)
+    b.push_str("c2/session/v2")
+    b.push_bytes(shared)
+    b.push_bytes(beacon_pub)
+    b.push_bytes(server_pub)
+    b.push_u64_le(session_id)
+    std.crypto.sha256(b.view_of())
 }
 
 pub fn random_u64() -> u64 needs { std.sys.Random } fails { std.os.Errno } {
@@ -40,37 +74,95 @@ pub fn random_u64() -> u64 needs { std.sys.Random } fails { std.os.Errno } {
     c2.bytes.u64_le(r.view_of(), 0)
 }
 
-pub fn pack(psk: str, session_id: u64, plain: [u8]) -> Vec<u8> needs { std.sys.Random } fails { std.os.Errno } {
-    let key = derive_key(psk, session_id)
-    let nonce = random_nonce()?
-    let out = std.bytes.Bytes.with_capacity(HEADER_LEN + plain.len() + TAG_LEN)
-    out.push_u64_le(session_id)
-    for i in 0..12 {
-        out.push_byte(nonce[i])
+pub fn peek_session_id(packet: [u8]) -> Option<u64> {
+    if packet.len() < HEADER_LEN { return .None }
+    .Some(c2.bytes.u64_le(packet, 0))
+}
+
+@derive(Copy)
+pub struct Session {
+    session_id: u64,
+    key: [u8; 32],
+    tx: u64,
+    rx_highest: u64,
+    rx_bitmap: u64,
+}
+
+pub fn Session.new(session_id: u64, key: [u8; 32]) -> Session {
+    Session { session_id, key, tx: 0, rx_highest: 0, rx_bitmap: 0 }
+}
+
+// `rx_bitmap == 0` means no packet has been accepted yet.
+fn window_ok(s: Session, counter: u64) -> bool {
+    if s.rx_bitmap == 0 { return true }
+    if counter > s.rx_highest { return true }
+    let diff = s.rx_highest - counter
+    if diff >= REPLAY_WINDOW { return false }
+    ((s.rx_bitmap >> diff) & 1u64) == 0u64
+}
+
+fn window_mark(mut s: Session, counter: u64) {
+    if s.rx_bitmap == 0 {
+        s.rx_highest = counter
+        s.rx_bitmap = 1u64
+        return
     }
+    if counter > s.rx_highest {
+        let shift = counter - s.rx_highest
+        if shift >= REPLAY_WINDOW {
+            s.rx_bitmap = 1u64
+        } else {
+            s.rx_bitmap = (s.rx_bitmap << shift) | 1u64
+        }
+        s.rx_highest = counter
+    } else {
+        let diff = s.rx_highest - counter
+        s.rx_bitmap = s.rx_bitmap | (1u64 << diff)
+    }
+}
+
+pub fn Session.pack(mut s: Session, plain: [u8]) -> Vec<u8> {
+    let counter = s.tx
+    s.tx += 1
+    let nonce: [u8; 12] = [0u8; 12]
+    for i in 0..8 {
+        nonce[4 + i] = ((counter >> (i * 8)) & 0xffu64).to_u8()
+    }
+    let out = std.bytes.Bytes.with_capacity(HEADER_LEN + plain.len() + TAG_LEN)
+    out.push_u64_le(s.session_id)
+    for i in 0..12 { out.push_byte(nonce[i]) }
     let sealed = std.bytes.Bytes.with_capacity(plain.len() + TAG_LEN)
-    std.crypto.chacha20_poly1305_seal(key, nonce, out.view_of()[0..8], plain, mut sealed) catch {
-        std.crypto.AeadSealError.InputTooLong => return out.into_vec(),
+    std.crypto.chacha20_poly1305_seal(s.key, nonce, out.view_of()[0..8], plain, mut sealed) catch {
+        std.crypto.AeadSealError.InputTooLong => return Vec.new<u8>(),
     }
     out.push_bytes(sealed.view_of())
     out.into_vec()
 }
 
-pub fn unpack(psk: str, packet: [u8]) -> Option<(u64, Vec<u8>)> {
+pub fn Session.unpack(mut s: Session, packet: [u8]) -> Option<Vec<u8>> {
     if packet.len() < HEADER_LEN + TAG_LEN {
         return .None
     }
-    let sid = c2.bytes.u64_le(packet, 0)
+    if c2.bytes.u64_le(packet, 0) != s.session_id {
+        return .None
+    }
+    if packet[8] != 0u8 || packet[9] != 0u8 || packet[10] != 0u8 || packet[11] != 0u8 {
+        return .None
+    }
+    let counter = c2.bytes.u64_le(packet, 12)
+    if !window_ok(s, counter) {
+        return .None
+    }
     let nonce: [u8; 12] = [0u8; 12]
     for i in 0..12 {
         nonce[i] = packet[8 + i]
     }
-    let key = derive_key(psk, sid)
     let body = packet[HEADER_LEN..]
     let opened = std.bytes.Bytes.with_capacity(body.len())
-    std.crypto.chacha20_poly1305_open(key, nonce, packet[0..8], body, mut opened) catch {
+    std.crypto.chacha20_poly1305_open(s.key, nonce, packet[0..8], body, mut opened) catch {
         std.crypto.AeadOpenError.BadTag => return .None,
         std.crypto.AeadOpenError.InputTooLong => return .None,
     }
-    .Some((sid, opened.into_vec()))
+    window_mark(mut s, counter)
+    .Some(opened.into_vec())
 }

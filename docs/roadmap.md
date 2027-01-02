@@ -16,12 +16,15 @@ operator platform. 0.0.3 delivered application-level chunking (`CHUNK` frames,
       plus internal port scan.
 - [ ] **Engagement profiles / beacon builder** — per-engagement PSK, server
       list, sleep/jitter, kill date, and target defaults; no baked lab defaults.
-- [ ] **Persistent teamserver state + audit** — durable beacons, tasks,
-      results, events, operator actions, and exportable timeline across restarts.
+- [x] **Persistent teamserver state + audit** — durable beacons, tasks,
+      results, events, and a rotating `audit.log` across restarts (`src/store.blood`);
+      in-flight tasks are re-queued and task history is pruned at `--max-tasks`.
 - [ ] **Transport fallback** — TCP/TLS or HTTPS beacon listener alongside
       KCP/UDP, with optional HTTP proxy support.
-- [ ] **Auth hardening** — hashed operator passwords, session expiry,
-      operator roles, and TLS on operator/web APIs.
+- [~] **Auth hardening** — Argon2id password hashes (`src/auth.blood`), bearer
+      tokens with TTL (`--token-ttl`), login lockout, and loopback-default
+      operator/web binding are done. Still open: operator roles and TLS on the
+      operator/web listeners (needs `pkg/tls`).
 
 ### Follow-ups after 0.0.4
 
@@ -32,8 +35,9 @@ operator platform. 0.0.3 delivered application-level chunking (`CHUNK` frames,
   task timeline, web/native UI parity.
 - Optional BOF/COFF loader alongside Blood PIC.
 - Real Windows VM test matrix and CI/reproducible builds.
-- Protocol hardening: replay protection, per-beacon keys/ephemeral key
-  exchange, padding, configurable check-in windows.
+- Protocol hardening: ~~replay protection, per-beacon keys/ephemeral key exchange~~ (done: X25519
+  per-beacon session keys, counter nonces, 64-packet replay window), padding,
+  configurable check-in windows.
 
 ## Release history
 

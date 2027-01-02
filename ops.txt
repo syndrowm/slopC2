@@ -1,3 +1,4 @@
-admin:redteam
-alpha:alphapass
-bravo:bravopass
+# Operator accounts: name:argon2id hash. Generate with: ./bin/server --hash-password <pass>
+admin:argon2id$8192$2$1$5xiNF47dPiPj4nkcTt3UBg==$swi/X3iNg+IJkqlSWHqR09ffyPO8yf2KKOtP6mRFu+E=
+alpha:argon2id$8192$2$1$NOrbHeDQXLLdg7XKmOatZQ==$tKkpI8PZ5CL4n6GHbwlyz4qdcJJHHTsMw9Sff1/i0SY=
+bravo:argon2id$8192$2$1$ZuWwqPRavzA5VXdmqs1wKw==$Hw/4eAKqG0PTRDBgBaK999eQfjygJyre76K7L3HztzI=

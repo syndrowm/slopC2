@@ -5,6 +5,7 @@ pub struct Request {
     pub method: str,
     pub path: str,
     pub query: str,
+    pub headers: str,
     pub body: Vec<u8>,
 }
 
@@ -21,15 +22,28 @@ pub fn find_header_end(raw: [u8]) -> Option<u64> {
     .None
 }
 
-pub fn header_value(headers: str, name_lower: str) -> Option<str> {
+pub fn header_value(headers: str, name: str) -> Option<str> {
     for line in headers.lines() {
         let l = line.trim()
         let kv = l.split_once(":") catch { std.NotFound { .. } => continue }
-        if std.text.eq_ignore_ascii_case(kv.before.trim(), name_lower) {
+        if std.text.eq_ignore_ascii_case(kv.before.trim(), name) {
             return .Some(kv.after.trim().clone())
         }
     }
     .None
+}
+
+// `Authorization: Bearer <token>`; the scheme name is matched case-insensitively.
+pub fn bearer(headers: str) -> Option<str> {
+    let v = match header_value(headers, "authorization") {
+        .Some(v) => v,
+        .None => return .None,
+    }
+    let p = v.split_once(" ") catch { std.NotFound { .. } => return .None }
+    if !std.text.eq_ignore_ascii_case(p.before.trim(), "bearer") { return .None }
+    let tok = p.after.trim()
+    if tok.len() == 0 { return .None }
+    .Some(tok.clone())
 }
 
 pub fn content_length(raw: [u8], header_end: u64) -> u64 {
@@ -68,8 +82,19 @@ pub fn parse_request(raw: [u8]) -> Option<Request> {
     let path_q = target.split_once("?") catch {
         std.NotFound { .. } => std.text.Pair { before: target.clone(), after: "" },
     }
+    let hb = std.text.Builder.new()
+    for i in 1..lines.len() {
+        if i > 1 { hb.push_str("\n") }
+        hb.push_str(lines[i])
+    }
     let body = raw[he + 4..he + 4 + cl].to_vec()
-    .Some(Request { method, path: path_q.before.clone(), query: path_q.after.clone(), body })
+    .Some(Request {
+        method,
+        path: path_q.before.clone(),
+        query: path_q.after.clone(),
+        headers: hb.finish(),
+        body,
+    })
 }
 
 pub fn query_param(query: str, key: str) -> Option<str> {
@@ -141,4 +166,4 @@ pub fn unauthorized() -> Vec<u8> {
 pub struct LoginBody { pub user: str, pub pass: str }
 
 @derive(std.Json)
-pub struct TaskBody { pub token: str, pub beacon: str, pub op: str, pub arg1: str, pub arg2: str }
+pub struct TaskBody { pub beacon: str, pub op: str, pub arg1: str, pub arg2: str }

@@ -1,0 +1,155 @@
+// Durable teamserver state (snapshot + task blobs) and the append-only audit log.
+// Layout under `<state_dir>`:
+//   teamserver.json   JSON snapshot of beacons, task metadata, events, next_task_id
+//   results/<id>.bin  task output
+//   args/<id>.1.bin   task arg1, args/<id>.2.bin task arg2
+//   audit.log         tab-separated audit lines, rotated to audit.log.1 at --audit-max
+namespace c2.store
+
+pub const STATE_VERSION: u64 = 1
+
+@derive(std.Json)
+pub struct SavedBeacon {
+    pub id: u64,
+    pub hostname: str,
+    pub username: str,
+    pub os: str,
+    pub arch: str,
+    pub pid: u32,
+    pub ips: str,
+    pub info: str,
+    pub addr: str,
+    pub sleep_ms: u32,
+    pub jitter: u8,
+    pub first_seen: u64,
+    pub last_seen: u64,
+    pub pending: Vec<u64>,
+}
+
+@derive(std.Json)
+pub struct SavedTask {
+    pub id: u64,
+    pub beacon_id: u64,
+    pub op: u8,
+    pub state: u8,
+    pub status: u8,
+    pub operator: str,
+    pub created_ms: u64,
+    pub done_ms: u64,
+}
+
+@derive(std.Json)
+pub struct SavedState {
+    pub version: u64,
+    pub next_task_id: u64,
+    pub beacons: Vec<SavedBeacon>,
+    pub tasks: Vec<SavedTask>,
+    pub events: Vec<str>,
+}
+
+pub fn snapshot_path(dir: str) -> str { "$dir/teamserver.json" }
+pub fn result_path(dir: str, id: u64) -> str { "$dir/results/$id.bin" }
+pub fn arg_path(dir: str, id: u64, which: u8) -> str { "$dir/args/$id.$which.bin" }
+pub fn audit_path(dir: str) -> str { "$dir/audit.log" }
+
+fn dir_ok(path: str) -> bool needs { std.sys.Fs } {
+    let present: bool = try {
+        let _ = std.sys.Fs.stat(path)?
+        true
+    } catch { std.sys.IoError { .. } => false }
+    if present { return true }
+    let created: bool = try {
+        std.sys.Fs.create_dir(path)?
+        true
+    } catch { std.sys.IoError { .. } => false }
+    created
+}
+
+pub fn ensure_dir(dir: str) -> bool needs { std.sys.Fs } {
+    let a = dir_ok(dir)
+    let b = dir_ok("$dir/results")
+    let c = dir_ok("$dir/args")
+    a && b && c
+}
+
+pub fn save_state(dir: str, state: SavedState) -> bool needs { std.sys.Fs } {
+    let text = std.json.encode(state)
+    let ok = std.sys.Fs.write_atomic(snapshot_path(dir), std.bytes.of_str(text)) catch {
+        std.sys.IoError { .. } => return false,
+    }
+    let _ = ok
+    true
+}
+
+pub fn load_state(dir: str) -> Option<SavedState> needs { std.sys.Fs } {
+    let text = std.sys.Fs.read_text(snapshot_path(dir)) catch {
+        std.sys.IoError { .. } => return .None,
+        std.Malformed { .. } => return .None,
+    }
+    let st = std.json.decode<SavedState>(text) catch { std.json.Bad { .. } => return .None }
+    if st.version != STATE_VERSION { return .None }
+    .Some(st)
+}
+
+pub fn write_blob(path: str, data: [u8]) -> bool needs { std.sys.Fs } {
+    let ok = std.sys.Fs.write_atomic(path, data) catch { std.sys.IoError { .. } => return false }
+    let _ = ok
+    true
+}
+
+pub fn read_blob(path: str) -> Vec<u8> needs { std.sys.Fs } {
+    std.sys.Fs.read(path) catch { std.sys.IoError { .. } => Vec.new<u8>() }
+}
+
+pub fn remove_blob(path: str) -> bool needs { std.sys.Fs } {
+    let ok: bool = try {
+        std.sys.Fs.remove(path)?
+        true
+    } catch { std.sys.IoError { .. } => false }
+    ok
+}
+
+pub fn audit_size(dir: str) -> u64 needs { std.sys.Fs } {
+    let data = std.sys.Fs.read(audit_path(dir)) catch { std.sys.IoError { .. } => return 0u64 }
+    data.len()
+}
+
+fn sanitize(s: str) -> str {
+    let b = std.text.Builder.new()
+    let start: u64 = 0
+    for i in 0..s.len() {
+        let c = s.byte(i)
+        if c == '\t' || c == '\n' || c == '\r' {
+            if i > start { b.push_str_range(s, start, i - start) }
+            b.push_str(" ")
+            start = i + 1
+        }
+    }
+    if s.len() > start { b.push_str_range(s, start, s.len() - start) }
+    b.finish()
+}
+
+// Appends one audit line; rotates `audit.log` to `audit.log.1` when the current
+// file would exceed `max_bytes` (0 disables rotation). Returns the new size.
+pub fn audit(dir: str, max_bytes: u64, current_bytes: u64, user: str, action: str, detail: str) -> u64 needs { std.sys.Fs, std.sys.Clock } {
+    let line = "${std.time.format_rfc3339(std.sys.Clock.wall())}\t${sanitize(user)}\t${sanitize(action)}\t${sanitize(detail)}\n"
+    let size = current_bytes
+    if max_bytes > 0 && size > 0 && size + line.len() > max_bytes {
+        remove_blob("$dir/audit.log.1")
+        let rotated: bool = try {
+            std.sys.Fs.rename(audit_path(dir), "$dir/audit.log.1")?
+            true
+        } catch { std.sys.IoError { .. } => false }
+        let _ = rotated
+        size = 0
+    }
+    let fd = std.sys.Fs.open(audit_path(dir), std.sys.OpenHow.Append) catch {
+        std.sys.IoError { .. } => return size,
+    }
+    let ok: bool = try {
+        std.sys.Fs.write_all(fd, std.bytes.of_str(line))?
+        true
+    } catch { std.sys.IoError { .. } => false }
+    std.sys.Fs.close_quiet(fd)
+    if ok { size + line.len() } else { size }
+}

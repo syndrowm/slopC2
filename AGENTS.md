@@ -6,7 +6,7 @@ Developer notes for working in the DRACCULA repository. Keep this file free of d
 
 DRACCULA is a multiplayer command-and-control teamserver and beacon suite written in **Blood 0.0.30**. Current release: **0.0.4 "Engagement Operations"** (the DRACCULA rebrand, Blood PIC emitter, and modular process injection on top of 0.0.3; see `docs/roadmap.md`).
 
-- **Teamserver:** KCP over UDP for beacons, TCP line protocol for operators, HTTP JSON API + web UI.
+- **Teamserver:** KCP over UDP for beacons, TCP line protocol for operators, HTTP JSON API + web UI. Operator/web listeners bind `127.0.0.1` by default (`--bind`), state persists in `state/` (`--state`), and `audit.log` records logins, tasks, results and beacon transitions.
 - **Beacons:** static Linux x86_64 musl ELF and Windows x86_64 MSVC PE; same KCP/wire protocol, plus an in-memory raw PIC loader.
 - **PIC payloads:** Blood source compiles to raw flat position-independent code for Linux x86_64 and Windows x86_64; entry at offset 0, C ABI `int32_t pic_entry(uint8_t *out_ptr, size_t out_len, const uint8_t *in_ptr, size_t in_len)`.
 - **Operators:** CLI (`operator`), web UI, and native Blood `pkg/ui` desktop client.
@@ -19,7 +19,9 @@ The repo is intentionally small and dependency-light. Keep changes boring, cross
 | Path | Purpose |
 |---|---|
 | `src/kcp.blood` | KCP-compatible reliable UDP transport. |
-| `src/wire.blood` | ChaCha20-Poly1305 datagram envelope and key derivation. |
+| `src/wire.blood` | ChaCha20-Poly1305 datagram envelope, X25519 session keys, counter nonces and replay window. |
+| `src/auth.blood` | Argon2id operator password hashing and `ops.txt` account parsing. |
+| `src/store.blood` | Teamserver state snapshot, task blobs, retention, rotating audit log. |
 | `src/msg.blood` | Binary message types and encoders/decoders. |
 | `src/chunk.blood` | Application-level `CHUNK` framing and reassembly for large tasks/results. |
 | `src/server.blood` | Teamserver event loop, beacon handling, operator TCP API, HTTP API. |
@@ -36,7 +38,7 @@ The repo is intentionally small and dependency-light. Keep changes boring, cross
 | `native-ui/` | Native `pkg/ui` operator console; talks to the teamserver HTTP API. |
 | `web/index.html` | Browser operator UI served by the teamserver. |
 | `scripts/build-windows.sh` | Windows cross-compile helper. |
-| `ops.txt` | Operator accounts (`user:password`); demo defaults only. |
+| `ops.txt` | Operator accounts as `name:argon2id$...` hashes; plaintext lines are rejected. |
 | `index.html`, `media/`, `favicon.*` | Public landing page and assets. |
 | `marketing/` | Bloodshot film sources (`bloodshot/`), shared film assets (`bloodshot/assets/`), and legacy Python media generators (`legacy/`), including `legacy/make_pic_card.py` → `media/pic-release.png`, `legacy/make_clot_refs.py` → `media/clot/*.png`, and `legacy/make_clot_gif.py` → `media/clot/clot.gif`. |
 | `docs/` | `glossary.md` (project/protocol/payload/mascot terms) and `roadmap.md` (0.0.4 checklist). |

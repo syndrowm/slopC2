@@ -40,6 +40,7 @@ struct HttpRequest {
     method: str,
     path: str,
     body: str,
+    bearer: str,
 }
 
 struct TaskSpec {
@@ -184,8 +185,13 @@ fn http_call(server: str, req: HttpRequest) -> Option<str> needs { std.sys.Net, 
         std.sys.IoError { .. } => return .None,
     }
     let raw = std.os.into_raw(move fd)
-    let wire = "${req.method} ${req.path} HTTP/1.1\r\nHost: $server\r\nContent-Type: application/json\r\nContent-Length: ${req.body.len()}\r\nConnection: close\r\n\r\n${req.body}"
-    let rb = std.bytes.of_str(wire)
+    let hb = std.text.Builder.new()
+    hb.push_str("${req.method} ${req.path} HTTP/1.1\r\nHost: $server\r\nContent-Type: application/json\r\n")
+    if req.bearer.len() > 0 {
+        hb.push_str("Authorization: Bearer ${req.bearer}\r\n")
+    }
+    hb.push_str("Content-Length: ${req.body.len()}\r\nConnection: close\r\n\r\n${req.body}")
+    let rb = std.bytes.of_str(hb.finish())
     let ok = net_send(raw, rb.view_of())
     let buf = std.bytes.Bytes.with_capacity(16384)
     if ok {
@@ -210,7 +216,7 @@ fn http_call(server: str, req: HttpRequest) -> Option<str> needs { std.sys.Net, 
 
 fn login(server: str, user: str, pass: str) -> Option<str> needs { std.sys.Net, std.os.Libc } {
     let body = "{\"user\":\"${json_escape(user)}\",\"pass\":\"${json_escape(pass)}\"}"
-    let resp = http_call(server, HttpRequest { method: "POST", path: "/api/login", body })
+    let resp = http_call(server, HttpRequest { method: "POST", path: "/api/login", body, bearer: "" })
     match resp {
         .Some(s) => match decode_json<LoginResp>(s) {
             .Some(r) => .Some(r.token.clone()),
@@ -221,7 +227,7 @@ fn login(server: str, user: str, pass: str) -> Option<str> needs { std.sys.Net, 
 }
 
 fn fetch_beacons(server: str, token: str) -> Vec<Beacon> needs { std.sys.Net, std.os.Libc } {
-    let resp = http_call(server, HttpRequest { method: "GET", path: "/api/beacons?token=$token", body: "" })
+    let resp = http_call(server, HttpRequest { method: "GET", path: "/api/beacons", body: "", bearer: token.clone() })
     match resp {
         .Some(s) => match decode_json<BeaconsResp>(s) {
             .Some(r) => r.beacons,
@@ -232,7 +238,7 @@ fn fetch_beacons(server: str, token: str) -> Vec<Beacon> needs { std.sys.Net, st
 }
 
 fn fetch_events(server: str, token: str) -> Vec<str> needs { std.sys.Net, std.os.Libc } {
-    let resp = http_call(server, HttpRequest { method: "GET", path: "/api/events?token=$token", body: "" })
+    let resp = http_call(server, HttpRequest { method: "GET", path: "/api/events", body: "", bearer: token.clone() })
     match resp {
         .Some(s) => match decode_json<EventsResp>(s) {
             .Some(r) => r.events,
@@ -244,8 +250,8 @@ fn fetch_events(server: str, token: str) -> Vec<str> needs { std.sys.Net, std.os
 
 fn submit_task(server: str, token: str, req: TaskRequest) -> Option<str> needs { std.sys.Net, std.os.Libc } {
     let a1 = b64enc(std.bytes.of_str(req.arg1).view_of())
-    let body = "{\"token\":\"$token\",\"beacon\":\"${req.beacon}\",\"op\":\"${req.op}\",\"arg1\":\"$a1\",\"arg2\":\"${req.arg2}\"}"
-    let resp = http_call(server, HttpRequest { method: "POST", path: "/api/task", body })
+    let body = "{\"beacon\":\"${req.beacon}\",\"op\":\"${req.op}\",\"arg1\":\"$a1\",\"arg2\":\"${req.arg2}\"}"
+    let resp = http_call(server, HttpRequest { method: "POST", path: "/api/task", body, bearer: token.clone() })
     match resp {
         .Some(s) => match decode_json<TaskResp>(s) {
             .Some(r) => .Some(r.task_id.clone()),
@@ -256,7 +262,7 @@ fn submit_task(server: str, token: str, req: TaskRequest) -> Option<str> needs {
 }
 
 fn poll_result(server: str, token: str, tid: str) -> Option<ResultResp> needs { std.sys.Net, std.os.Libc } {
-    let resp = http_call(server, HttpRequest { method: "GET", path: "/api/result?token=$token&id=$tid", body: "" })
+    let resp = http_call(server, HttpRequest { method: "GET", path: "/api/result?id=$tid", body: "", bearer: token.clone() })
     match resp {
         .Some(s) => decode_json<ResultResp>(s),
         .None => .None,
