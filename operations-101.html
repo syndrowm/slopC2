@@ -1,0 +1,2419 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Operations 101 — DRACCULA Training</title>
+<meta name="description" content="Operations 101: an interactive training course for beginning red team operators. Rules of engagement, engagement lifecycle, kill chain, recon, C2 beaconing, OPSEC, detection, reporting and a knowledge check.">
+<meta name="theme-color" content="#0d0a0b">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="DRACCULA">
+<meta property="og:url" content="https://www.draccula.com/operations-101.html">
+<meta property="og:title" content="OPERATIONS 101 — DRACCULA Training">
+<meta property="og:description" content="Interactive slides for beginning red team operators: authorization, kill chain, recon, beaconing and C2, OPSEC, detection, reporting and a knowledge check.">
+<meta property="og:image" content="https://www.draccula.com/media/operations-101.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="OPERATIONS 101 — DRACCULA Training">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="OPERATIONS 101 — DRACCULA Training">
+<meta name="twitter:description" content="Interactive slides for beginning red team operators: authorization, kill chain, recon, beaconing and C2, OPSEC, detection, reporting and a knowledge check.">
+<meta name="twitter:image" content="https://www.draccula.com/media/operations-101.png">
+<meta name="twitter:image:alt" content="OPERATIONS 101 — DRACCULA Training">
+<meta name="twitter:site" content="@syndrowm">
+<meta name="twitter:creator" content="@syndrowm">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+@font-face { font-family:'Creepster'; src:url('media/fonts/Creepster-Regular.ttf') format('truetype'); font-display:swap; }
+@font-face { font-family:'Nosifer'; src:url('media/fonts/Nosifer-Regular.ttf') format('truetype'); font-display:swap; }
+:root {
+  color-scheme:dark;
+  --bg:#0d0a0b; --panel:#151012; --panel2:#1e1417; --panel3:#251619;
+  --border:#3a2429; --border2:#54303a;
+  --fg:#f0dde0; --muted:#a0858c; --dim:#7d666d;
+  --accent:#ff4d4d; --hot:#ff7a5c; --ok:#38d39f; --warn:#f5b942; --err:#ff5c72;
+  --ice:#7cd8ff; --ice-dim:#2a5a72; --gold:#e8b45a;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,Segoe UI,sans-serif;
+  --display:'Creepster','Nosifer',cursive;
+  --top:52px; --bottom:62px;
+}
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+html,body { height:100%; }
+body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.55 var(--sans); overflow:hidden; }
+a { color:var(--accent); text-decoration:none; }
+a:hover { text-decoration:underline; }
+button { font:inherit; color:inherit; }
+code { font-family:var(--mono); font-size:.9em; color:var(--gold); }
+::selection { background:rgba(255,77,77,.35); }
+:focus-visible { outline:2px solid var(--ice); outline-offset:2px; }
+
+#bgfx { position:fixed; inset:0; z-index:0; pointer-events:none; }
+body::after { content:""; position:fixed; inset:0; z-index:1; pointer-events:none; background:radial-gradient(ellipse at 50% 42%, transparent 42%, rgba(0,0,0,.6) 100%); }
+
+/* ── chrome ─────────────────────────────────────────────────────── */
+.topbar { position:fixed; top:0; left:0; right:0; height:var(--top); z-index:30; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:0 20px; background:rgba(13,10,11,.86); backdrop-filter:blur(10px); border-bottom:1px solid var(--border); }
+.brand { font-family:var(--display); font-size:24px; letter-spacing:1px; color:var(--fg); display:flex; align-items:center; gap:12px; white-space:nowrap; }
+.brand:hover { text-decoration:none; }
+.brand .cc { color:var(--accent); }
+.brand-sub { font-family:var(--mono); font-size:10.5px; letter-spacing:2.2px; color:var(--muted); border-left:1px solid var(--border); padding-left:12px; }
+.top-meta { display:flex; align-items:center; gap:8px; }
+.counter { font-family:var(--mono); font-size:12px; color:var(--muted); letter-spacing:1px; margin-right:4px; white-space:nowrap; }
+.icon-btn { background:var(--panel); border:1px solid var(--border); border-radius:8px; padding:6px 10px; font-size:12px; color:var(--muted); cursor:pointer; transition:border-color .2s, color .2s, background .2s; white-space:nowrap; }
+.icon-btn:hover { color:var(--fg); border-color:var(--border2); background:var(--panel2); }
+.progress-rail { position:fixed; top:var(--top); left:0; right:0; height:2px; background:rgba(58,36,41,.55); z-index:31; }
+#progressFill { height:100%; width:0; background:linear-gradient(90deg, var(--accent), var(--hot)); transition:width .35s ease; box-shadow:0 0 10px rgba(255,77,77,.6); }
+.bottombar { position:fixed; left:0; right:0; bottom:0; height:var(--bottom); z-index:30; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:0 20px; background:rgba(13,10,11,.88); backdrop-filter:blur(10px); border-top:1px solid var(--border); }
+.nav-btn { background:var(--panel); border:1px solid var(--border); color:var(--fg); border-radius:10px; padding:8px 15px; font-size:13px; cursor:pointer; transition:border-color .2s, color .2s, background .2s; white-space:nowrap; }
+.nav-btn:hover:not(:disabled) { border-color:var(--accent); color:var(--accent); background:var(--panel2); }
+.nav-btn:disabled { opacity:.32; cursor:default; }
+.dots { display:flex; gap:6px; align-items:center; justify-content:center; flex-wrap:nowrap; overflow:hidden; }
+.dot-btn { width:16px; height:6px; border-radius:3px; border:0; padding:0; background:var(--border); cursor:pointer; transition:background .2s, width .2s; }
+.dot-btn:hover { background:var(--border2); }
+.dot-btn.visited { background:#6b3a41; }
+.dot-btn.active { background:var(--accent); width:26px; box-shadow:0 0 10px rgba(255,77,77,.55); }
+
+/* ── deck & slides ──────────────────────────────────────────────── */
+#deck { position:fixed; inset:var(--top) 0 var(--bottom) 0; z-index:10; }
+.slide { position:absolute; inset:0; overflow-y:auto; overflow-x:hidden; padding:24px 24px 34px; opacity:0; visibility:hidden; transform:translateY(14px); transition:opacity .32s ease, transform .32s ease, visibility 0s linear .32s; pointer-events:none; scrollbar-width:thin; scrollbar-color:var(--border) transparent; }
+.slide.active { opacity:1; visibility:visible; transform:none; transition:opacity .32s ease, transform .32s ease, visibility 0s; pointer-events:auto; z-index:2; }
+.slide-inner { position:relative; max-width:1120px; margin:0 auto; min-height:100%; display:flex; flex-direction:column; justify-content:center; }
+/* Clot mascot sprinkles */
+.clot { position:absolute; z-index:3; width:clamp(72px, 7.5vw, 100px); margin:0; display:flex; flex-direction:column; align-items:center; gap:4px; pointer-events:none; }
+.clot img { width:100%; height:auto; display:block; image-rendering:crisp-edges; image-rendering:pixelated; filter:drop-shadow(0 12px 16px rgba(0,0,0,.55)); animation:clot-bob 3.4s ease-in-out infinite; }
+.clot figcaption { order:-1; font-family:var(--mono); font-size:10px; line-height:1.4; letter-spacing:.2px; color:var(--fg); background:var(--panel2); border:1px solid var(--border2); border-radius:10px; padding:4px 9px; text-align:center; width:max-content; max-width:140px; position:relative; }
+.clot figcaption::after { content:""; position:absolute; left:50%; bottom:-5px; width:8px; height:8px; background:var(--panel2); border-right:1px solid var(--border2); border-bottom:1px solid var(--border2); transform:translateX(-50%) rotate(45deg); }
+.clot-tr { top:0; right:0; }
+.clot-br { bottom:0; right:0; }
+.clot-side { top:calc(50% - 92px); right:0; }
+.clot-flip img { scale:-1 1; }
+.clot-cheer img { animation:clot-hop 1.5s ease-in-out infinite; }
+.clot-sneak img { animation:clot-sway 2.8s ease-in-out infinite; }
+.clot-wave img { animation:clot-wave 1.9s ease-in-out infinite; transform-origin:50% 90%; }
+@keyframes clot-bob { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-4px); } }
+@keyframes clot-hop { 0%,100% { transform:translateY(0) rotate(-2deg); } 50% { transform:translateY(-9px) rotate(2deg); } }
+@keyframes clot-sway { 0%,100% { transform:rotate(-2.5deg); } 50% { transform:rotate(2.5deg); } }
+@keyframes clot-wave { 0%,100% { transform:rotate(-3deg); } 50% { transform:rotate(3deg); } }
+.reveal { opacity:0; }
+.slide.active .reveal { animation:rise .55s cubic-bezier(.2,.7,.2,1) both; animation-delay:var(--d, 0s); }
+@keyframes rise { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:none; } }
+
+/* ── typography & atoms ─────────────────────────────────────────── */
+.eyebrow { font-family:var(--mono); font-size:11px; letter-spacing:2.5px; text-transform:uppercase; color:var(--muted); margin:0 0 12px; }
+.slide-title { font-size:clamp(26px, 3.6vw, 42px); line-height:1.08; letter-spacing:-.6px; font-weight:800; margin:0 0 12px; }
+.slide-title span { color:var(--accent); text-shadow:0 0 26px rgba(255,77,77,.35); }
+.lead { font-size:16px; color:var(--muted); max-width:840px; margin:0; }
+.muted { color:var(--muted); }
+.small { font-size:12.5px; }
+.fineprint { font-size:11.5px; color:var(--dim); margin-top:16px; }
+.tip { color:var(--gold); font-size:13px; margin:10px 0 0; }
+.center { text-align:center; margin-left:auto; margin-right:auto; }
+.mt { margin-top:18px; }
+.cols-2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.cols-3 { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+.card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:18px; position:relative; }
+.card h3 { margin:0 0 8px; font-size:16px; letter-spacing:-.2px; }
+.card h4 { margin:0 0 6px; font-size:11px; text-transform:uppercase; letter-spacing:1.5px; color:var(--muted); font-family:var(--mono); }
+.card p { margin:0; color:var(--muted); font-size:13.5px; }
+.card p + p { margin-top:8px; }
+.pill { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--border); background:var(--panel2); border-radius:999px; padding:4px 11px; font-size:11.5px; color:var(--muted); font-family:var(--mono); letter-spacing:.3px; }
+.pill b { color:var(--fg); font-weight:600; }
+.pill.ice { border-color:var(--ice-dim); color:var(--ice); }
+.pill.warn { border-color:#6b4d1e; color:var(--gold); }
+.pill.ok { border-color:#1d5c45; color:var(--ok); }
+.pill.red { border-color:#7a2a30; color:var(--hot); }
+.ticks { margin:0; padding:0; list-style:none; }
+.ticks li { position:relative; padding-left:20px; margin:6px 0; color:var(--muted); font-size:13.5px; }
+.ticks li::before { content:"›"; position:absolute; left:4px; color:var(--accent); font-weight:700; }
+.btn { display:inline-flex; align-items:center; gap:8px; border-radius:10px; padding:10px 18px; font-size:14px; font-weight:600; border:1px solid var(--border); background:var(--panel); color:var(--fg); cursor:pointer; transition:transform .15s ease, border-color .2s, background .2s, box-shadow .2s; text-decoration:none; }
+.btn:hover { text-decoration:none; transform:translateY(-1px); }
+.btn.primary { background:linear-gradient(180deg, #ff5d55, #d93a3a); border-color:#ff7d70; color:#1a0709; box-shadow:0 8px 26px rgba(255,77,77,.28); }
+.btn.primary:hover { box-shadow:0 10px 32px rgba(255,77,77,.42); }
+.btn.ghost { background:transparent; color:var(--fg); }
+.btn.ghost:hover { border-color:var(--border2); background:var(--panel); }
+.btn:disabled { opacity:.4; cursor:not-allowed; transform:none; box-shadow:none; }
+.btn.small { padding:6px 12px; font-size:12px; }
+.hint { font-family:var(--mono); font-size:11px; color:var(--muted); letter-spacing:.3px; }
+
+/* ── slide 1: title ─────────────────────────────────────────────── */
+.title-grid { display:grid; grid-template-columns:1.12fr .88fr; gap:30px; align-items:center; }
+.hero-title { font-family:var(--display); font-weight:400; font-size:clamp(58px, 8.2vw, 108px); line-height:.92; margin:0 0 14px; letter-spacing:1px; }
+.hero-title span { color:var(--accent); text-shadow:0 0 38px rgba(255,77,77,.55); }
+.hero-title.small { font-size:clamp(40px, 5.4vw, 68px); margin-bottom:8px; }
+.pill-row { display:flex; gap:8px; flex-wrap:wrap; margin:16px 0 20px; }
+.cta-row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+.cta-row.center { justify-content:center; }
+.title-art { position:relative; height:min(430px, 48vh); min-height:280px; display:flex; align-items:center; justify-content:center; }
+.radar { position:relative; width:min(350px, 70vw); aspect-ratio:1; border-radius:50%; border:1px solid var(--border2); background:radial-gradient(circle at 50% 50%, rgba(255,77,77,.08), rgba(13,10,11,.6) 70%); overflow:hidden; box-shadow:0 0 60px rgba(255,77,77,.12), inset 0 0 40px rgba(0,0,0,.6); }
+.radar::before, .radar::after { content:""; position:absolute; background:rgba(255,77,77,.12); }
+.radar::before { left:50%; top:0; bottom:0; width:1px; }
+.radar::after { top:50%; left:0; right:0; height:1px; }
+.radar-ring { position:absolute; border-radius:50%; border:1px solid rgba(255,77,77,.14); }
+.radar-ring.r1 { inset:16%; } .radar-ring.r2 { inset:33%; } .radar-ring.r3 { inset:50%; }
+.radar-sweep { position:absolute; inset:0; border-radius:50%; background:conic-gradient(from 0deg, rgba(255,77,77,.42), rgba(255,77,77,.08) 28%, transparent 46%, transparent 100%); animation:radar-spin 4.8s linear infinite; }
+@keyframes radar-spin { to { transform:rotate(360deg); } }
+.radar-core { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); font-family:var(--mono); font-size:10px; letter-spacing:2px; color:var(--hot); border:1px solid rgba(255,77,77,.4); border-radius:999px; padding:3px 8px; background:rgba(13,10,11,.75); }
+.blip { position:absolute; width:8px; height:8px; border-radius:50%; background:var(--ice); box-shadow:0 0 12px var(--ice); animation:blip 2.4s ease-in-out infinite; }
+.blip.b1 { left:28%; top:34%; animation-delay:.2s; }
+.blip.b2 { left:66%; top:26%; animation-delay:.8s; background:var(--gold); box-shadow:0 0 12px var(--gold); }
+.blip.b3 { left:58%; top:64%; animation-delay:1.4s; }
+.blip.b4 { left:32%; top:70%; animation-delay:1.9s; background:var(--accent); box-shadow:0 0 12px var(--accent); }
+@keyframes blip { 0%,100% { opacity:.25; transform:scale(.7); } 50% { opacity:1; transform:scale(1.25); } }
+.mascot { position:absolute; right:4%; bottom:-2%; width:clamp(96px, 11vw, 148px); height:auto; border-radius:18px; border:1px solid var(--border2); box-shadow:0 18px 50px rgba(0,0,0,.6); background:var(--panel); }
+
+/* ── slide 2: mindset ───────────────────────────────────────────── */
+.ooda-card { display:grid; grid-template-columns:240px 1fr; gap:22px; align-items:center; }
+.ooda { width:100%; max-width:240px; height:auto; display:block; }
+.ooda-track { fill:none; stroke:var(--border); stroke-width:1.5; }
+.ooda-dash { fill:none; stroke:rgba(255,77,77,.35); stroke-width:1.5; stroke-dasharray:3 7; }
+.ooda-orbit { transform-origin:130px 130px; transform-box:view-box; animation:ooda-spin 6.5s linear infinite; }
+@keyframes ooda-spin { to { transform:rotate(360deg); } }
+.ooda-dot { fill:var(--accent); filter:drop-shadow(0 0 6px rgba(255,77,77,.9)); }
+.ooda-t { fill:var(--muted); font:600 9.5px var(--mono); letter-spacing:1.2px; }
+.ooda-core { fill:var(--fg); font:700 16px var(--sans); letter-spacing:2px; }
+
+/* ── slide 3: rules of engagement ───────────────────────────────── */
+.roe-grid { display:grid; grid-template-columns:1.05fr .95fr; gap:14px; align-items:start; }
+.roe-list { display:flex; flex-direction:column; gap:8px; margin-top:4px; }
+.roe-item { display:flex; gap:12px; align-items:flex-start; text-align:left; width:100%; background:var(--panel2); border:1px solid var(--border); border-radius:10px; padding:10px 12px; cursor:pointer; transition:border-color .2s, background .2s; }
+.roe-item:hover { border-color:var(--border2); }
+.roe-item .box { flex:0 0 auto; width:18px; height:18px; border-radius:5px; border:1.5px solid var(--border2); margin-top:1px; display:flex; align-items:center; justify-content:center; font-size:12px; color:#0d1a14; font-weight:800; transition:.2s; }
+.roe-item.on { border-color:#2c6a52; background:rgba(56,211,159,.06); }
+.roe-item.on .box { background:var(--ok); border-color:var(--ok); }
+.roe-item.on .box::after { content:"✓"; }
+.roe-item b { display:block; font-size:13.5px; font-weight:600; }
+.roe-item small { display:block; font-size:12px; color:var(--muted); margin-top:2px; line-height:1.4; }
+.roe-item:disabled { cursor:default; }
+.roe-actions { display:flex; align-items:center; gap:12px; margin-top:14px; flex-wrap:wrap; }
+.roe-card { overflow:hidden; }
+.roe-card-head { display:flex; gap:8px; margin-bottom:12px; }
+.kv { margin:0; display:grid; gap:8px; }
+.kv > div { display:flex; justify-content:space-between; gap:14px; border-bottom:1px dashed rgba(58,36,41,.7); padding-bottom:6px; }
+.kv dt { font-family:var(--mono); font-size:10.5px; text-transform:uppercase; letter-spacing:1.2px; color:var(--muted); }
+.kv dd { margin:0; font-size:12.5px; text-align:right; color:var(--fg); }
+.stamp-wrap { position:relative; height:74px; display:flex; align-items:center; justify-content:center; margin-top:8px; }
+.stamp { font-family:var(--display); font-size:44px; letter-spacing:3px; color:var(--ok); border:3px solid var(--ok); border-radius:10px; padding:2px 18px 4px; transform:rotate(-7deg) scale(2.2); opacity:0; pointer-events:none; box-shadow:0 0 26px rgba(56,211,159,.25), inset 0 0 18px rgba(56,211,159,.12); text-shadow:0 0 16px rgba(56,211,159,.4); transition:transform .35s cubic-bezier(.2,1.5,.4,1), opacity .25s; }
+.stamp.show { transform:rotate(-7deg) scale(1); opacity:1; }
+.roe-card.cleared { border-color:#2c6a52; box-shadow:0 0 40px rgba(56,211,159,.08); }
+
+/* ── slide 4: lifecycle ─────────────────────────────────────────── */
+.lifecycle { display:flex; flex-direction:column; gap:14px; }
+.life-track { position:relative; display:grid; grid-template-columns:repeat(5, 1fr); gap:10px; padding-top:6px; }
+.life-line { position:absolute; left:10%; right:10%; top:20px; height:2px; background:var(--border); border-radius:2px; overflow:hidden; }
+.life-fill { height:100%; width:0%; background:linear-gradient(90deg,var(--accent),var(--hot)); transition:width .4s ease; box-shadow:0 0 10px rgba(255,77,77,.6); }
+.life-node { position:relative; z-index:1; display:flex; flex-direction:column; align-items:center; gap:6px; background:transparent; border:0; cursor:pointer; padding:0; text-align:center; }
+.life-node .num { width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:var(--panel2); border:1.5px solid var(--border2); font-family:var(--mono); font-size:12px; color:var(--muted); transition:.25s; }
+.life-node b { font-size:13px; font-weight:600; color:var(--muted); transition:color .2s; }
+.life-node small { font-size:10.5px; color:var(--dim); font-family:var(--mono); }
+.life-node:hover .num { border-color:var(--accent); color:var(--fg); }
+.life-node.done .num { border-color:#7a2a30; background:rgba(255,77,77,.14); color:var(--hot); }
+.life-node.active .num { border-color:var(--accent); background:var(--accent); color:#1a0709; box-shadow:0 0 0 4px rgba(255,77,77,.18), 0 0 22px rgba(255,77,77,.5); }
+.life-node.active b { color:var(--fg); }
+.life-detail { min-height:218px; }
+.life-detail-head { display:flex; align-items:center; gap:10px; margin-bottom:8px; flex-wrap:wrap; }
+.life-detail-head h3 { margin:0; font-size:18px; }
+.life-detail > p { margin-bottom:12px; }
+.life-detail .cols-2 { gap:20px; }
+.life-detail ul { margin:0; }
+.life-detail li { margin:4px 0; font-size:13px; }
+.life-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+/* ── slide 5: kill chain ────────────────────────────────────────── */
+.chain { display:flex; gap:8px; align-items:stretch; overflow-x:auto; padding-bottom:4px; scrollbar-width:thin; }
+.chain-node { flex:1 0 auto; min-width:112px; display:flex; align-items:center; gap:8px; background:var(--panel2); border:1px solid var(--border); border-radius:10px; padding:10px 12px; cursor:pointer; color:var(--muted); font-size:12.5px; font-weight:600; transition:border-color .2s, background .2s, color .2s, transform .15s; }
+.chain-node:hover { border-color:var(--border2); color:var(--fg); transform:translateY(-1px); }
+.chain-node.active { border-color:var(--accent); background:rgba(255,77,77,.1); color:var(--fg); box-shadow:0 0 20px rgba(255,77,77,.18); }
+.chain-dot { width:8px; height:8px; border-radius:50%; background:var(--border2); flex:0 0 auto; transition:.2s; }
+.chain-node.active .chain-dot { background:var(--accent); box-shadow:0 0 10px var(--accent); }
+.chain-node.done .chain-dot { background:#7a2a30; }
+.red-card { border-color:#5a2229; }
+.red-card h3 { color:var(--hot); }
+.blue-card { border-color:#1f4a5c; }
+.blue-card h3 { color:var(--ice); }
+.chain-actions { display:flex; align-items:center; gap:12px; margin-top:12px; }
+
+/* ── slide 6: recon ─────────────────────────────────────────────── */
+.recon-grid { align-items:stretch; }
+.recon-card { padding:14px; }
+.recon-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px; }
+.recon-head h3 { margin:0; }
+.recon-card svg { width:100%; height:auto; display:block; }
+.rv { opacity:0; transition:opacity .35s ease; }
+.rv.on { opacity:1; }
+.scan-line { opacity:0; stroke:var(--ice); stroke-width:1.5; filter:drop-shadow(0 0 6px rgba(124,216,255,.8)); }
+.recon-card.scanning .scan-line { animation:scanx 1.4s linear; }
+@keyframes scanx { 0% { opacity:.9; transform:translateX(0); } 100% { opacity:0; transform:translateX(520px); } }
+.recon-counts { display:flex; gap:16px; justify-content:center; margin-top:8px; font-family:var(--mono); font-size:11px; color:var(--muted); letter-spacing:.5px; }
+.recon-counts b { color:var(--fg); font-size:13px; }
+.recon-link { fill:none; stroke:var(--border2); stroke-width:1.2; }
+.recon-node rect { fill:var(--panel2); stroke:var(--border2); stroke-width:1; }
+.recon-node.root rect { fill:#1b1114; stroke:var(--accent); stroke-width:1.4; }
+.recon-node text { fill:var(--fg); font:600 9.5px var(--mono); text-anchor:middle; }
+.recon-node text.sub { fill:var(--muted); font:400 7.5px var(--mono); letter-spacing:.3px; }
+.recon-node.svc rect { fill:#120c0d; stroke:var(--border); }
+.recon-node.svc text { fill:var(--muted); font:500 8px var(--mono); }
+.recon-node.svc.hot rect { stroke:var(--gold); }
+.recon-node.svc.hot text { fill:var(--gold); }
+.recon-node.people rect { fill:none; stroke:none; }
+.recon-node.people text { fill:var(--ice); font:600 8px var(--mono); }
+.recon-side { display:flex; flex-direction:column; gap:10px; }
+.recon-side .card { flex:1; }
+.recon-side h3 { display:flex; align-items:center; gap:8px; }
+.dot { width:8px; height:8px; border-radius:50%; display:inline-block; flex:0 0 auto; }
+.dot.passive { background:var(--ice); box-shadow:0 0 8px var(--ice); }
+.dot.active { background:var(--gold); box-shadow:0 0 8px var(--gold); }
+.dot.map { background:var(--accent); box-shadow:0 0 8px var(--accent); }
+
+/* ── slide 7: initial access ────────────────────────────────────── */
+.vector-tag { display:inline-block; font-family:var(--mono); font-size:10px; letter-spacing:1.6px; color:var(--muted); border:1px solid var(--border); border-radius:5px; padding:2px 7px; margin-bottom:8px; }
+.scenario { margin-top:16px; }
+.scenario-head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:6px; }
+.scenario-head h3 { margin:0; font-size:17px; }
+.sc-options { display:flex; flex-direction:column; gap:8px; margin-top:12px; }
+.sc-opt { text-align:left; background:var(--panel2); border:1px solid var(--border); border-radius:10px; padding:10px 13px; cursor:pointer; font-size:13.5px; color:var(--fg); transition:border-color .2s, background .2s, opacity .2s; }
+.sc-opt:hover:not(:disabled) { border-color:var(--accent); background:rgba(255,77,77,.06); }
+.sc-opt:disabled { cursor:default; }
+.sc-opt.dim { opacity:.45; }
+.sc-opt.correct { border-color:var(--ok); background:rgba(56,211,159,.1); color:var(--ok); opacity:1; }
+.sc-opt.wrong { border-color:var(--err); background:rgba(255,92,114,.09); color:var(--err); opacity:1; }
+.sc-feedback { margin-top:12px; border-radius:10px; padding:10px 13px; font-size:13px; border:1px solid var(--border); background:var(--panel2); color:var(--muted); }
+.sc-feedback.ok { border-color:#2c6a52; color:var(--fg); background:rgba(56,211,159,.06); }
+.sc-feedback.bad { border-color:#6b2a33; color:var(--fg); background:rgba(255,92,114,.06); }
+.sc-feedback b { color:var(--fg); }
+.sc-actions { margin-top:10px; display:flex; gap:10px; }
+
+/* ── slide 8: beaconing & C2 ────────────────────────────────────── */
+.c2-grid { display:grid; grid-template-columns:1.08fr .92fr; gap:14px; align-items:stretch; }
+.c2-diagram-card { padding:14px 14px 12px; }
+.c2-head { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:4px; }
+.c2-head h3 { margin:0; }
+#c2Svg { width:100%; height:auto; display:block; }
+.c2-box rect { fill:var(--panel2); stroke:var(--border2); stroke-width:1.2; }
+.c2-box.server rect { stroke:#5a2a33; fill:#1b1114; }
+.c2-box text { fill:var(--fg); font:700 12px var(--mono); letter-spacing:1.5px; text-anchor:middle; }
+.c2-box text.sub { fill:var(--muted); font:400 8.5px var(--mono); letter-spacing:.3px; }
+.c2-path { fill:none; stroke:var(--border2); stroke-width:1.6; stroke-dasharray:4 5; }
+.c2-path.solid { stroke-dasharray:none; stroke:#4a2a31; }
+.pkt { filter:drop-shadow(0 0 5px currentColor); }
+.pkt-label { font:600 8px var(--mono); text-anchor:middle; fill:var(--fg); paint-order:stroke; stroke:#0d0a0b; stroke-width:3px; }
+.handshake-row { display:flex; flex-direction:column; gap:5px; margin-top:6px; }
+.hs-step { font-family:var(--mono); font-size:10.5px; color:var(--muted); border-left:2px solid var(--border2); padding:2px 0 2px 9px; line-height:1.45; }
+.hs-step b { color:var(--ice); }
+.hs-step:last-child { border-left-color:var(--gold); }
+.hs-step:last-child b { color:var(--gold); }
+.c2-controls .card { height:100%; display:flex; flex-direction:column; }
+.slider-row { display:flex; flex-direction:column; gap:4px; margin-top:10px; font-size:12px; color:var(--muted); }
+.slider-row span { display:flex; justify-content:space-between; font-family:var(--mono); font-size:11px; letter-spacing:.4px; }
+.slider-row b { color:var(--fg); }
+input[type=range] { -webkit-appearance:none; appearance:none; width:100%; height:4px; border-radius:2px; background:var(--border); outline:none; margin:4px 0 2px; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:16px; height:16px; border-radius:50%; background:var(--accent); border:2px solid #1a0709; box-shadow:0 0 10px rgba(255,77,77,.6); cursor:pointer; }
+input[type=range]::-moz-range-thumb { width:14px; height:14px; border-radius:50%; background:var(--accent); border:2px solid #1a0709; box-shadow:0 0 10px rgba(255,77,77,.6); cursor:pointer; }
+#beaconCanvas { width:100%; height:auto; display:block; margin:10px 0 4px; background:#120c0d; border:1px solid var(--border); border-radius:10px; }
+.meters { display:grid; gap:8px; margin-top:4px; }
+.meter { display:grid; grid-template-columns:106px 1fr 66px; align-items:center; gap:8px; font-family:var(--mono); font-size:10.5px; color:var(--muted); }
+.bar { height:6px; border-radius:3px; background:var(--border); overflow:hidden; }
+.bar i { display:block; height:100%; width:0; border-radius:3px; background:var(--ok); transition:width .25s ease, background .25s; }
+.meter small { text-align:right; font-size:10px; color:var(--muted); }
+
+/* ── slide 9: operator terminal ─────────────────────────────────── */
+.term-grid { display:grid; grid-template-columns:.72fr 1.28fr; gap:14px; align-items:stretch; }
+.term-grid > * { min-width:0; }
+.term-side { display:flex; flex-direction:column; gap:10px; }
+.cmd-list { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 10px; }
+.cmd-chip { font-family:var(--mono); font-size:12px; background:var(--panel2); border:1px solid var(--border); border-radius:8px; padding:6px 10px; color:var(--fg); cursor:pointer; transition:border-color .2s, background .2s, color .2s; }
+.cmd-chip:hover { border-color:var(--accent); color:var(--accent); }
+.cmd-chip.active { border-color:var(--accent); background:rgba(255,77,77,.12); color:var(--hot); }
+.terminal { background:#0b0809; border:1px solid var(--border); border-radius:14px; overflow:hidden; display:flex; flex-direction:column; min-height:340px; min-width:0; box-shadow:0 18px 50px rgba(0,0,0,.45); }
+.term-head { display:flex; align-items:center; gap:6px; padding:9px 12px; border-bottom:1px solid var(--border); background:var(--panel); }
+.term-head .dot { width:9px; height:9px; }
+.term-head .dot.r { background:var(--accent); } .term-head .dot.y { background:var(--gold); } .term-head .dot.g { background:var(--ok); }
+.term-title { font-family:var(--mono); font-size:10.5px; color:var(--muted); margin-left:8px; letter-spacing:.5px; }
+.term-body { margin:0; padding:14px 16px; font:12.5px/1.65 var(--mono); color:var(--fg); white-space:pre; overflow-x:auto; flex:1; scrollbar-width:thin; }
+.term-body .t-prompt { color:var(--accent); }
+.term-body .t-cmd { color:var(--fg); }
+.term-body .t-dim { color:var(--muted); }
+.term-body .t-gold { color:var(--gold); }
+.term-body .t-ice { color:var(--ice); }
+.term-body .t-ok { color:var(--ok); }
+.term-body .cursor { display:inline-block; width:7px; height:14px; background:var(--accent); vertical-align:-2px; animation:blink 1s steps(2) infinite; }
+@keyframes blink { 50% { opacity:0; } }
+
+/* ── slide 10: OPSEC ────────────────────────────────────────────── */
+.opsec-grid { display:grid; grid-template-columns:1.05fr .95fr; gap:14px; align-items:start; }
+.opsec-list { display:flex; flex-direction:column; gap:7px; }
+.toggle-item { display:flex; align-items:flex-start; gap:11px; text-align:left; width:100%; background:var(--panel2); border:1px solid var(--border); border-radius:10px; padding:9px 11px; cursor:pointer; transition:border-color .2s, background .2s; }
+.toggle-item:hover { border-color:var(--border2); }
+.toggle-item .sw { flex:0 0 auto; width:30px; height:16px; border-radius:999px; background:var(--border); position:relative; margin-top:2px; transition:background .2s; }
+.toggle-item .sw::after { content:""; position:absolute; top:2px; left:2px; width:12px; height:12px; border-radius:50%; background:var(--muted); transition:transform .2s, background .2s; }
+.toggle-item.on { border-color:#2c6a52; background:rgba(56,211,159,.05); }
+.toggle-item.on .sw { background:var(--ok); }
+.toggle-item.on .sw::after { transform:translateX(14px); background:#0d1a14; }
+.toggle-item b { display:block; font-size:13px; font-weight:600; }
+.toggle-item small { display:block; font-size:11.5px; color:var(--muted); line-height:1.4; margin-top:1px; }
+.meter-big { border:1px solid var(--border); border-radius:12px; padding:14px; background:var(--panel2); margin-bottom:14px; }
+.meter-label { font-family:var(--mono); font-size:10px; letter-spacing:2px; color:var(--muted); }
+.exposure-value { font-size:38px; font-weight:800; letter-spacing:-1px; line-height:1.1; margin-top:2px; transition:color .3s; }
+.exposure-bar { height:8px; border-radius:4px; background:var(--border); overflow:hidden; margin:8px 0 6px; }
+.exposure-bar i { display:block; height:100%; width:100%; background:var(--err); transition:width .35s ease, background .35s; }
+.exposure-status { font-family:var(--mono); font-size:11px; letter-spacing:2px; font-weight:700; }
+.trace-list { margin:0; padding:0; list-style:none; }
+.trace-list li { position:relative; padding:6px 0 6px 24px; font-size:12.5px; color:var(--muted); border-bottom:1px dashed rgba(58,36,41,.6); transition:color .25s, opacity .25s; }
+.trace-list li::before { content:"!"; position:absolute; left:2px; top:6px; width:15px; height:15px; border-radius:50%; border:1px solid var(--err); color:var(--err); font:700 9px/13px var(--mono); text-align:center; transition:.25s; }
+.trace-list li.mitigated { color:var(--dim); text-decoration:line-through; opacity:.65; }
+.trace-list li.mitigated::before { content:"✓"; border-color:var(--ok); color:var(--ok); }
+
+/* ── slide 11: detection ────────────────────────────────────────── */
+.detect-grid { display:grid; grid-template-columns:.86fr 1.14fr; gap:14px; align-items:stretch; }
+.radar-card { display:flex; flex-direction:column; align-items:center; justify-content:center; padding:14px; }
+#radarCanvas { width:100%; max-width:400px; height:auto; display:block; }
+.radar-legend { display:flex; gap:14px; justify-content:center; margin-top:8px; font-family:var(--mono); font-size:10px; color:var(--muted); }
+.radar-legend span { display:inline-flex; align-items:center; gap:6px; }
+.lg { width:8px; height:8px; border-radius:50%; display:inline-block; }
+.lg.net { background:var(--ice); } .lg.auth { background:var(--gold); } .lg.end { background:var(--accent); }
+.detect-side { display:flex; flex-direction:column; gap:10px; }
+.signal-list { display:grid; grid-template-columns:repeat(2, 1fr); gap:8px; }
+.signal-btn { text-align:left; background:var(--panel2); border:1px solid var(--border); border-radius:10px; padding:9px 11px; cursor:pointer; transition:border-color .2s, background .2s; }
+.signal-btn b { display:block; font-size:13px; }
+.signal-btn span { display:block; font-size:11px; color:var(--muted); margin-top:1px; line-height:1.35; }
+.signal-btn:hover { border-color:var(--border2); }
+.signal-btn.active { border-color:var(--ice); background:rgba(124,216,255,.07); }
+.signal-btn.active b { color:var(--ice); }
+.signal-detail { flex:1; }
+.signal-detail h3 { color:var(--ice); }
+.sig-rows { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:10px; }
+.sig-rows p { font-size:12.5px; }
+
+/* ── slide 12: reporting ────────────────────────────────────────── */
+.report-grid { display:grid; grid-template-columns:.8fr 1.2fr; gap:14px; align-items:start; }
+.field-label { display:block; font-family:var(--mono); font-size:10px; letter-spacing:1.6px; text-transform:uppercase; color:var(--muted); margin:4px 0 5px; }
+.sev-row { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+.sev-row select { -webkit-appearance:none; appearance:none; background-color:var(--panel2); color:var(--fg); border:1px solid var(--border2); border-radius:8px; padding:7px 32px 7px 11px; font:13px var(--sans); background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23a0858c' stroke-width='1.5' fill='none'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 10px center; cursor:pointer; }
+.sev-row select option { background:var(--panel); color:var(--fg); }
+.sev-badge { font-family:var(--mono); font-size:11px; font-weight:700; letter-spacing:1.2px; border-radius:6px; padding:4px 9px; border:1px solid var(--border2); color:var(--muted); }
+.sev-badge.low { color:var(--ice); border-color:var(--ice-dim); }
+.sev-badge.med { color:var(--gold); border-color:#6b4d1e; }
+.sev-badge.high { color:var(--hot); border-color:#7a2a30; }
+.sev-badge.crit { color:#fff; background:var(--accent); border-color:var(--accent); box-shadow:0 0 18px rgba(255,77,77,.45); }
+.report-checks { display:flex; flex-wrap:wrap; gap:7px; margin-top:10px; }
+.check-item { font-family:var(--mono); font-size:11px; background:var(--panel2); border:1px solid var(--border); border-radius:8px; padding:6px 10px; color:var(--muted); cursor:pointer; transition:border-color .2s, background .2s, color .2s; }
+.check-item:hover { border-color:var(--border2); color:var(--fg); }
+.check-item.on { border-color:#2c6a52; background:rgba(56,211,159,.08); color:var(--ok); }
+.check-item.on::before { content:"✓ "; }
+.report-preview { min-height:300px; }
+.report-head { display:flex; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
+.report-stamp { margin-left:auto; font-family:var(--display); font-size:20px; letter-spacing:2px; color:var(--ok); border:2px solid var(--ok); border-radius:7px; padding:0 8px; transform:rotate(-6deg) scale(1.8); opacity:0; transition:transform .3s cubic-bezier(.2,1.5,.4,1), opacity .2s; }
+.report-stamp.show { transform:rotate(-6deg) scale(1); opacity:1; }
+.report-preview h3 { font-size:17px; margin-bottom:8px; }
+.report-body { display:flex; flex-direction:column; gap:9px; }
+.r-sec { border-left:2px solid var(--border2); padding:1px 0 1px 10px; animation:rise .35s ease both; }
+.r-sec h4 { margin:0 0 2px; }
+.r-sec p { font-size:12.5px; margin:0; }
+.empty { color:var(--dim); font-family:var(--mono); font-size:11.5px; padding:14px 0; }
+
+/* ── slide 13: quiz ─────────────────────────────────────────────── */
+.quiz { max-width:780px; margin:0 auto; width:100%; }
+.quiz-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+.quiz-score { font-family:var(--mono); font-size:11px; color:var(--muted); }
+.quiz-score b { color:var(--fg); }
+.quiz-bar { height:5px; background:var(--border); border-radius:3px; overflow:hidden; margin-bottom:14px; }
+.quiz-bar i { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--accent),var(--hot)); transition:width .35s ease; }
+.quiz h3 { font-size:18px; line-height:1.35; margin:0 0 12px; }
+.quiz-options { display:flex; flex-direction:column; gap:8px; }
+.q-opt { text-align:left; background:var(--panel2); border:1px solid var(--border); border-radius:10px; padding:10px 13px; font-size:13.5px; cursor:pointer; transition:border-color .2s, background .2s, opacity .2s; }
+.q-opt:hover:not(:disabled) { border-color:var(--accent); background:rgba(255,77,77,.06); }
+.q-opt:disabled { cursor:default; }
+.q-opt.dim { opacity:.45; }
+.q-opt.correct { border-color:var(--ok); background:rgba(56,211,159,.1); color:var(--ok); opacity:1; }
+.q-opt.wrong { border-color:var(--err); background:rgba(255,92,114,.09); color:var(--err); opacity:1; }
+.quiz-feedback { margin-top:12px; padding:10px 13px; border-radius:10px; border:1px solid var(--border); background:var(--panel2); font-size:13px; color:var(--muted); }
+.quiz-feedback.ok { border-color:#2c6a52; background:rgba(56,211,159,.06); color:var(--fg); }
+.quiz-feedback.bad { border-color:#6b2a33; background:rgba(255,92,114,.06); color:var(--fg); }
+.quiz-feedback b { color:var(--fg); }
+.quiz-actions { margin-top:12px; display:flex; gap:10px; justify-content:flex-end; }
+.quiz-result { max-width:620px; margin:0 auto; text-align:center; padding:28px; }
+.quiz-result .result-badge { font-family:var(--display); font-size:clamp(34px, 5vw, 52px); letter-spacing:2px; line-height:1; margin:6px 0 8px; color:var(--ok); text-shadow:0 0 30px rgba(56,211,159,.35); }
+.quiz-result .result-badge.fail { color:var(--hot); text-shadow:0 0 30px rgba(255,122,92,.35); }
+.quiz-result .result-score { font-family:var(--mono); font-size:13px; color:var(--muted); margin-bottom:16px; }
+.quiz-result .result-score b { color:var(--fg); font-size:18px; }
+.quiz-result p { margin:0 auto 16px; max-width:480px; }
+.quiz-result .cta-row { justify-content:center; }
+
+/* ── slide 14: finish ───────────────────────────────────────────── */
+.finish { align-items:center; text-align:center; }
+.finish .eyebrow { margin-top:8px; }
+.finish-badge { position:relative; width:92px; height:92px; display:flex; align-items:center; justify-content:center; margin-bottom:8px; }
+.finish-badge .ring { position:absolute; inset:0; border-radius:50%; border:2px solid var(--ok); box-shadow:0 0 30px rgba(56,211,159,.35), inset 0 0 22px rgba(56,211,159,.18); animation:ring-pulse 2.4s ease-in-out infinite; }
+@keyframes ring-pulse { 0%,100% { transform:scale(.96); opacity:.75; } 50% { transform:scale(1.04); opacity:1; } }
+.finish-icon { font-size:40px; color:var(--ok); font-weight:800; line-height:1; text-shadow:0 0 22px rgba(56,211,159,.5); }
+.finish .lead { max-width:620px; }
+.finish-stats { display:flex; gap:28px; justify-content:center; margin:16px auto; padding:12px 26px; width:fit-content; }
+.finish-stats > div { display:flex; flex-direction:column; align-items:center; gap:2px; }
+.finish-stats b { font-size:20px; color:var(--fg); }
+.finish-stats span { font-family:var(--mono); font-size:10px; letter-spacing:1.4px; text-transform:uppercase; color:var(--muted); }
+.finish-recap { width:100%; text-align:left; margin-bottom:16px; }
+.links-list { margin:0; padding:0; list-style:none; }
+.links-list li { margin:7px 0; font-size:13.5px; }
+.links-list a { text-decoration:none; }
+.links-list a:hover { text-decoration:underline; }
+.finish .fineprint { max-width:640px; }
+
+/* ── overview overlay & toast ───────────────────────────────────── */
+.overview { position:fixed; inset:0; z-index:50; background:rgba(6,4,5,.82); backdrop-filter:blur(8px); display:flex; align-items:center; justify-content:center; padding:24px; opacity:0; transition:opacity .2s ease; }
+.overview[hidden] { display:none; }
+.overview.open { opacity:1; }
+.overview-panel { width:100%; max-width:980px; max-height:100%; overflow-y:auto; background:var(--panel); border:1px solid var(--border2); border-radius:16px; padding:18px; box-shadow:0 30px 90px rgba(0,0,0,.7); }
+.overview-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+.overview-head h3 { margin:0; font-family:var(--mono); font-size:11px; letter-spacing:2px; color:var(--muted); }
+.overview-grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:9px; }
+.ov-card { display:flex; gap:10px; align-items:flex-start; text-align:left; background:var(--panel2); border:1px solid var(--border); border-radius:10px; padding:10px 11px; cursor:pointer; transition:border-color .2s, background .2s; }
+.ov-card:hover { border-color:var(--accent); background:rgba(255,77,77,.06); }
+.ov-card.current { border-color:var(--accent); }
+.ov-num { font-family:var(--mono); font-size:10px; color:var(--accent); flex:0 0 auto; padding-top:2px; width:20px; }
+.ov-title { font-size:12.5px; font-weight:600; color:var(--fg); display:block; }
+.ov-blurb { font-size:11px; color:var(--muted); line-height:1.35; display:block; margin-top:2px; }
+.ov-check { margin-left:auto; color:var(--ok); font-size:11px; flex:0 0 auto; }
+.toast { position:fixed; left:50%; bottom:calc(var(--bottom) + 14px); transform:translate(-50%, 14px); z-index:60; background:var(--panel2); border:1px solid var(--border2); border-radius:10px; padding:8px 14px; font-size:12.5px; color:var(--fg); opacity:0; pointer-events:none; transition:opacity .25s, transform .25s; box-shadow:0 12px 34px rgba(0,0,0,.5); }
+.toast.show { opacity:1; transform:translate(-50%, 0); }
+
+/* ── responsive ─────────────────────────────────────────────────── */
+@media (max-width: 940px) {
+  .title-grid, .roe-grid, .c2-grid, .term-grid, .opsec-grid, .detect-grid, .report-grid { grid-template-columns:1fr; }
+  .title-art { height:260px; min-height:0; }
+  .radar { width:min(250px, 62vw); }
+  .mascot { width:86px; right:2%; bottom:0; }
+  .cols-3 { grid-template-columns:1fr; }
+  .ooda-card { grid-template-columns:180px 1fr; }
+  .overview-grid { grid-template-columns:repeat(2, 1fr); }
+  .dots { display:none; }
+  .bottombar { justify-content:space-between; }
+  .finish-stats { gap:18px; padding:10px 16px; }
+  .clot { position:static; width:92px; margin:14px auto 0; align-self:center; }
+  .clot-tr, .clot-br, .clot-side { top:auto; right:auto; bottom:auto; }
+}
+@media (max-width: 640px) {
+  :root { --top:48px; --bottom:56px; }
+  .brand { font-size:20px; gap:8px; }
+  .brand-sub { display:none; }
+  .icon-btn { padding:5px 8px; font-size:11px; }
+  .slide { padding:18px 14px 26px; }
+  .cols-2, .sig-rows { grid-template-columns:1fr; }
+  .life-track { grid-template-columns:repeat(5, minmax(84px, 1fr)); overflow-x:auto; }
+  .ooda-card { grid-template-columns:1fr; justify-items:center; }
+  .signal-list { grid-template-columns:1fr; }
+  .overview-grid { grid-template-columns:1fr; }
+  .chain-node { min-width:96px; }
+  .meter { grid-template-columns:88px 1fr 58px; }
+  .finish-stats { flex-wrap:wrap; }
+  .term-body { font-size:11px; padding:12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important; }
+  .reveal { opacity:1 !important; animation:none !important; }
+  .radar-sweep, .ooda-orbit { animation:none !important; }
+}
+</style>
+</head>
+<body>
+<canvas id="bgfx" aria-hidden="true"></canvas>
+<div class="topbar">
+  <a class="brand" href="index.html" aria-label="DRACCULA home">DRA<span class="cc">CC</span>ULA <span class="brand-sub">OPERATIONS 101</span></a>
+  <div class="top-meta">
+    <span class="counter" id="counter">01 / 14</span>
+    <button class="icon-btn" id="overviewBtn" type="button" title="Slide overview (O)" aria-label="Open slide overview">▦ Overview</button>
+    <button class="icon-btn" id="restartBtn" type="button" title="Restart course" aria-label="Restart course">↺</button>
+  </div>
+</div>
+<div class="progress-rail" aria-hidden="true"><div id="progressFill"></div></div>
+
+<main id="deck">
+
+  <!-- 1 · TITLE -->
+  <section class="slide" id="s1" data-title="Operations 101" data-blurb="Welcome · how to use this course" aria-label="Slide 1: Operations 101">
+    <div class="slide-inner title-grid">
+      <div class="title-copy">
+        <p class="eyebrow reveal">DRACCULA ACADEMY · COURSE 01</p>
+        <h1 class="hero-title reveal" style="--d:.05s">OPERATIONS <span>101</span></h1>
+        <p class="lead reveal" style="--d:.1s">Foundations for new red team operators: authorization, tradecraft, C2, OPSEC, detection and reporting — in fourteen interactive slides.</p>
+        <div class="pill-row reveal" style="--d:.15s">
+          <span class="pill"><b>14</b> slides</span>
+          <span class="pill"><b>~15</b> min</span>
+          <span class="pill"><b>interactive</b> labs</span>
+          <span class="pill warn"><b>authorized</b> use only</span>
+        </div>
+        <div class="cta-row reveal" style="--d:.2s">
+          <button class="btn primary" id="startBtn" type="button">Start course →</button>
+          <button class="btn ghost" id="resumeBtn" type="button" hidden>Resume</button>
+          <a class="btn ghost" href="index.html">← Back to site</a>
+        </div>
+        <p class="fineprint reveal" style="--d:.25s">Use ← → or swipe to move between slides. Press <b>O</b> for the slide overview. For authorized red-team engagements, CTFs, and isolated lab use only.</p>
+      </div>
+      <div class="title-art reveal" style="--d:.12s" aria-hidden="true">
+        <div class="radar">
+          <div class="radar-sweep"></div>
+          <div class="radar-ring r1"></div><div class="radar-ring r2"></div><div class="radar-ring r3"></div>
+          <span class="blip b1"></span><span class="blip b2"></span><span class="blip b3"></span><span class="blip b4"></span>
+          <span class="radar-core">C2 · LIVE</span>
+        </div>
+        <img class="mascot" src="media/clot/clot.gif" width="512" height="512" alt="">
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 · MINDSET -->
+  <section class="slide" id="s2" data-title="Operator mindset" data-blurb="Authorization, adversary emulation, and measuring defense" aria-label="Slide 2: The operator mindset">
+    <div class="slide-inner">
+      <p class="eyebrow reveal">01 · THE OPERATOR MINDSET</p>
+      <h2 class="slide-title reveal" style="--d:.04s">Think like the adversary.<br><span>Act like a professional.</span></h2>
+      <p class="lead reveal" style="--d:.08s">A red team is not a shell-collection contest. You emulate a real adversary so the defenders can practice, measure and improve.</p>
+      <div class="cols-3 mt">
+        <div class="card reveal" style="--d:.12s">
+          <h3>Authorization first</h3>
+          <p>Written scope, a test window and an emergency stop come before any packet. If it isn't in writing, it isn't in scope.</p>
+        </div>
+        <div class="card reveal" style="--d:.18s">
+          <h3>Model the adversary</h3>
+          <p>Pick TTPs that match the threat the organization cares about. Document each one with an ATT&amp;CK technique ID.</p>
+        </div>
+        <div class="card reveal" style="--d:.24s">
+          <h3>Measure defense</h3>
+          <p>Success is a finding that gets fixed — a detection that fires, a control that holds. Shells are only evidence.</p>
+        </div>
+      </div>
+      <div class="card ooda-card mt reveal" style="--d:.3s">
+        <svg class="ooda" viewBox="0 0 260 260" role="img" aria-label="OODA loop: observe, orient, decide, act">
+          <circle cx="130" cy="130" r="88" class="ooda-track"/>
+          <circle cx="130" cy="130" r="88" class="ooda-dash"/>
+          <g class="ooda-orbit"><circle cx="130" cy="42" r="6" class="ooda-dot"/></g>
+          <text x="130" y="22" class="ooda-t" text-anchor="middle">OBSERVE</text>
+          <text x="258" y="135" class="ooda-t" text-anchor="end">ORIENT</text>
+          <text x="130" y="250" class="ooda-t" text-anchor="middle">DECIDE</text>
+          <text x="2" y="135" class="ooda-t">ACT</text>
+          <text x="130" y="137" class="ooda-core" text-anchor="middle">OODA</text>
+        </svg>
+        <div>
+          <h3>The operator's loop</h3>
+          <p>Observe the target, orient against the scope and threat model, decide the lowest-noise action, then act and record what happened. Repeat — and write it down every time.</p>
+          <p class="tip">If an action can't be explained in a report, it probably shouldn't be taken.</p>
+        </div>
+      </div>
+      <figure class="clot clot-tr clot-think reveal" style="--d:.36s" aria-hidden="true">
+        <img src="media/clot/clot-think.png" width="256" height="304" alt="">
+        <figcaption>Ask why before how.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- 3 · RULES OF ENGAGEMENT -->
+  <section class="slide" id="s3" data-title="Rules of engagement" data-blurb="Interactive gate: clear all six checks to authorize the engagement" aria-label="Slide 3: Rules of engagement">
+    <div class="slide-inner">
+      <p class="eyebrow reveal">02 · RULES OF ENGAGEMENT</p>
+      <h2 class="slide-title reveal" style="--d:.04s">The first weapon is <span>authorization.</span></h2>
+      <p class="lead reveal" style="--d:.08s">Before a single packet leaves your machine, the engagement is defined in writing. Check every box to clear the gate.</p>
+      <div class="roe-grid mt">
+        <div class="card reveal" style="--d:.12s">
+          <h3>Engagement gate</h3>
+          <div class="roe-list" id="roeList">
+            <button class="roe-item" type="button" data-roe="0" aria-pressed="false"><span class="box" aria-hidden="true"></span><span><b>Signed authorization</b><small>Scope, rules and points of contact signed by the client.</small></span></button>
+            <button class="roe-item" type="button" data-roe="1" aria-pressed="false"><span class="box" aria-hidden="true"></span><span><b>Scope list</b><small>Every IP, domain and hostname you may touch. Nothing else.</small></span></button>
+            <button class="roe-item" type="button" data-roe="2" aria-pressed="false"><span class="box" aria-hidden="true"></span><span><b>Test window</b><small>Dates and hours when activity is allowed.</small></span></button>
+            <button class="roe-item" type="button" data-roe="3" aria-pressed="false"><span class="box" aria-hidden="true"></span><span><b>Emergency stop</b><small>A stop word, a phone number, and who can call it.</small></span></button>
+            <button class="roe-item" type="button" data-roe="4" aria-pressed="false"><span class="box" aria-hidden="true"></span><span><b>Data handling</b><small>How evidence is stored, shared and destroyed.</small></span></button>
+            <button class="roe-item" type="button" data-roe="5" aria-pressed="false"><span class="box" aria-hidden="true"></span><span><b>Deconfliction</b><small>The blue team knows an exercise is running — and who to call.</small></span></button>
+          </div>
+          <div class="roe-actions">
+            <button class="btn primary" id="roeAuth" type="button" disabled>Authorize engagement</button>
+            <span class="hint" id="roeHint" aria-live="polite">0 / 6 checks complete</span>
+          </div>
+        </div>
+        <div class="card roe-card reveal" style="--d:.18s" id="roeCard">
+          <div class="roe-card-head"><span class="pill">ENGAGEMENT</span><span class="pill">LAB-001</span></div>
+          <dl class="kv">
+            <div><dt>Client</dt><dd>Internal lab</dd></div>
+            <div><dt>Window</dt><dd>Mon–Fri · 09:00–17:00</dd></div>
+            <div><dt>In scope</dt><dd>192.0.2.0/24 · lab.internal</dd></div>
+            <div><dt>Emergency stop</dt><dd>“ABORT” → call engagement lead</dd></div>
+            <div><dt>Deconfliction</dt><dd>#redteam-lab channel</dd></div>
+          </dl>
+          <div class="stamp-wrap"><div class="stamp" id="roeStamp" aria-hidden="true">CLEARED</div></div>
+          <p class="muted small" id="roeStatus" aria-live="polite">Status: awaiting authorization.</p>
+        </div>
+      </div>
+      <p class="tip reveal" style="--d:.24s">If it isn't in writing, it isn't in scope. When a host or action is ambiguous, stop and ask the engagement lead.</p>
+      <figure class="clot clot-br clot-stop reveal" style="--d:.32s" aria-hidden="true">
+        <img src="media/clot/clot-stop.png" width="256" height="304" alt="">
+        <figcaption>No paperwork, no packets.</figcaption>
+      </figure>
+    </div>
+  </section>
+  <!-- 4 · ENGAGEMENT LIFECYCLE -->
+  <section class="slide" id="s4" data-title="Engagement lifecycle" data-blurb="Scope → recon → access → operations → report: click or auto-play" aria-label="Slide 4: Engagement lifecycle">
+    <div class="slide-inner">
+      <p class="eyebrow reveal">03 · ENGAGEMENT LIFECYCLE</p>
+      <h2 class="slide-title reveal" style="--d:.04s">Five phases, one <span>loop.</span></h2>
+      <p class="lead reveal" style="--d:.08s">Every engagement moves through the same phases. Click a phase to see what you do and what you deliver.</p>
+      <div class="lifecycle mt">
+        <div class="life-track" id="lifeTrack" role="tablist" aria-label="Engagement phases">
+          <div class="life-line" aria-hidden="true"><div class="life-fill" id="lifeFill"></div></div>
+          <button class="life-node active" type="button" data-phase="0" role="tab" aria-selected="true"><span class="num">1</span><b>Scope</b><small>RoE &amp; rules</small></button>
+          <button class="life-node" type="button" data-phase="1" role="tab" aria-selected="false"><span class="num">2</span><b>Recon</b><small>map surface</small></button>
+          <button class="life-node" type="button" data-phase="2" role="tab" aria-selected="false"><span class="num">3</span><b>Access</b><small>quiet way in</small></button>
+          <button class="life-node" type="button" data-phase="3" role="tab" aria-selected="false"><span class="num">4</span><b>Operations</b><small>C2 &amp; tradecraft</small></button>
+          <button class="life-node" type="button" data-phase="4" role="tab" aria-selected="false"><span class="num">5</span><b>Report</b><small>fixes &amp; debrief</small></button>
+        </div>
+        <div class="card life-detail" id="lifeDetail" role="tabpanel">
+          <div class="life-detail-head"><span class="pill" id="lifePhaseTag">PHASE 1</span><h3 id="lifeTitle">Scope &amp; rules of engagement</h3></div>
+          <p id="lifeDesc"></p>
+          <div class="cols-2">
+            <div><h4>You do</h4><ul class="ticks" id="lifeDo"></ul></div>
+            <div><h4>You deliver</h4><ul class="ticks" id="lifeDeliver"></ul></div>
+          </div>
+        </div>
+        <div class="life-actions">
+          <button class="btn ghost small" id="lifePlay" type="button">▶ Play walkthrough</button>
+          <span class="hint" id="lifeHint">Click a phase to explore it.</span>
+        </div>
+      </div>
+      <figure class="clot clot-tr clot-point clot-flip reveal" style="--d:.32s" aria-hidden="true">
+        <img src="media/clot/clot-point.png" width="256" height="304" alt="">
+        <figcaption>Five phases, one loop.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- 5 · KILL CHAIN -->
+  <section class="slide" id="s5" data-title="Kill chain &amp; ATT&amp;CK" data-blurb="Seven stages with red-team moves and blue-team signals" aria-label="Slide 5: Kill chain and ATT&amp;CK">
+    <div class="slide-inner">
+      <p class="eyebrow reveal">04 · KILL CHAIN &amp; ATT&amp;CK</p>
+      <h2 class="slide-title reveal" style="--d:.04s">Seven stages. <span>Two perspectives.</span></h2>
+      <p class="lead reveal" style="--d:.08s">Every stage has an operator move and a defender signal. Click a stage to see both sides.</p>
+      <div class="chain mt reveal" id="chain" role="tablist" aria-label="Kill chain stages">
+        <button class="chain-node active" type="button" data-stage="0" role="tab" aria-selected="true"><span class="chain-dot"></span><b>Recon</b></button>
+        <button class="chain-node" type="button" data-stage="1" role="tab" aria-selected="false"><span class="chain-dot"></span><b>Weaponization</b></button>
+        <button class="chain-node" type="button" data-stage="2" role="tab" aria-selected="false"><span class="chain-dot"></span><b>Delivery</b></button>
+        <button class="chain-node" type="button" data-stage="3" role="tab" aria-selected="false"><span class="chain-dot"></span><b>Exploitation</b></button>
+        <button class="chain-node" type="button" data-stage="4" role="tab" aria-selected="false"><span class="chain-dot"></span><b>Installation</b></button>
+        <button class="chain-node" type="button" data-stage="5" role="tab" aria-selected="false"><span class="chain-dot"></span><b>C2</b></button>
+        <button class="chain-node" type="button" data-stage="6" role="tab" aria-selected="false"><span class="chain-dot"></span><b>Objectives</b></button>
+      </div>
+      <div class="cols-2 mt">
+        <div class="card red-card reveal" style="--d:.12s">
+          <h3>Red team · what you do</h3>
+          <p id="chainRed"></p>
+          <p style="margin-top:10px"><span class="pill red" id="chainAttack"></span></p>
+        </div>
+        <div class="card blue-card reveal" style="--d:.18s">
+          <h3>Blue team · what they see</h3>
+          <p id="chainBlue"></p>
+          <p style="margin-top:10px"><span class="pill ice" id="chainDetect"></span></p>
+        </div>
+      </div>
+      <div class="chain-actions"><button class="btn ghost small" id="chainPlay" type="button">▶ Auto-play</button><span class="hint" id="chainHint">Click a stage or let it play.</span></div>
+      <figure class="clot clot-br clot-sneak reveal" style="--d:.32s" aria-hidden="true">
+        <img src="media/clot/clot-sneak.png" width="256" height="304" alt="">
+        <figcaption>Quiet between stages.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- 6 · RECON -->
+  <section class="slide" id="s6" data-title="Reconnaissance" data-blurb="Map before you touch: run a simulated recon sweep" aria-label="Slide 6: Reconnaissance">
+    <div class="slide-inner">
+      <p class="eyebrow reveal">05 · RECONNAISSANCE</p>
+      <h2 class="slide-title reveal" style="--d:.04s">Map before you <span>touch.</span></h2>
+      <div class="cols-2 mt recon-grid">
+        <div class="card recon-card reveal" style="--d:.1s" id="reconCard">
+          <div class="recon-head"><h3>Attack surface map</h3><button class="btn small primary" id="reconScan" type="button">▶ Run recon</button></div>
+          <svg id="reconSvg" viewBox="0 0 520 340" role="img" aria-label="Attack surface map for lab.internal">
+            <line class="scan-line" x1="10" y1="16" x2="10" y2="334"/>
+            <path class="rv recon-link" data-step="1" d="M225 148 L 115 88"/>
+            <path class="rv recon-link" data-step="2" d="M295 148 L 405 88"/>
+            <path class="rv recon-link" data-step="3" d="M225 196 L 115 252"/>
+            <path class="rv recon-link" data-step="4" d="M295 196 L 405 252"/>
+
+            <g class="recon-node root"><rect x="180" y="148" width="160" height="46" rx="8"/><text x="260" y="169">lab.internal</text><text x="260" y="183" class="sub">in scope · RoE</text></g>
+
+            <g class="rv recon-node" data-step="1"><rect x="40" y="52" width="150" height="36" rx="7"/><text x="115" y="74">portal.lab.internal</text></g>
+            <g class="rv recon-node svc" data-step="1"><rect x="34" y="100" width="82" height="20" rx="5"/><text x="75" y="113">443 · nginx</text></g>
+            <g class="rv recon-node svc hot" data-step="1"><rect x="122" y="100" width="88" height="20" rx="5"/><text x="166" y="113">8443 · admin</text></g>
+
+            <g class="rv recon-node" data-step="2"><rect x="330" y="52" width="150" height="36" rx="7"/><text x="405" y="74">vpn.lab.internal</text></g>
+            <g class="rv recon-node svc" data-step="2"><rect x="350" y="100" width="110" height="20" rx="5"/><text x="405" y="113">443 · VPN</text></g>
+
+            <g class="rv recon-node" data-step="3"><rect x="40" y="252" width="150" height="36" rx="7"/><text x="115" y="274">git.lab.internal</text></g>
+            <g class="rv recon-node svc" data-step="3"><rect x="40" y="296" width="72" height="20" rx="5"/><text x="76" y="309">22 · ssh</text></g>
+            <g class="rv recon-node svc" data-step="3"><rect x="120" y="296" width="86" height="20" rx="5"/><text x="163" y="309">443 · gitlab</text></g>
+            <g class="rv recon-node people" data-step="3"><text x="115" y="332">2 devs · commits</text></g>
+
+            <g class="rv recon-node" data-step="4"><rect x="330" y="252" width="150" height="36" rx="7"/><text x="405" y="274">mail.lab.internal</text></g>
+            <g class="rv recon-node svc" data-step="4"><rect x="330" y="296" width="78" height="20" rx="5"/><text x="369" y="309">25 · smtp</text></g>
+            <g class="rv recon-node svc" data-step="4"><rect x="416" y="296" width="86" height="20" rx="5"/><text x="459" y="309">443 · webmail</text></g>
+            <g class="rv recon-node people" data-step="4"><text x="405" y="332">3 accounts · leaked</text></g>
+          </svg>
+          <div class="recon-counts"><span>Hosts <b id="reconHosts">1</b></span><span>Services <b id="reconSvc">0</b></span><span>People <b id="reconPpl">0</b></span></div>
+        </div>
+        <div class="recon-side">
+          <div class="card reveal" style="--d:.14s"><h3><span class="dot passive"></span>Passive first</h3><p>DNS records, certificate transparency, search engines, job posts, breach data, code leaks. No packets to the target — nothing to alert the blue team.</p></div>
+          <div class="card reveal" style="--d:.2s"><h3><span class="dot active"></span>Active, in scope</h3><p>Port scans, service fingerprinting, web enumeration. Rate-limit, stay inside the agreed list, and log every command you run.</p></div>
+          <div class="card reveal" style="--d:.26s"><h3><span class="dot map"></span>Build the map</h3><p>Hosts → services → identities → relationships. The map decides your quietest path to initial access.</p></div>
+        </div>
+      </div>
+      <p class="tip center mt reveal" style="--d:.3s">Every packet is a data point for the blue team. Slow is smooth, smooth is fast.</p>
+      <figure class="clot clot-tr clot-scan clot-flip reveal" style="--d:.34s" aria-hidden="true">
+        <img src="media/clot/clot-scan.png" width="256" height="304" alt="">
+        <figcaption>Map it before you touch it.</figcaption>
+      </figure>
+    </div>
+  </section>
+  <!-- 7 · INITIAL ACCESS -->
+  <section class="slide" id="s7" data-title="Initial access" data-blurb="Vectors and two interactive scenario calls" aria-label="Slide 7: Initial access">
+    <div class="slide-inner">
+      <p class="eyebrow reveal">06 · INITIAL ACCESS</p>
+      <h2 class="slide-title reveal" style="--d:.04s">Find the <span>quiet way in.</span></h2>
+      <div class="cols-3 mt">
+        <div class="card reveal" style="--d:.1s"><span class="vector-tag">HUMAN</span><h3>Phishing</h3><p>A lure that matches the target's work. Success depends on the pretext and the payload, not the volume.</p></div>
+        <div class="card reveal" style="--d:.16s"><span class="vector-tag">TECHNICAL</span><h3>Exposed service</h3><p>A reachable login page, VPN or old app. Fingerprint it, check the rules, pick the lowest-noise test.</p></div>
+        <div class="card reveal" style="--d:.22s"><span class="vector-tag">IDENTITY</span><h3>Valid accounts</h3><p>Default, reused or leaked credentials. The quietest access is often a legitimate login.</p></div>
+      </div>
+      <div class="card scenario reveal" style="--d:.28s" id="scenario">
+        <div class="scenario-head"><span class="pill">SCENARIO <b id="scNum">1 / 2</b></span><h3 id="scTitle"></h3></div>
+        <p class="lead" id="scText" style="font-size:14px"></p>
+        <div class="sc-options" id="scOptions"></div>
+        <div class="sc-feedback" id="scFeedback" hidden aria-live="polite"></div>
+        <div class="sc-actions"><button class="btn ghost small" id="scNext" type="button" hidden>Next scenario →</button></div>
+      </div>
+      <figure class="clot clot-tr clot-think reveal" style="--d:.34s" aria-hidden="true">
+        <img src="media/clot/clot-think.png" width="256" height="304" alt="">
+        <figcaption>Which way is quietest?</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- 8 · BEACONING & C2 -->
+  <section class="slide" id="s8" data-title="Beaconing &amp; C2" data-blurb="Animated hybrid handshake + sleep/jitter lab" aria-label="Slide 8: Beaconing and command and control">
+    <div class="slide-inner">
+      <p class="eyebrow reveal">07 · COMMAND &amp; CONTROL</p>
+      <h2 class="slide-title reveal" style="--d:.04s">Beaconing: the <span>heartbeat</span> of the operation.</h2>
+      <div class="c2-grid mt">
+        <div class="card c2-diagram-card reveal" style="--d:.1s">
+          <div class="c2-head"><h3>DRACCULA session path</h3><span class="pill ice">0.0.6 · X25519 + ML-KEM-768</span></div>
+          <svg id="c2Svg" viewBox="0 0 600 260" role="img" aria-label="Beacon, teamserver and operator exchanging encrypted messages over KCP/UDP">
+            <path id="c2PathB2S" class="c2-path" d="M142 110 C 170 110, 194 110, 222 110"/>
+            <path id="c2PathS2B" class="c2-path" d="M222 150 C 194 150, 170 150, 142 150"/>
+            <path id="c2PathOp" class="c2-path" d="M458 110 L 378 110"/>
+            <path id="c2PathOpBack" class="c2-path" d="M378 150 L 458 150"/>
+            <text x="182" y="216" font-size="7.5" fill="#a0858c" text-anchor="middle" font-family="monospace">KCP/UDP · encrypted</text>
+            <text x="418" y="216" font-size="7.5" fill="#a0858c" text-anchor="middle" font-family="monospace">tasks · results</text>
+
+            <g class="c2-box"><rect x="10" y="88" width="132" height="84" rx="10"/><text x="76" y="118">BEACON</text><text x="76" y="136" class="sub">lab-linux-01</text><text x="76" y="149" class="sub">UDP :4000</text></g>
+            <g class="c2-box server"><rect x="222" y="64" width="156" height="132" rx="10"/><text x="300" y="98">TEAMSERVER</text><text x="300" y="118" class="sub">UDP :4000 · TCP :4001</text><text x="300" y="132" class="sub">web :8080 · state/</text><text x="300" y="146" class="sub">hybrid session keys</text></g>
+            <g class="c2-box"><rect x="458" y="88" width="132" height="84" rx="10"/><text x="524" y="118">OPERATOR</text><text x="524" y="136" class="sub">CLI · web · c2ui</text><text x="524" y="149" class="sub">tasks + results</text></g>
+
+            <circle class="pkt" id="pkt0" r="5" fill="#ff4d4d" style="opacity:0"/><text class="pkt-label" id="pktl0" style="opacity:0">HELLO</text>
+            <circle class="pkt" id="pkt1" r="5" fill="#7cd8ff" style="opacity:0"/><text class="pkt-label" id="pktl1" style="opacity:0">HELLO_ACK</text>
+            <circle class="pkt" id="pkt2" r="5" fill="#e8b45a" style="opacity:0"/><text class="pkt-label" id="pktl2" style="opacity:0">TASK</text>
+            <circle class="pkt" id="pkt3" r="5" fill="#e8b45a" style="opacity:0"/><text class="pkt-label" id="pktl3" style="opacity:0">TASK</text>
+            <circle class="pkt" id="pkt4" r="5" fill="#38d39f" style="opacity:0"/><text class="pkt-label" id="pktl4" style="opacity:0">RESULT</text>
+            <circle class="pkt" id="pkt5" r="5" fill="#38d39f" style="opacity:0"/><text class="pkt-label" id="pktl5" style="opacity:0">RESULT</text>
+          </svg>
+          <div class="handshake-row">
+            <span class="hs-step"><b>HELLO</b> — X25519 pub + ML-KEM-768 ek (1,184 B), sealed with the enrollment PSK</span>
+            <span class="hs-step"><b>HELLO_ACK</b> — server X25519 pub + ML-KEM-768 ct (1,088 B)</span>
+            <span class="hs-step"><b>c2/session/v3</b> — both shared secrets + the handshake transcript</span>
+          </div>
+        </div>
+        <div class="c2-controls reveal" style="--d:.16s">
+          <div class="card">
+            <h3>Check-in rhythm lab</h3>
+            <label class="slider-row"><span>Sleep <b id="sleepVal">5 s</b></span><input id="sleepSlider" type="range" min="1" max="30" step="1" value="5" aria-label="Beacon sleep in seconds"></label>
+            <label class="slider-row"><span>Jitter <b id="jitterVal">20 %</b></span><input id="jitterSlider" type="range" min="0" max="50" step="1" value="20" aria-label="Beacon jitter percent"></label>
+            <canvas id="beaconCanvas" width="520" height="150" aria-label="Beacon check-in timeline"></canvas>
+            <div class="meters">
+              <div class="meter"><span>Traffic volume</span><div class="bar"><i id="noiseBar"></i></div><small id="noiseTxt">moderate</small></div>
+              <div class="meter"><span>Predictability</span><div class="bar"><i id="patternBar"></i></div><small id="patternTxt">64%</small></div>
+            </div>
+            <p class="muted small" style="margin-top:10px">Sleep sets how often the beacon checks in; jitter randomizes the interval so the rhythm doesn't look like a metronome. Short sleep = loud; zero jitter = easy to fingerprint.</p>
+          </div>
+        </div>
+      </div>
+      <figure class="clot clot-tr clot-point clot-flip reveal" style="--d:.34s" aria-hidden="true">
+        <img src="media/clot/clot-point.png" width="256" height="304" alt="">
+        <figcaption>Watch the handshake.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- 9 · OPERATOR WORKFLOW -->
+  <section class="slide" id="s9" data-title="Operator workflow" data-blurb="Typed terminal simulation: list, sysinfo, exec, pic, inject" aria-label="Slide 9: Operator workflow">
+    <div class="slide-inner">
+      <p class="eyebrow reveal">08 · OPERATOR WORKFLOW</p>
+      <h2 class="slide-title reveal" style="--d:.04s">From task to <span>result.</span></h2>
+      <div class="term-grid mt">
+        <div class="term-side">
+          <div class="card reveal" style="--d:.1s">
+            <h3>Run a command</h3>
+            <div class="cmd-list" id="cmdList">
+              <button class="cmd-chip" type="button" data-cmd="list">list</button>
+              <button class="cmd-chip" type="button" data-cmd="sysinfo">sysinfo</button>
+              <button class="cmd-chip" type="button" data-cmd="exec">exec</button>
+              <button class="cmd-chip" type="button" data-cmd="pic">pic</button>
+              <button class="cmd-chip" type="button" data-cmd="inject">inject</button>
+              <button class="cmd-chip" type="button" data-cmd="events">events</button>
+            </div>
+            <p class="muted small">The CLI, web UI (<code>:8080</code>) and native GPU console all drive the same teamserver session.</p>
+            <p style="margin-top:10px"><button class="btn ghost small" id="termReplay" type="button">↺ Replay demo</button></p>
+          </div>
+          <div class="card reveal" style="--d:.18s">
+            <h3>Attribution</h3>
+            <p>Every task is recorded against your operator account in the event feed and <code>audit.log</code>. Shared state means everyone sees what you ran — and when.</p>
+          </div>
+        </div>
+        <div class="terminal reveal" style="--d:.14s" id="terminal" aria-label="Simulated operator terminal">
+          <div class="term-head"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span class="term-title">operator — 127.0.0.1:4001</span></div>
+          <pre class="term-body" id="termBody" aria-live="polite"></pre>
+        </div>
+      </div>
+      <figure class="clot clot-tr clot-sit reveal" style="--d:.34s" aria-hidden="true">
+        <img src="media/clot/clot-sit.png" width="256" height="304" alt="">
+        <figcaption>Type it, log it.</figcaption>
+      </figure>
+    </div>
+  </section>
+  <!-- 10 · OPSEC -->
+  <section class="slide" id="s10" data-title="OPSEC &amp; tradecraft" data-blurb="Toggle practices and watch the exposure meter drop" aria-label="Slide 10: OPSEC and tradecraft">
+    <div class="slide-inner">
+      <p class="eyebrow reveal">09 · OPSEC &amp; TRADECRAFT</p>
+      <h2 class="slide-title reveal" style="--d:.04s">Every action leaves a <span>trace.</span></h2>
+      <div class="opsec-grid mt">
+        <div class="card reveal" style="--d:.1s">
+          <h3>Harden your footprint</h3>
+          <div class="opsec-list" id="opsecList">
+            <button class="toggle-item" type="button" data-op="0" data-w="18" aria-pressed="false"><span class="sw" aria-hidden="true"></span><span><b>Unique per-engagement PSK</b><small>Never reuse the lab default; rebuild the beacon with a fresh PSK.</small></span></button>
+            <button class="toggle-item" type="button" data-op="1" data-w="18" aria-pressed="false"><span class="sw" aria-hidden="true"></span><span><b>Sleep + jitter</b><small>Keep check-ins sparse and irregular so periodicity analysis fails.</small></span></button>
+            <button class="toggle-item" type="button" data-op="2" data-w="16" aria-pressed="false"><span class="sw" aria-hidden="true"></span><span><b>Least privilege</b><small>Work with the minimum rights needed for the objective; escalate only when scoped.</small></span></button>
+            <button class="toggle-item" type="button" data-op="3" data-w="18" aria-pressed="false"><span class="sw" aria-hidden="true"></span><span><b>Stage in memory</b><small>Blood PIC blobs load in memory — no payload written to disk.</small></span></button>
+            <button class="toggle-item" type="button" data-op="4" data-w="15" aria-pressed="false"><span class="sw" aria-hidden="true"></span><span><b>Clean up artifacts</b><small>Remove what you created — persistence, temp files, staged tools.</small></span></button>
+            <button class="toggle-item" type="button" data-op="5" data-w="15" aria-pressed="false"><span class="sw" aria-hidden="true"></span><span><b>Log every action</b><small>Timestamps, commands and evidence. If it isn't logged, it can't be reported.</small></span></button>
+          </div>
+        </div>
+        <div class="card opsec-meter-card reveal" style="--d:.16s">
+          <div class="meter-big">
+            <div class="meter-label">EXPOSURE</div>
+            <div class="exposure-value" id="exposureVal">100%</div>
+            <div class="exposure-bar"><i id="exposureBar"></i></div>
+            <div class="exposure-status" id="exposureStatus">CRITICAL</div>
+          </div>
+          <h3>What defenders could see</h3>
+          <ul class="trace-list" id="traceList">
+            <li data-trace="0">Default PSK shared across beacons — one compromise exposes the fleet.</li>
+            <li data-trace="1">Metronomic check-ins — a periodic UDP pattern stands out in netflow.</li>
+            <li data-trace="2">Excess privileges — one compromised session becomes a full breach.</li>
+            <li data-trace="3">Payloads on disk — scanners and EDR catch dropped files.</li>
+            <li data-trace="4">Leftover persistence — the next blue-team sweep finds your footprint.</li>
+            <li data-trace="5">No records — the finding can't be reproduced, explained or fixed.</li>
+          </ul>
+        </div>
+      </div>
+      <figure class="clot clot-tr clot-sneak reveal" style="--d:.34s" aria-hidden="true">
+        <img src="media/clot/clot-sneak.png" width="256" height="304" alt="">
+        <figcaption>Low profile. Low noise.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- 11 · DETECTION -->
+  <section class="slide" id="s11" data-title="Detection &amp; blue team" data-blurb="Animated telemetry radar: click a signal to see what it reveals" aria-label="Slide 11: Detection and the blue team">
+    <div class="slide-inner">
+      <p class="eyebrow reveal">10 · DETECTION &amp; THE BLUE TEAM</p>
+      <h2 class="slide-title reveal" style="--d:.04s">You are training the <span>defenders.</span></h2>
+      <div class="detect-grid mt">
+        <div class="card radar-card reveal" style="--d:.1s">
+          <canvas id="radarCanvas" width="420" height="420" aria-label="Animated telemetry radar"></canvas>
+          <div class="radar-legend"><span><i class="lg net"></i>Network</span><span><i class="lg auth"></i>Identity</span><span><i class="lg end"></i>Endpoint</span></div>
+        </div>
+        <div class="detect-side reveal" style="--d:.16s">
+          <div class="signal-list" id="signalList">
+            <button class="signal-btn active" type="button" data-sig="0"><b>NetFlow</b><span>Periodic UDP to one destination</span></button>
+            <button class="signal-btn" type="button" data-sig="1"><b>Identity logs</b><span>Failed logins, tokens, sessions</span></button>
+            <button class="signal-btn" type="button" data-sig="2"><b>Endpoint / EDR</b><span>Process lineage, memory, threads</span></button>
+            <button class="signal-btn" type="button" data-sig="3"><b>DNS</b><span>Beacon domains, lookups, timing</span></button>
+            <button class="signal-btn" type="button" data-sig="4"><b>File &amp; persistence</b><span>Autostarts, dropped files, services</span></button>
+          </div>
+          <div class="card signal-detail" id="signalDetail">
+            <h3 id="sigTitle">NetFlow</h3>
+            <p id="sigSees"></p>
+            <div class="sig-rows">
+              <div><h4>What it reveals</h4><p id="sigReveals"></p></div>
+              <div><h4>Detection idea</h4><p id="sigDetect"></p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="tip center mt reveal" style="--d:.24s">Purple team is the goal: share TTPs and telemetry during the debrief so the next attempt is caught faster.</p>
+      <figure class="clot clot-tr clot-wave reveal" style="--d:.34s" aria-hidden="true">
+        <img src="media/clot/clot-wave.png" width="256" height="304" alt="">
+        <figcaption>Hi, blue team!</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- 12 · REPORTING -->
+  <section class="slide" id="s12" data-title="Reporting" data-blurb="Build a finding: severity, sections and a live report preview" aria-label="Slide 12: Reporting">
+    <div class="slide-inner">
+      <p class="eyebrow reveal">11 · REPORTING</p>
+      <h2 class="slide-title reveal" style="--d:.04s">If it isn't written down, <span>it didn't happen.</span></h2>
+      <div class="report-grid mt">
+        <div class="card reveal" style="--d:.1s">
+          <h3>Build a finding</h3>
+          <label class="field-label" for="sevSelect">Severity</label>
+          <div class="sev-row">
+            <select id="sevSelect">
+              <option value="low">Low</option>
+              <option value="med">Medium</option>
+              <option value="high" selected>High</option>
+              <option value="crit">Critical</option>
+            </select>
+            <span class="sev-badge high" id="sevBadge">HIGH</span>
+          </div>
+          <p class="muted small">A finding is only useful if someone can reproduce it and fix it. Add sections to assemble it:</p>
+          <div class="report-checks" id="reportChecks">
+            <button class="check-item" type="button" data-sec="summary">Summary</button>
+            <button class="check-item" type="button" data-sec="timeline">Timeline</button>
+            <button class="check-item" type="button" data-sec="evidence">Evidence</button>
+            <button class="check-item" type="button" data-sec="impact">Impact</button>
+            <button class="check-item" type="button" data-sec="remediation">Remediation</button>
+            <button class="check-item" type="button" data-sec="attack">ATT&amp;CK mapping</button>
+          </div>
+          <p class="hint" id="reportHint" style="margin-top:10px">0 / 6 sections — select sections to build the finding.</p>
+        </div>
+        <div class="card report-preview reveal" style="--d:.16s" id="reportPreview">
+          <div class="report-head"><span class="pill red" id="reportBadge">HIGH</span><span class="pill">FINDING 01</span><span class="report-stamp" id="reportStamp" aria-hidden="true">READY</span></div>
+          <h3>Exposed admin interface with weak credentials</h3>
+          <div class="report-body" id="reportBody">
+            <div class="empty" id="reportEmpty">Select sections on the left to build the finding.</div>
+          </div>
+        </div>
+      </div>
+      <figure class="clot clot-br clot-read reveal" style="--d:.34s" aria-hidden="true">
+        <img src="media/clot/clot-read.png" width="256" height="304" alt="">
+        <figcaption>If it isn't written…</figcaption>
+      </figure>
+    </div>
+  </section>
+  <!-- 13 · KNOWLEDGE CHECK -->
+  <section class="slide" id="s13" data-title="Knowledge check" data-blurb="Five-question quiz with instant feedback and a score" aria-label="Slide 13: Knowledge check">
+    <div class="slide-inner">
+      <p class="eyebrow reveal">12 · KNOWLEDGE CHECK</p>
+      <h2 class="slide-title reveal" style="--d:.04s">Five questions. <span>No pressure.</span></h2>
+      <div class="card quiz mt reveal" style="--d:.1s" id="quizCard">
+        <div class="quiz-head"><span class="pill" id="quizProgress">QUESTION 1 / 5</span><span class="quiz-score">Score <b id="quizScore">0</b></span></div>
+        <div class="quiz-bar"><i id="quizBar"></i></div>
+        <h3 id="quizQ"></h3>
+        <div class="quiz-options" id="quizOptions"></div>
+        <div class="quiz-feedback" id="quizFeedback" hidden aria-live="polite"></div>
+        <div class="quiz-actions"><button class="btn primary" id="quizNext" type="button" hidden>Next →</button></div>
+      </div>
+      <div class="card quiz-result reveal" style="--d:.1s" id="quizResult" hidden>
+        <div class="result-badge" id="resultBadge">PASS</div>
+        <div class="result-score">You scored <b id="resultScore">0 / 5</b></div>
+        <p class="muted" id="resultMsg"></p>
+        <div class="cta-row">
+          <button class="btn ghost" id="quizRetake" type="button">↺ Retake quiz</button>
+          <button class="btn primary" id="quizFinish" type="button">Finish course →</button>
+        </div>
+      </div>
+      <figure class="clot clot-side clot-think reveal" style="--d:.3s" aria-hidden="true">
+        <img src="media/clot/clot-think.png" width="256" height="304" alt="">
+        <figcaption>Think it through.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- 14 · FINISH -->
+  <section class="slide" id="s14" data-title="Course complete" data-blurb="Recap, links and completion badge" aria-label="Slide 14: Course complete">
+    <div class="slide-inner finish">
+      <div class="finish-badge reveal" style="--d:.02s" aria-hidden="true"><div class="ring"></div><div class="finish-icon">✓</div></div>
+      <p class="eyebrow reveal" style="--d:.06s">COURSE COMPLETE</p>
+      <h2 class="hero-title small reveal" style="--d:.1s">OPERATIONS <span>101</span></h2>
+      <p class="lead reveal" style="--d:.14s">You've got the foundations: authorization, scope, the kill chain, recon, C2, OPSEC, detection and reporting.</p>
+      <div class="card finish-stats reveal" style="--d:.18s">
+        <div><b id="finSlides">14</b><span>slides</span></div>
+        <div><b id="finQuiz">—</b><span>quiz score</span></div>
+        <div><b id="finTime">—</b><span>course time</span></div>
+      </div>
+      <div class="cols-2 finish-recap reveal" style="--d:.22s">
+        <div class="card"><h3>Remember</h3><ul class="ticks">
+          <li>No authorization, no operation.</li>
+          <li>Prefer the quietest path that proves the risk.</li>
+          <li>Document every action — it becomes the report.</li>
+          <li>The goal is a safer network, not a trophy.</li>
+        </ul></div>
+        <div class="card"><h3>Keep going</h3><ul class="links-list">
+          <li><a href="index.html">DRACCULA home</a></li>
+          <li><a href="https://github.com/syndrowm/draccula#readme">README &amp; quick start</a></li>
+          <li><a href="media/release-0.0.6.mp4">0.0.6 Hybrid PQC release film</a></li>
+          <li><a href="docs/roadmap.md">Roadmap</a></li>
+        </ul></div>
+      </div>
+      <div class="cta-row center reveal" style="--d:.26s">
+        <button class="btn primary" id="restartCourse" type="button">↺ Restart course</button>
+        <a class="btn ghost" href="index.html">← Back to DRACCULA</a>
+      </div>
+      <p class="fineprint reveal" style="--d:.3s">For authorized red-team engagements, CTFs, and isolated lab use only. Use DRACCULA only on systems you own or have explicit written authorization to test.</p>
+      <figure class="clot clot-tr clot-cheer reveal" style="--d:.34s" aria-hidden="true">
+        <img src="media/clot/clot-cheer.png" width="256" height="304" alt="">
+        <figcaption>You did it!</figcaption>
+      </figure>
+    </div>
+  </section>
+</main>
+
+<nav class="bottombar" aria-label="Slide navigation">
+  <button class="nav-btn" id="prevBtn" type="button">← Back</button>
+  <div class="dots" id="dots" role="tablist" aria-label="Slides"></div>
+  <button class="nav-btn" id="nextBtn" type="button">Next →</button>
+</nav>
+
+<div class="overview" id="overview" hidden>
+  <div class="overview-panel" role="dialog" aria-modal="true" aria-label="Slide overview">
+    <div class="overview-head"><h3>OPERATIONS 101 · SLIDES</h3><button class="icon-btn" id="overviewClose" type="button">Close ✕</button></div>
+    <div class="overview-grid" id="overviewGrid"></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const STORE = 'draccula.ops101.v1';
+  const slides = $$('.slide');
+  const total = slides.length;
+  const hooks = { enter: {}, leave: {} };
+  const resets = [];
+  let index = -1;
+
+  /* ── state ────────────────────────────────────────────────────── */
+  function freshState() {
+    return { slide: 0, visited: [], roe: false, bestQuiz: null, startedAt: Date.now() };
+  }
+  function loadState() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORE) || 'null');
+      if (raw && typeof raw === 'object') {
+        return {
+          slide: Number.isInteger(raw.slide) ? Math.max(0, Math.min(total - 1, raw.slide)) : 0,
+          visited: Array.isArray(raw.visited) ? raw.visited.filter(n => Number.isInteger(n) && n >= 0 && n < total) : [],
+          roe: !!raw.roe,
+          bestQuiz: Number.isFinite(raw.bestQuiz) ? raw.bestQuiz : null,
+          startedAt: Number.isFinite(raw.startedAt) ? raw.startedAt : Date.now()
+        };
+      }
+    } catch (e) { /* storage unavailable */ }
+    return freshState();
+  }
+  let state = loadState();
+  function save() { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) { /* ignore */ } }
+
+  /* ── toast ────────────────────────────────────────────────────── */
+  let toastTimer = 0;
+  function toast(msg) {
+    const el = $('#toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+
+  /* ── chrome: dots, overview, progress ─────────────────────────── */
+  const dots = $('#dots');
+  const overview = $('#overview');
+  let overviewOpen = false;
+
+  function buildChrome() {
+    slides.forEach((s, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'dot-btn'; b.dataset.go = String(i);
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-label', `Slide ${i + 1}: ${s.dataset.title || ''}`);
+      b.title = s.dataset.title || `Slide ${i + 1}`;
+      dots.appendChild(b);
+    });
+    const grid = $('#overviewGrid');
+    slides.forEach((s, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'ov-card'; b.dataset.go = String(i);
+      const num = document.createElement('span'); num.className = 'ov-num'; num.textContent = String(i + 1).padStart(2, '0');
+      const body = document.createElement('span');
+      const t = document.createElement('span'); t.className = 'ov-title'; t.textContent = s.dataset.title || `Slide ${i + 1}`;
+      const bl = document.createElement('span'); bl.className = 'ov-blurb'; bl.textContent = s.dataset.blurb || '';
+      body.append(t, bl);
+      const chk = document.createElement('span'); chk.className = 'ov-check'; chk.setAttribute('aria-hidden', 'true');
+      b.append(num, body, chk);
+      grid.appendChild(b);
+    });
+    dots.addEventListener('click', e => {
+      const b = e.target.closest('[data-go]');
+      if (b) go(Number(b.dataset.go));
+    });
+    grid.addEventListener('click', e => {
+      const b = e.target.closest('[data-go]');
+      if (b) { closeOverview(); go(Number(b.dataset.go)); }
+    });
+  }
+
+  function updateChrome() {
+    $('#counter').textContent = `${String(index + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
+    $('#progressFill').style.width = ((index + 1) / total * 100) + '%';
+    $('#prevBtn').disabled = index === 0;
+    $('#nextBtn').disabled = index === total - 1;
+    $$('.dot-btn', dots).forEach((b, k) => {
+      b.classList.toggle('active', k === index);
+      b.classList.toggle('visited', state.visited.includes(k) && k !== index);
+      b.setAttribute('aria-selected', k === index ? 'true' : 'false');
+    });
+    $$('.ov-card', overview).forEach((b, k) => {
+      b.classList.toggle('current', k === index);
+      const c = b.querySelector('.ov-check');
+      if (c) c.textContent = (state.visited.includes(k) && k !== index) ? '✓' : '';
+    });
+    const rb = $('#resumeBtn');
+    if (rb) {
+      const show = state.slide > 0 && index === 0;
+      rb.hidden = !show;
+      if (show) rb.textContent = `Resume slide ${state.slide + 1} · ${slides[state.slide].dataset.title || ''}`;
+    }
+  }
+
+  function go(i) {
+    const nextIdx = Math.max(0, Math.min(total - 1, i));
+    if (index >= 0) {
+      if (hooks.leave[index]) { try { hooks.leave[index](); } catch (e) { console.error(e); } }
+      slides[index].classList.remove('active');
+      slides[index].setAttribute('aria-hidden', 'true');
+    }
+    index = nextIdx;
+    const s = slides[index];
+    s.classList.add('active');
+    s.setAttribute('aria-hidden', 'false');
+    s.scrollTop = 0;
+    if (!state.visited.includes(index)) state.visited.push(index);
+    if (index > 0) state.slide = index;
+    if (!state.startedAt) state.startedAt = Date.now();
+    save();
+    updateChrome();
+    try { history.replaceState(null, '', '#' + (index + 1)); } catch (e) { /* file:// may refuse */ }
+    if (hooks.enter[index]) { try { hooks.enter[index](); } catch (e) { console.error(e); } }
+  }
+  function next() { if (index < total - 1) go(index + 1); }
+  function prev() { if (index > 0) go(index - 1); }
+
+  function openOverview() {
+    if (overviewOpen) return;
+    overviewOpen = true;
+    overview.hidden = false;
+    requestAnimationFrame(() => overview.classList.add('open'));
+    const cur = $('.ov-card.current', overview) || $('.ov-card', overview);
+    if (cur) cur.focus();
+  }
+  function closeOverview() {
+    if (!overviewOpen) return;
+    overviewOpen = false;
+    overview.classList.remove('open');
+    setTimeout(() => { if (!overviewOpen) overview.hidden = true; }, 220);
+    const cur = $('.dot-btn.active', dots);
+    if (cur) cur.focus();
+  }
+  function toggleOverview() { overviewOpen ? closeOverview() : openOverview(); }
+
+  function restart() {
+    state = freshState();
+    resets.forEach(fn => { try { fn(); } catch (e) { console.error(e); } });
+    save();
+    go(0);
+    toast('Course restarted — progress cleared.');
+  }
+
+  /* ── keyboard & swipe ─────────────────────────────────────────── */
+  document.addEventListener('keydown', e => {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    const t = e.target;
+    const tag = t && t.tagName;
+    const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable);
+    if (e.key === 'Escape' && overviewOpen) { e.preventDefault(); closeOverview(); return; }
+    if (!typing && (e.key === 'o' || e.key === 'O')) { e.preventDefault(); toggleOverview(); return; }
+    if (typing || overviewOpen) return;
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); next(); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); }
+    else if (e.key === ' ') {
+      if (t && t.closest && t.closest('button, a, input, select, textarea')) return;
+      e.preventDefault(); next();
+    } else if (e.key === 'Home') { e.preventDefault(); go(0); }
+    else if (e.key === 'End') { e.preventDefault(); go(total - 1); }
+  });
+
+  let touchX = 0, touchY = 0, touchOn = false;
+  $('#deck').addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) { touchOn = false; return; }
+    const t = e.target;
+    if (t.closest && t.closest('input, select, textarea')) { touchOn = false; return; }
+    touchX = e.touches[0].clientX; touchY = e.touches[0].clientY; touchOn = true;
+  }, { passive: true });
+  $('#deck').addEventListener('touchend', e => {
+    if (!touchOn) return;
+    touchOn = false;
+    const c = e.changedTouches[0];
+    if (!c) return;
+    const dx = c.clientX - touchX, dy = c.clientY - touchY;
+    if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.6) { if (dx < 0) next(); else prev(); }
+  }, { passive: true });
+
+  /* ── background embers ────────────────────────────────────────── */
+  const bg = $('#bgfx');
+  const bctx = bg.getContext('2d');
+  let bw = 0, bh = 0, embers = [], bgRaf = 0, lastTs = 0;
+  function makeEmbers() {
+    embers = [];
+    const n = Math.min(46, Math.max(16, Math.floor(bw / 36)));
+    for (let i = 0; i < n; i++) {
+      embers.push({
+        x: Math.random() * bw, y: Math.random() * bh,
+        r: 0.8 + Math.random() * 1.6,
+        vy: 0.15 + Math.random() * 0.45,
+        sway: 0.3 + Math.random() * 0.8,
+        ph: Math.random() * Math.PI * 2,
+        a: 0.1 + Math.random() * 0.3,
+        hot: Math.random() < 0.32
+      });
+    }
+  }
+  function resizeBg() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    bw = window.innerWidth; bh = window.innerHeight;
+    bg.width = Math.floor(bw * dpr); bg.height = Math.floor(bh * dpr);
+    bg.style.width = bw + 'px'; bg.style.height = bh + 'px';
+    bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    makeEmbers();
+    if (reduce) drawBgStatic();
+  }
+  function drawBgStatic() {
+    bctx.clearRect(0, 0, bw, bh);
+    for (const e of embers) {
+      bctx.beginPath();
+      bctx.fillStyle = e.hot ? `rgba(255,92,80,${e.a})` : `rgba(232,180,90,${e.a * 0.8})`;
+      bctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); bctx.fill();
+    }
+  }
+  function drawBg(ts) {
+    if (!lastTs) lastTs = ts;
+    const dt = Math.min(0.05, (ts - lastTs) / 1000); lastTs = ts;
+    bctx.clearRect(0, 0, bw, bh);
+    for (const e of embers) {
+      e.y -= e.vy * 60 * dt; e.ph += dt * e.sway;
+      if (e.y < -10) { e.y = bh + 10; e.x = Math.random() * bw; }
+      const x = e.x + Math.sin(e.ph) * 14;
+      bctx.beginPath();
+      bctx.fillStyle = e.hot ? `rgba(255,92,80,${e.a})` : `rgba(232,180,90,${e.a * 0.8})`;
+      bctx.arc(x, e.y, e.r, 0, Math.PI * 2); bctx.fill();
+    }
+    bgRaf = requestAnimationFrame(drawBg);
+  }
+  function startBg() {
+    if (reduce) { drawBgStatic(); return; }
+    if (!bgRaf) { lastTs = 0; bgRaf = requestAnimationFrame(drawBg); }
+  }
+  window.addEventListener('resize', resizeBg);
+  /* ── slide 3: rules of engagement ─────────────────────────────── */
+  const roe = (() => {
+    const items = $$('#roeList .roe-item');
+    const authBtn = $('#roeAuth'), hint = $('#roeHint'), stamp = $('#roeStamp'), card = $('#roeCard'), status = $('#roeStatus');
+    let cleared = false;
+    const count = () => items.filter(b => b.classList.contains('on')).length;
+    function refresh() {
+      const n = count();
+      hint.textContent = `${n} / 6 checks complete`;
+      authBtn.disabled = cleared || n < 6;
+      if (!cleared) {
+        stamp.classList.remove('show');
+        card.classList.remove('cleared');
+        status.textContent = 'Status: awaiting authorization.';
+      }
+    }
+    function applyCleared() {
+      cleared = true;
+      items.forEach(b => {
+        b.classList.add('on'); b.disabled = true; b.setAttribute('aria-pressed', 'true');
+      });
+      stamp.classList.add('show');
+      card.classList.add('cleared');
+      status.textContent = 'Status: engagement authorized. Proceed to recon.';
+      authBtn.disabled = true;
+      authBtn.textContent = 'Authorized ✓';
+      hint.textContent = '6 / 6 — engagement authorized.';
+    }
+    items.forEach(b => b.addEventListener('click', () => {
+      if (cleared) return;
+      const on = b.classList.toggle('on');
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      refresh();
+    }));
+    authBtn.addEventListener('click', () => {
+      if (cleared || count() < 6) return;
+      applyCleared();
+      state.roe = true; save();
+      toast('Engagement authorized — scope, window and stop word recorded.');
+    });
+    function reset() {
+      cleared = false;
+      items.forEach(b => { b.classList.remove('on'); b.disabled = false; b.setAttribute('aria-pressed', 'false'); });
+      authBtn.textContent = 'Authorize engagement';
+      refresh();
+    }
+    function init() { if (state.roe) applyCleared(); else refresh(); }
+    resets.push(reset);
+    return { init };
+  })();
+  hooks.enter[2] = () => roe.init();
+
+  /* ── slide 4: engagement lifecycle ────────────────────────────── */
+  const life = (() => {
+    const nodes = $$('#lifeTrack .life-node');
+    const fill = $('#lifeFill'), tag = $('#lifePhaseTag'), title = $('#lifeTitle'), desc = $('#lifeDesc');
+    const doEl = $('#lifeDo'), delEl = $('#lifeDeliver'), hint = $('#lifeHint'), playBtn = $('#lifePlay');
+    const data = [
+      {
+        title: 'Scope & rules of engagement',
+        desc: 'Turn the client’s goal into a written plan: what is in scope, when you may act, what success looks like, and how to stop.',
+        do: ['Read the authorization and rules of engagement', 'Map objectives to the threat model', 'Agree the test window, contacts and stop word', 'Define data handling and evidence rules'],
+        deliver: ['Signed RoE', 'Target list and threat model', 'Communication and escalation plan']
+      },
+      {
+        title: 'Reconnaissance',
+        desc: 'Map the attack surface without lighting up the blue team’s dashboards.',
+        do: ['Passive OSINT: DNS, certificates, job posts, breach data', 'In-scope active enumeration, rate-limited', 'Identify people, services and relationships'],
+        deliver: ['Attack-surface map', 'Prioritized target list', 'Initial access hypotheses']
+      },
+      {
+        title: 'Initial access',
+        desc: 'Find the quietest way in that matches the threat you are emulating.',
+        do: ['Test the agreed vectors: phishing, exposed services, valid accounts', 'Prefer the lowest-noise path that proves the risk', 'Capture evidence for every attempt'],
+        deliver: ['Access with provenance', 'Evidence bundle', 'ATT&CK technique IDs']
+      },
+      {
+        title: 'Operations & C2',
+        desc: 'Establish a resilient, quiet channel and do the work the engagement asks for.',
+        do: ['Beacon with sleep + jitter and a unique per-engagement PSK', 'Stay least-privilege, stage in memory, clean up', 'Record every task, result and operator'],
+        deliver: ['Persistent access (as scoped)', 'Task log and audit trail', 'Proof of impact']
+      },
+      {
+        title: 'Report & debrief',
+        desc: 'Turn the operation into fixes the organization can actually ship.',
+        do: ['Write findings with evidence, impact and remediation', 'Map to ATT&CK and propose detections', 'Debrief the blue team and destroy engagement data'],
+        deliver: ['Report and executive summary', 'Detection recommendations', 'Lessons learned']
+      }
+    ];
+    let cur = 0, timer = 0;
+    function render(i) {
+      cur = Math.max(0, Math.min(data.length - 1, i));
+      nodes.forEach((n, k) => {
+        n.classList.toggle('active', k === cur);
+        n.classList.toggle('done', k < cur);
+        n.setAttribute('aria-selected', k === cur ? 'true' : 'false');
+      });
+      fill.style.width = (cur / (data.length - 1) * 100) + '%';
+      const d = data[cur];
+      tag.textContent = `PHASE ${cur + 1} / ${data.length}`;
+      title.textContent = d.title;
+      desc.textContent = d.desc;
+      doEl.replaceChildren(...d.do.map(t => { const li = document.createElement('li'); li.textContent = t; return li; }));
+      delEl.replaceChildren(...d.deliver.map(t => { const li = document.createElement('li'); li.textContent = t; return li; }));
+    }
+    function stop() {
+      if (timer) { clearInterval(timer); timer = 0; playBtn.textContent = '▶ Play walkthrough'; }
+    }
+    function play() {
+      if (timer) { stop(); hint.textContent = 'Walkthrough paused.'; return; }
+      playBtn.textContent = '⏸ Pause';
+      hint.textContent = 'Walkthrough playing — click a phase to take over.';
+      render(0);
+      timer = setInterval(() => {
+        if (cur >= data.length - 1) { stop(); hint.textContent = 'Walkthrough complete — click a phase to revisit.'; return; }
+        render(cur + 1);
+      }, 1500);
+    }
+    nodes.forEach((n, k) => n.addEventListener('click', () => {
+      stop();
+      render(k);
+      hint.textContent = `Phase ${k + 1} of ${data.length}.`;
+    }));
+    playBtn.addEventListener('click', play);
+    function reset() { stop(); render(0); hint.textContent = 'Click a phase to explore it.'; }
+    render(0);
+    resets.push(reset);
+    return { init: () => { if (!timer) render(cur); }, leave: stop, reset };
+  })();
+  hooks.enter[3] = () => life.init();
+  hooks.leave[3] = () => life.leave();
+
+  /* ── slide 5: kill chain & ATT&CK ─────────────────────────────── */
+  const chain = (() => {
+    const nodes = $$('#chain .chain-node');
+    const redEl = $('#chainRed'), blueEl = $('#chainBlue'), atkEl = $('#chainAttack'), detEl = $('#chainDetect');
+    const hint = $('#chainHint'), playBtn = $('#chainPlay');
+    const data = [
+      {
+        name: 'Recon', attack: 'ATT&CK · TA0043 Reconnaissance',
+        red: 'Passive OSINT, DNS and certificate lookups, public job posts and breach data. Active scans only inside the agreed scope.',
+        blue: 'Unexpected scans in netflow, new DNS queries, spikes in 404s, typosquat and domain registrations.',
+        detect: 'Detect: alert on scan patterns and first-seen external hosts'
+      },
+      {
+        name: 'Weaponization', attack: 'ATT&CK · TA0042 Resource Development',
+        red: 'Build payloads and infrastructure that match the threat: Blood PIC blobs, a per-engagement PSK, redirectors, lookalike domains.',
+        blue: 'Threat intel on infrastructure, newly registered domains, payload hashes.',
+        detect: 'Detect: domain age and reputation feeds'
+      },
+      {
+        name: 'Delivery', attack: 'ATT&CK · TA0001 Initial Access',
+        red: 'Send the lure or hit the exposed service inside the agreed window. Prefer the quietest vector that proves the risk.',
+        blue: 'Mail gateway detections, web access logs, auth failures, EDR alerts on document spawns.',
+        detect: 'Detect: correlate mail, endpoint and auth telemetry'
+      },
+      {
+        name: 'Exploitation', attack: 'ATT&CK · TA0002 Execution',
+        red: 'Gain a foothold with a payload or valid account; confirm the context and privileges before moving.',
+        blue: 'Suspicious parent/child processes, in-memory execution, unusual tokens.',
+        detect: 'Detect: EDR on process lineage and memory-protection changes'
+      },
+      {
+        name: 'Installation', attack: 'ATT&CK · TA0003 Persistence',
+        red: 'If in scope, establish persistence so access survives a reboot — and record exactly what you changed.',
+        blue: 'New Run keys, scheduled tasks, services, cron entries, account changes.',
+        detect: 'Detect: baseline autostart locations and alert on deltas'
+      },
+      {
+        name: 'C2', attack: 'ATT&CK · TA0011 Command and Control',
+        red: 'Beacon over KCP/UDP with sleep + jitter and hybrid X25519 + ML-KEM-768 session keys. Keep check-ins sparse and irregular.',
+        blue: 'Periodic UDP flows, beacon-shaped traffic, long-lived encrypted sessions, rare external destinations.',
+        detect: 'Detect: flow periodicity and jitter analysis, threat feeds'
+      },
+      {
+        name: 'Objectives', attack: 'ATT&CK · TA0040 Impact / TA0010 Exfiltration',
+        red: 'Do only what the engagement asks for: prove access, collect scoped data, demonstrate impact — then stop and clean up.',
+        blue: 'Large transfers, unusual access to sensitive stores, privilege escalation, tampering.',
+        detect: 'Detect: DLP, data-access auditing, privilege-change alerts'
+      }
+    ];
+    let cur = 0, timer = 0;
+    function render(i) {
+      cur = Math.max(0, Math.min(data.length - 1, i));
+      nodes.forEach((n, k) => {
+        n.classList.toggle('active', k === cur);
+        n.classList.toggle('done', k < cur);
+        n.setAttribute('aria-selected', k === cur ? 'true' : 'false');
+      });
+      const d = data[cur];
+      redEl.textContent = d.red;
+      blueEl.textContent = d.blue;
+      atkEl.textContent = d.attack;
+      detEl.textContent = d.detect;
+    }
+    function stop() {
+      if (timer) { clearInterval(timer); timer = 0; playBtn.textContent = '▶ Auto-play'; }
+    }
+    function play() {
+      if (timer) { stop(); hint.textContent = 'Auto-play paused.'; return; }
+      playBtn.textContent = '⏸ Pause';
+      hint.textContent = 'Auto-play — click a stage to take over.';
+      render(0);
+      timer = setInterval(() => {
+        if (cur >= data.length - 1) { stop(); hint.textContent = 'Auto-play complete — click a stage to revisit.'; return; }
+        render(cur + 1);
+      }, 1500);
+    }
+    nodes.forEach((n, k) => n.addEventListener('click', () => {
+      stop();
+      render(k);
+      hint.textContent = `Stage ${k + 1} of ${data.length} — ${data[k].name}.`;
+    }));
+    playBtn.addEventListener('click', play);
+    function reset() { stop(); render(0); hint.textContent = 'Click a stage or let it play.'; }
+    render(0);
+    resets.push(reset);
+    return { init: () => { if (!timer) render(cur); }, leave: stop, reset };
+  })();
+  hooks.enter[4] = () => chain.init();
+  hooks.leave[4] = () => chain.leave();
+
+  /* ── slide 6: reconnaissance ──────────────────────────────────── */
+  const recon = (() => {
+    const card = $('#reconCard'), btn = $('#reconScan');
+    const hostsEl = $('#reconHosts'), svcEl = $('#reconSvc'), pplEl = $('#reconPpl');
+    const rv = $$('#reconSvg .rv');
+    let timers = [], busy = false, done = false;
+    function setCounts(h, s, p) { hostsEl.textContent = h; svcEl.textContent = s; pplEl.textContent = p; }
+    function scan() {
+      if (busy) return;
+      if (done) { rv.forEach(el => el.classList.remove('on')); setCounts(1, 0, 0); done = false; }
+      busy = true;
+      btn.disabled = true;
+      btn.textContent = 'scanning…';
+      card.classList.remove('scanning');
+      void card.offsetWidth;
+      card.classList.add('scanning');
+      const steps = [
+        { step: 1, h: 2, s: 2, p: 0 },
+        { step: 2, h: 3, s: 3, p: 0 },
+        { step: 3, h: 4, s: 5, p: 2 },
+        { step: 4, h: 5, s: 7, p: 5 }
+      ];
+      steps.forEach((st, k) => {
+        const delay = reduce ? 0 : 380 * (k + 1);
+        timers.push(setTimeout(() => {
+          $$(`#reconSvg .rv[data-step="${st.step}"]`).forEach(el => el.classList.add('on'));
+          setCounts(st.h, st.s, st.p);
+          if (k === steps.length - 1) {
+            busy = false; done = true;
+            btn.disabled = false; btn.textContent = '↺ Scan again';
+            toast('Recon complete: 5 hosts · 7 services · 5 people — stay in scope.');
+          }
+        }, delay));
+      });
+    }
+    btn.addEventListener('click', scan);
+    function reset() {
+      timers.forEach(clearTimeout); timers = [];
+      busy = false; done = false;
+      rv.forEach(el => el.classList.remove('on'));
+      card.classList.remove('scanning');
+      setCounts(1, 0, 0);
+      btn.disabled = false; btn.textContent = '▶ Run recon';
+    }
+    resets.push(reset);
+    return { reset };
+  })();
+
+  /* ── slide 7: initial access scenarios ────────────────────────── */
+  const scen = (() => {
+    const data = [
+      {
+        title: 'The admin panel',
+        text: 'During the test window you find an admin login page on an in-scope host. What is the right first move?',
+        options: [
+          { t: 'Start credential stuffing immediately', ok: false, why: 'Noisy, risks account lockouts, and credential attacks may not be in the agreed rules.' },
+          { t: 'Confirm scope and rules, capture evidence, then pick the lowest-noise test', ok: true, why: 'Authorization and rules decide what you may try; evidence and a quiet test protect both the client and the engagement.' },
+          { t: 'Pivot to another host to see if it is easier', ok: false, why: 'That host may be out of scope, and abandoning the plan without telling the lead is bad tradecraft.' }
+        ]
+      },
+      {
+        title: 'The out-of-scope host',
+        text: 'A service on an in-scope host points at a database server that is not on the target list. What do you do?',
+        options: [
+          { t: 'Touch it — it is reachable from an in-scope host', ok: false, why: 'Scope is a list of assets, not a graph. Reachability does not equal authorization.' },
+          { t: 'Stop, record the observation, and notify the engagement lead', ok: true, why: 'The lead decides whether to expand scope. Documenting it also gives the client a useful finding.' },
+          { t: 'Ignore it and do not mention it', ok: false, why: 'You found something valuable. Leaving it out of the report hides a real risk from the client.' }
+        ]
+      }
+    ];
+    const numEl = $('#scNum'), titleEl = $('#scTitle'), textEl = $('#scText');
+    const optsEl = $('#scOptions'), fbEl = $('#scFeedback'), nextBtn = $('#scNext');
+    let idx = 0, answered = false;
+    function render() {
+      const d = data[idx];
+      answered = false;
+      numEl.textContent = `${idx + 1} / ${data.length}`;
+      titleEl.textContent = d.title;
+      textEl.textContent = d.text;
+      fbEl.hidden = true; fbEl.textContent = ''; fbEl.className = 'sc-feedback';
+      nextBtn.hidden = true;
+      nextBtn.textContent = idx === data.length - 1 ? 'Done ✓' : 'Next scenario →';
+      optsEl.replaceChildren(...d.options.map((o, k) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'sc-opt'; b.textContent = o.t;
+        b.addEventListener('click', () => answer(k));
+        return b;
+      }));
+    }
+    function answer(k) {
+      if (answered) return;
+      answered = true;
+      const d = data[idx];
+      const btns = $$('.sc-opt', optsEl);
+      btns.forEach((b, j) => {
+        b.disabled = true;
+        if (j === d.options.findIndex(o => o.ok)) b.classList.add('correct');
+        else if (j === k) b.classList.add('wrong');
+        else b.classList.add('dim');
+      });
+      const o = d.options[k];
+      fbEl.hidden = false;
+      fbEl.className = 'sc-feedback ' + (o.ok ? 'ok' : 'bad');
+      const strong = document.createElement('b');
+      strong.textContent = o.ok ? 'Correct. ' : 'Not quite. ';
+      fbEl.replaceChildren(strong, document.createTextNode(o.why));
+      nextBtn.hidden = false;
+    }
+    nextBtn.addEventListener('click', () => {
+      if (idx < data.length - 1) { idx++; render(); }
+      else {
+        fbEl.hidden = false; fbEl.className = 'sc-feedback ok';
+        fbEl.textContent = 'Rule of thumb: when in doubt, stop and ask before you touch.';
+        nextBtn.hidden = true;
+      }
+    });
+    function reset() { idx = 0; render(); }
+    render();
+    resets.push(reset);
+    return { reset };
+  })();
+  /* ── slide 8: beaconing & C2 ──────────────────────────────────── */
+  const c2 = (() => {
+    const pkts = [
+      { id: 0, path: 'c2PathB2S', start: 0.00, dur: 0.12 },
+      { id: 1, path: 'c2PathS2B', start: 0.14, dur: 0.12 },
+      { id: 2, path: 'c2PathOp', start: 0.30, dur: 0.10 },
+      { id: 3, path: 'c2PathS2B', start: 0.44, dur: 0.12 },
+      { id: 4, path: 'c2PathB2S', start: 0.60, dur: 0.12 },
+      { id: 5, path: 'c2PathOpBack', start: 0.74, dur: 0.10 }
+    ].map(p => ({
+      ...p,
+      el: document.getElementById('pkt' + p.id),
+      lbl: document.getElementById('pktl' + p.id),
+      pathEl: document.getElementById(p.path)
+    }));
+    const CYCLE = 5200;
+    let raf = 0, t0 = 0, active = false;
+    function place(p, pt, opacity) {
+      p.el.setAttribute('cx', pt.x.toFixed(1));
+      p.el.setAttribute('cy', pt.y.toFixed(1));
+      p.el.style.opacity = opacity;
+      p.lbl.setAttribute('x', pt.x.toFixed(1));
+      p.lbl.setAttribute('y', (pt.y - 10).toFixed(1));
+      p.lbl.style.opacity = opacity;
+    }
+    function hidePkts() { pkts.forEach(p => { p.el.style.opacity = 0; p.lbl.style.opacity = 0; }); }
+    function frame(ts) {
+      if (!active) return;
+      if (!t0) t0 = ts;
+      const t = ((ts - t0) % CYCLE) / CYCLE;
+      for (const p of pkts) {
+        const local = t - p.start;
+        if (local >= 0 && local <= p.dur) {
+          const u = local / p.dur;
+          const len = p.pathEl.getTotalLength();
+          const pt = p.pathEl.getPointAtLength(len * u);
+          place(p, pt, Math.min(1, u * 6, (1 - u) * 6));
+        } else {
+          p.el.style.opacity = 0; p.lbl.style.opacity = 0;
+        }
+      }
+      raf = requestAnimationFrame(frame);
+    }
+    function startPkts() {
+      active = true;
+      if (reduce) {
+        pkts.forEach((p, i) => {
+          const len = p.pathEl.getTotalLength();
+          place(p, p.pathEl.getPointAtLength(len * (0.35 + i * 0.1)), 0.9);
+        });
+        return;
+      }
+      if (!raf) { t0 = 0; raf = requestAnimationFrame(frame); }
+    }
+    function stopPkts() {
+      active = false;
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      hidePkts();
+    }
+
+    const sliderS = $('#sleepSlider'), sliderJ = $('#jitterSlider');
+    const sleepVal = $('#sleepVal'), jitterVal = $('#jitterVal');
+    const noiseBar = $('#noiseBar'), noiseTxt = $('#noiseTxt');
+    const patternBar = $('#patternBar'), patternTxt = $('#patternTxt');
+    const canvas = $('#beaconCanvas'), ctx = canvas.getContext('2d');
+    const CW = 520, CH = 150, SPAN = 90;
+    function setupCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = CW * dpr; canvas.height = CH * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    function seededRand(seed) {
+      let s = seed >>> 0;
+      return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+    }
+    let ticks = [];
+    function compute() {
+      const sleep = Number(sliderS.value), jitter = Number(sliderJ.value);
+      sleepVal.textContent = sleep + ' s';
+      jitterVal.textContent = jitter + ' %';
+      ticks = [];
+      const rnd = seededRand(sleep * 7919 + jitter * 104729 + 17);
+      let t = 0;
+      while (t <= SPAN) {
+        ticks.push(t);
+        const f = 1 + (rnd() * 2 - 1) * (jitter / 100);
+        t += sleep * Math.max(0.2, f);
+      }
+      const volume = Math.round(Math.max(8, Math.min(100, 100 - Math.log2(sleep) * 22)));
+      const pattern = Math.round(Math.max(4, Math.min(100, 100 - jitter * 1.92)));
+      noiseBar.style.width = volume + '%';
+      noiseBar.style.background = volume > 65 ? 'var(--err)' : volume > 28 ? 'var(--warn)' : 'var(--ok)';
+      noiseTxt.textContent = volume > 65 ? 'loud' : volume > 28 ? 'moderate' : 'quiet';
+      patternBar.style.width = pattern + '%';
+      patternBar.style.background = pattern > 70 ? 'var(--err)' : pattern > 35 ? 'var(--warn)' : 'var(--ok)';
+      patternTxt.textContent = pattern + '%';
+    }
+    function drawTimeline(playhead) {
+      ctx.clearRect(0, 0, CW, CH);
+      const padL = 18, padR = 12, baseY = 98;
+      ctx.strokeStyle = 'rgba(160,133,140,.25)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(padL, baseY + 0.5); ctx.lineTo(CW - padR, baseY + 0.5); ctx.stroke();
+      ctx.fillStyle = 'rgba(160,133,140,.8)';
+      ctx.font = '9px ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      for (let s = 0; s <= SPAN; s += 15) {
+        const x = padL + (s / SPAN) * (CW - padL - padR);
+        ctx.fillRect(x, baseY - 3, 1, 6);
+        ctx.fillText(s + 's', x, baseY + 16);
+      }
+      const shown = playhead == null ? SPAN : playhead;
+      for (const t of ticks) {
+        if (t > shown) break;
+        const x = padL + (t / SPAN) * (CW - padL - padR);
+        ctx.fillStyle = 'rgba(255,77,77,.32)';
+        ctx.fillRect(x - 0.5, 28, 1, baseY - 30);
+        ctx.fillStyle = 'rgba(255,77,77,.95)';
+        ctx.beginPath(); ctx.arc(x, baseY, 3, 0, Math.PI * 2); ctx.fill();
+      }
+      if (playhead != null) {
+        const x = padL + (playhead / SPAN) * (CW - padL - padR);
+        ctx.strokeStyle = 'rgba(124,216,255,.8)';
+        ctx.beginPath(); ctx.moveTo(x, 18); ctx.lineTo(x, baseY + 6); ctx.stroke();
+        ctx.fillStyle = 'rgba(124,216,255,.95)';
+        ctx.beginPath(); ctx.arc(x, baseY, 4.5, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(160,133,140,.9)';
+      ctx.font = '9px ui-monospace, monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('check-ins over 90 s', padL, 16);
+      ctx.textAlign = 'right';
+      ctx.fillText(ticks.length + ' check-ins', CW - padR, 16);
+    }
+    let tlRaf = 0, tlActive = false, tlStart = 0;
+    function tlFrame(ts) {
+      if (!tlActive) return;
+      if (!tlStart) tlStart = ts;
+      const ph = ((ts - tlStart) % 9000) / 9000 * SPAN;
+      drawTimeline(ph);
+      tlRaf = requestAnimationFrame(tlFrame);
+    }
+    function startTl() {
+      setupCanvas();
+      compute();
+      if (reduce) { drawTimeline(null); return; }
+      tlActive = true;
+      if (!tlRaf) { tlStart = 0; tlRaf = requestAnimationFrame(tlFrame); }
+    }
+    function stopTl() {
+      tlActive = false;
+      if (tlRaf) { cancelAnimationFrame(tlRaf); tlRaf = 0; }
+    }
+    sliderS.addEventListener('input', () => { compute(); if (reduce || !tlActive) drawTimeline(null); });
+    sliderJ.addEventListener('input', () => { compute(); if (reduce || !tlActive) drawTimeline(null); });
+    compute();
+    resets.push(() => { sliderS.value = 5; sliderJ.value = 20; compute(); });
+    return {
+      start: () => { startPkts(); startTl(); },
+      stop: () => { stopPkts(); stopTl(); }
+    };
+  })();
+  hooks.enter[7] = () => c2.start();
+  hooks.leave[7] = () => c2.stop();
+
+  /* ── slide 9: operator terminal ───────────────────────────────── */
+  const term = (() => {
+    const body = $('#termBody');
+    const chips = $$('#cmdList .cmd-chip');
+    const replayBtn = $('#termReplay');
+    const PROMPT = 'alpha ❯ ';
+    const CMD = {
+      list: {
+        cmd: 'list',
+        lines: [
+          { t: '  BEACONS (2)', c: 't-dim' },
+          { t: '  ID        STATE    HOST          USER   OS/ARCH         ADDR                SLEEP', c: 't-dim' },
+          { t: '  7f3a1c92  ONLINE   lab-linux-01  root   Linux/x86_64    192.0.2.11:54752    5000ms', c: 't-ok' },
+          { t: '  4be90d21  ONLINE   lab-win-01    alice  Windows/x86_64  192.0.2.12:41880    5000ms', c: 't-ok' }
+        ]
+      },
+      sysinfo: {
+        cmd: 'sysinfo 7f3a1c92',
+        lines: [
+          { t: '  ┌─ result #11 · status 0 · 149 B', c: 't-dim' },
+          { t: 'hostname: lab-linux-01', c: '' },
+          { t: 'user: root', c: '' },
+          { t: 'os: Linux', c: '' },
+          { t: 'arch: x86_64', c: '' },
+          { t: 'id: uid=0(root) gid=0(root) groups=0(root)', c: '' }
+        ]
+      },
+      exec: {
+        cmd: 'exec 7f3a1c92 whoami',
+        lines: [
+          { t: '  ┌─ result #12 · status 0 · 5 B', c: 't-dim' },
+          { t: 'root', c: 't-ok' }
+        ]
+      },
+      pic: {
+        cmd: 'pic 7f3a1c92 payload-linux.bin',
+        lines: [
+          { t: '  ┌─ result #13 · status 0 · 21 B', c: 't-dim' },
+          { t: 'hello from Blood PIC', c: 't-ok' }
+        ]
+      },
+      inject: {
+        cmd: 'inject 7f3a1c92 4242 payload-linux.bin',
+        lines: [
+          { t: '  ┌─ result #14 · status 0', c: 't-dim' },
+          { t: 'inject-linux.bin delivered · pid 4242 · status 0', c: 't-ice' }
+        ]
+      },
+      events: {
+        cmd: 'events',
+        lines: [
+          { t: '  09:42:10  checkin  7f3a1c92  lab-linux-01', c: 't-dim' },
+          { t: '  09:42:11  task     7f3a1c92  sysinfo      (alpha)', c: '' },
+          { t: '  09:42:11  result   7f3a1c92  status 0 · 149 B', c: 't-dim' },
+          { t: '  09:42:20  task     7f3a1c92  exec whoami  (alpha)', c: '' },
+          { t: '  09:42:20  result   7f3a1c92  status 0 · 5 B', c: 't-dim' }
+        ]
+      }
+    };
+    let token = 0, timers = [], busy = false, played = false;
+    function later(ms, fn) { timers.push(setTimeout(fn, ms)); }
+    function cancel() {
+      token++;
+      timers.forEach(clearTimeout);
+      timers = [];
+      busy = false;
+    }
+    function appendLine(l) {
+      const div = document.createElement('div');
+      if (l.c) div.className = l.c;
+      div.textContent = l.t;
+      body.append(div);
+    }
+    function printLines(k, my, lines, cb) {
+      if (my !== token) return;
+      if (k >= lines.length) {
+        const end = document.createElement('div');
+        const cur = document.createElement('span'); cur.className = 'cursor';
+        end.append(cur); body.append(end);
+        chips.forEach(b => b.classList.remove('active'));
+        busy = false;
+        if (cb) cb();
+        return;
+      }
+      appendLine(lines[k]);
+      later(70, () => printLines(k + 1, my, lines, cb));
+    }
+    function typeCommand(name, cb) {
+      const c = CMD[name];
+      if (!c) return;
+      cancel();
+      const my = token;
+      busy = true;
+      body.textContent = '';
+      chips.forEach(b => b.classList.toggle('active', b.dataset.cmd === name));
+      const line = document.createElement('div');
+      const prompt = document.createElement('span'); prompt.className = 't-prompt'; prompt.textContent = PROMPT;
+      const cmdSpan = document.createElement('span'); cmdSpan.className = 't-cmd';
+      const cursor = document.createElement('span'); cursor.className = 'cursor';
+      line.append(prompt, cmdSpan, cursor);
+      body.append(line);
+      if (reduce) {
+        cmdSpan.textContent = c.cmd;
+        cursor.remove();
+        for (const l of c.lines) appendLine(l);
+        chips.forEach(b => b.classList.remove('active'));
+        busy = false;
+        if (cb) cb();
+        return;
+      }
+      let i = 0;
+      function typeStep() {
+        if (my !== token) return;
+        if (i < c.cmd.length) {
+          cmdSpan.textContent = c.cmd.slice(0, ++i);
+          later(14, typeStep);
+        } else {
+          cursor.remove();
+          printLines(0, my, c.lines, cb);
+        }
+      }
+      later(140, typeStep);
+    }
+    function playDemo() {
+      played = true;
+      const seq = ['list', 'sysinfo', 'exec', 'pic'];
+      let i = 0;
+      const runNext = () => {
+        if (i >= seq.length) return;
+        const name = seq[i++];
+        typeCommand(name, () => later(560, runNext));
+      };
+      runNext();
+    }
+    chips.forEach(b => b.addEventListener('click', () => {
+      played = true;
+      typeCommand(b.dataset.cmd);
+    }));
+    replayBtn.addEventListener('click', playDemo);
+    function reset() {
+      cancel();
+      played = false;
+      body.textContent = '';
+      chips.forEach(b => b.classList.remove('active'));
+    }
+    resets.push(reset);
+    return {
+      enter: () => {
+        if (!played) playDemo();
+      },
+      leave: () => {
+        const wasBusy = busy;
+        cancel();
+        if (wasBusy) played = false;
+      },
+      reset
+    };
+  })();
+  hooks.enter[8] = () => term.enter();
+  hooks.leave[8] = () => term.leave();
+  /* ── slide 10: OPSEC ──────────────────────────────────────────── */
+  const opsec = (() => {
+    const items = $$('#opsecList .toggle-item');
+    const traces = $$('#traceList li');
+    const val = $('#exposureVal'), bar = $('#exposureBar'), status = $('#exposureStatus');
+    const weights = items.map(b => Number(b.dataset.w) || 0);
+    let prevExp = 100;
+    function update() {
+      let on = 0, totalW = 0;
+      items.forEach((b, i) => { totalW += weights[i]; if (b.classList.contains('on')) on += weights[i]; });
+      const exp = 100 - Math.round(on / totalW * 100);
+      let color, label;
+      if (exp >= 70) { color = 'var(--err)'; label = 'CRITICAL'; }
+      else if (exp >= 40) { color = 'var(--hot)'; label = 'EXPOSED'; }
+      else if (exp >= 15) { color = 'var(--warn)'; label = 'QUIET'; }
+      else { color = 'var(--ok)'; label = 'LOW PROFILE'; }
+      val.textContent = exp + '%';
+      val.style.color = color;
+      bar.style.width = exp + '%';
+      bar.style.background = color;
+      status.style.color = color;
+      status.textContent = label;
+      items.forEach((b, i) => {
+        const t = traces[i];
+        if (t) t.classList.toggle('mitigated', b.classList.contains('on'));
+      });
+      if (exp === 0 && prevExp > 0) toast('Low profile — every practice in place.');
+      prevExp = exp;
+    }
+    items.forEach(b => b.addEventListener('click', () => {
+      const on = b.classList.toggle('on');
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      update();
+    }));
+    function reset() {
+      items.forEach(b => { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); });
+      prevExp = 100;
+      update();
+    }
+    update();
+    resets.push(reset);
+    return { reset };
+  })();
+
+  /* ── slide 11: detection radar ────────────────────────────────── */
+  const detect = (() => {
+    const canvas = $('#radarCanvas'), ctx = canvas.getContext('2d');
+    const SIZE = 420;
+    const colors = { net: '#7cd8ff', auth: '#e8b45a', end: '#ff4d4d' };
+    const data = [
+      {
+        short: 'NetFlow', name: 'NetFlow',
+        sees: 'Flow records: source, destination, byte counts and timing.',
+        reveals: 'Beacon sleep intervals and jitter; long-lived sessions to a rare external host.',
+        detect: 'Baseline outbound destinations; alert on new external hosts with regular inter-arrival times.'
+      },
+      {
+        short: 'Identity', name: 'Identity & auth logs',
+        sees: 'Authentication events, session tokens and account changes.',
+        reveals: 'Credential attacks, password spraying, stolen tokens and valid-account misuse.',
+        detect: 'Alert on bursts of failures, new device fingerprints and off-hours admin logins.'
+      },
+      {
+        short: 'Endpoint', name: 'Endpoint / EDR',
+        sees: 'Process starts, parent/child lineage, memory allocations and loaded modules.',
+        reveals: 'In-memory PIC execution, process injection and suspicious command lines.',
+        detect: 'Watch for RW→RX memory transitions, unusual parent/child pairs and unsigned in-memory modules.'
+      },
+      {
+        short: 'DNS', name: 'DNS telemetry',
+        sees: 'Query names, volumes, timing and rare domains.',
+        reveals: 'Beacon domains, long or high-entropy labels and periodic lookups.',
+        detect: 'Newly registered domain feeds plus periodic query analysis.'
+      },
+      {
+        short: 'Files', name: 'File & persistence',
+        sees: 'Filesystem writes and autostart changes (services, Run keys, cron).',
+        reveals: 'Payloads written to disk and the persistence mechanisms that survive reboots.',
+        detect: 'Baseline autostart locations, alert on changes, and watch temp directories.'
+      }
+    ];
+    const blips = [
+      { x: 0.64, y: 0.34, cat: 'net' },
+      { x: 0.30, y: 0.42, cat: 'auth' },
+      { x: 0.60, y: 0.68, cat: 'end' },
+      { x: 0.34, y: 0.66, cat: 'net' },
+      { x: 0.72, y: 0.56, cat: 'end' }
+    ];
+    const btns = $$('#signalList .signal-btn');
+    const titleEl = $('#sigTitle'), seesEl = $('#sigSees'), revealsEl = $('#sigReveals'), detectEl = $('#sigDetect');
+    let sel = 0, raf = 0, t0 = 0, active = false;
+    function setup() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = SIZE * dpr; canvas.height = SIZE * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    function draw(t) {
+      const cx = SIZE / 2, cy = SIZE / 2, R = 172;
+      ctx.clearRect(0, 0, SIZE, SIZE);
+      ctx.fillStyle = 'rgba(18,12,13,.72)';
+      ctx.beginPath(); ctx.arc(cx, cy, R + 12, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,77,77,.14)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i <= 4; i++) { ctx.beginPath(); ctx.arc(cx, cy, R * i / 4, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.beginPath();
+      ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy);
+      ctx.moveTo(cx, cy - R); ctx.lineTo(cx, cy + R);
+      ctx.stroke();
+      const ang = (t * 1.1) % (Math.PI * 2);
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang);
+      const sweep = ctx.createLinearGradient(0, 0, R, 0);
+      sweep.addColorStop(0, 'rgba(255,77,77,0)');
+      sweep.addColorStop(1, 'rgba(255,77,77,.3)');
+      ctx.fillStyle = sweep;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R, -0.55, 0); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,77,77,.55)';
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(R, 0); ctx.stroke();
+      ctx.restore();
+      blips.forEach((b, i) => {
+        const bx = cx + (b.x - 0.5) * 2 * R * 0.82;
+        const by = cy + (b.y - 0.5) * 2 * R * 0.82;
+        const col = colors[b.cat];
+        const pulse = 0.6 + 0.4 * Math.sin(t * 2.4 + i * 1.3);
+        ctx.globalAlpha = 0.55 + 0.45 * pulse;
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(bx, by, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+        if (i === sel) {
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 1.6;
+          ctx.globalAlpha = 0.85;
+          ctx.beginPath(); ctx.arc(bx, by, 12 + 6 * pulse, 0, Math.PI * 2); ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+        ctx.fillStyle = 'rgba(240,221,224,.82)';
+        ctx.font = '9px ui-monospace, monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(data[i].short, bx + 10, by + 3);
+      });
+    }
+    function loop(ts) {
+      if (!active) return;
+      if (!t0) t0 = ts;
+      draw((ts - t0) / 1000);
+      raf = requestAnimationFrame(loop);
+    }
+    function start() {
+      setup();
+      active = true;
+      if (reduce) { draw(0); return; }
+      if (!raf) { t0 = 0; raf = requestAnimationFrame(loop); }
+    }
+    function stop() {
+      active = false;
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    }
+    function select(i) {
+      sel = i;
+      btns.forEach((b, k) => b.classList.toggle('active', k === i));
+      const d = data[i];
+      titleEl.textContent = d.name;
+      seesEl.textContent = d.sees;
+      revealsEl.textContent = d.reveals;
+      detectEl.textContent = d.detect;
+      if (reduce) draw(0);
+    }
+    btns.forEach((b, i) => b.addEventListener('click', () => select(i)));
+    select(0);
+    return { start, stop };
+  })();
+  hooks.enter[10] = () => detect.start();
+  hooks.leave[10] = () => detect.stop();
+
+  /* ── slide 12: reporting ──────────────────────────────────────── */
+  const report = (() => {
+    const checks = $$('#reportChecks .check-item');
+    const body = $('#reportBody'), stamp = $('#reportStamp'), hint = $('#reportHint');
+    const sev = $('#sevSelect'), sevBadge = $('#sevBadge'), reportBadge = $('#reportBadge');
+    const order = ['summary', 'timeline', 'evidence', 'impact', 'remediation', 'attack'];
+    const sections = {
+      summary: { h: 'Summary', p: 'An internet-facing admin interface on portal.lab.internal accepted a weak password, giving full administrative access.' },
+      timeline: { h: 'Timeline', p: 'Day 1 09:14 — interface discovered during in-scope recon. 09:22 — a single low-rate credential test succeeded. 09:25 — access confirmed, evidence captured, activity stopped.' },
+      evidence: { h: 'Evidence', p: 'HTTP request/response captures, screenshot, affected account, and a hashed copy of the evidence bundle stored per the data-handling rules.' },
+      impact: { h: 'Impact', p: 'An attacker with this access could read or modify customer data and pivot into the internal network.' },
+      remediation: { h: 'Remediation', p: 'Enforce MFA, remove default and weak credentials, restrict the interface to VPN/admin networks, and monitor failed logins.' },
+      attack: { h: 'ATT&CK mapping', p: 'T1078 Valid Accounts · T1110 Brute Force — with detection ideas for each technique.' }
+    };
+    const sevMap = {
+      low: { label: 'LOW', cls: 'low' },
+      med: { label: 'MEDIUM', cls: 'med' },
+      high: { label: 'HIGH', cls: 'high' },
+      crit: { label: 'CRITICAL', cls: 'crit' }
+    };
+    const chosen = new Set();
+    let wasComplete = false;
+    function render() {
+      body.replaceChildren();
+      if (chosen.size === 0) {
+        const e = document.createElement('div');
+        e.className = 'empty';
+        e.textContent = 'Select sections on the left to build the finding.';
+        body.append(e);
+      } else {
+        for (const key of order) {
+          if (!chosen.has(key)) continue;
+          const s = sections[key];
+          const div = document.createElement('div'); div.className = 'r-sec';
+          const h = document.createElement('h4'); h.textContent = s.h;
+          const p = document.createElement('p'); p.textContent = s.p;
+          div.append(h, p);
+          body.append(div);
+        }
+      }
+      checks.forEach(b => {
+        const on = chosen.has(b.dataset.sec);
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      const complete = chosen.size === order.length;
+      stamp.classList.toggle('show', complete);
+      hint.textContent = complete
+        ? '6 / 6 sections — finding ready for review.'
+        : `${chosen.size} / 6 sections — select sections to build the finding.`;
+      if (complete && !wasComplete) toast('Finding ready — evidence, impact and remediation in place.');
+      wasComplete = complete;
+    }
+    checks.forEach(b => b.addEventListener('click', () => {
+      const k = b.dataset.sec;
+      if (chosen.has(k)) chosen.delete(k); else chosen.add(k);
+      render();
+    }));
+    function applySeverity() {
+      const m = sevMap[sev.value] || sevMap.high;
+      sevBadge.textContent = m.label;
+      sevBadge.className = 'sev-badge ' + m.cls;
+      reportBadge.textContent = m.label;
+      reportBadge.className = 'pill ' + (m.cls === 'low' ? 'ice' : m.cls === 'med' ? 'warn' : 'red');
+    }
+    sev.addEventListener('change', applySeverity);
+    function reset() {
+      chosen.clear();
+      sev.value = 'high';
+      wasComplete = false;
+      applySeverity();
+      render();
+    }
+    applySeverity();
+    render();
+    resets.push(reset);
+    return { reset };
+  })();
+  /* ── slide 13: knowledge check ────────────────────────────────── */
+  const quiz = (() => {
+    const data = [
+      {
+        q: 'What must be true before you send the first packet to a target?',
+        opts: [
+          { t: 'The engagement is signed, scoped and inside the test window' },
+          { t: 'You have a working payload and a C2 server' },
+          { t: 'The target replied to a phishing email' },
+          { t: 'You found an open port in a public scan' }
+        ],
+        a: 0,
+        why: 'Authorization and scope come first. Without them, the same action is just unauthorized access.'
+      },
+      {
+        q: 'Which phase comes first in the engagement lifecycle?',
+        opts: [
+          { t: 'Initial access' },
+          { t: 'Scope & rules of engagement' },
+          { t: 'Command & control' },
+          { t: 'Reporting' }
+        ],
+        a: 1,
+        why: 'Scope defines what, when and how. Recon, access, operations and reporting all follow from it.'
+      },
+      {
+        q: 'Why does a beacon use sleep and jitter?',
+        opts: [
+          { t: 'To make the beacon run faster' },
+          { t: 'To encrypt the session key' },
+          { t: 'To make check-in timing irregular and harder to fingerprint' },
+          { t: 'To bypass multi-factor authentication' }
+        ],
+        a: 2,
+        why: 'Sleep lowers volume; jitter breaks the predictable rhythm that defenders can spot in netflow.'
+      },
+      {
+        q: 'DRACCULA 0.0.6 derives each session key from…',
+        opts: [
+          { t: 'The PSK alone' },
+          { t: 'A single X25519 exchange' },
+          { t: 'X25519 + ML-KEM-768 shared secrets plus the handshake transcript' },
+          { t: 'A rotating RSA key' }
+        ],
+        a: 2,
+        why: 'HELLO and HELLO_ACK carry the X25519 and ML-KEM-768 material; the transcript-bound c2/session/v3 key stays secure if either algorithm falls.'
+      },
+      {
+        q: 'What is the most valuable output of a red-team engagement?',
+        opts: [
+          { t: 'The number of shells collected' },
+          { t: 'Findings and remediation that improve the organization’s defense' },
+          { t: 'A long list of open ports' },
+          { t: 'A payload that survives reboots' }
+        ],
+        a: 1,
+        why: 'The report is the product. Shells are evidence that proves impact and drives fixes.'
+      }
+    ];
+    const card = $('#quizCard'), result = $('#quizResult');
+    const progEl = $('#quizProgress'), scoreEl = $('#quizScore'), barEl = $('#quizBar');
+    const qEl = $('#quizQ'), optsEl = $('#quizOptions'), fbEl = $('#quizFeedback'), nextBtn = $('#quizNext');
+    const badgeEl = $('#resultBadge'), resScoreEl = $('#resultScore'), resMsgEl = $('#resultMsg');
+    let qi = 0, score = 0, answered = false;
+    function render() {
+      card.hidden = false;
+      result.hidden = true;
+      const d = data[qi];
+      answered = false;
+      progEl.textContent = `QUESTION ${qi + 1} / ${data.length}`;
+      scoreEl.textContent = score;
+      barEl.style.width = (qi / data.length * 100) + '%';
+      qEl.textContent = d.q;
+      fbEl.hidden = true; fbEl.textContent = ''; fbEl.className = 'quiz-feedback';
+      nextBtn.hidden = true;
+      nextBtn.textContent = qi === data.length - 1 ? 'See result →' : 'Next →';
+      optsEl.replaceChildren(...d.opts.map((o, k) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'q-opt'; b.textContent = o.t;
+        b.addEventListener('click', () => answer(k));
+        return b;
+      }));
+    }
+    function answer(k) {
+      if (answered) return;
+      answered = true;
+      const d = data[qi];
+      const btns = $$('.q-opt', optsEl);
+      btns.forEach((b, j) => {
+        b.disabled = true;
+        if (j === d.a) b.classList.add('correct');
+        else if (j === k) b.classList.add('wrong');
+        else b.classList.add('dim');
+      });
+      const ok = k === d.a;
+      if (ok) score++;
+      scoreEl.textContent = score;
+      fbEl.hidden = false;
+      fbEl.className = 'quiz-feedback ' + (ok ? 'ok' : 'bad');
+      const strong = document.createElement('b');
+      strong.textContent = ok ? 'Correct. ' : 'Not quite. ';
+      fbEl.replaceChildren(strong, document.createTextNode(d.why));
+      nextBtn.hidden = false;
+    }
+    function finish() {
+      card.hidden = true;
+      result.hidden = false;
+      barEl.style.width = '100%';
+      const pass = score >= 4;
+      badgeEl.textContent = pass ? 'PASS' : 'REVIEW';
+      badgeEl.className = 'result-badge' + (pass ? '' : ' fail');
+      resScoreEl.textContent = `${score} / ${data.length}`;
+      resMsgEl.textContent = pass
+        ? 'You are ready to shadow a live engagement. The report is the product — keep the loop tight.'
+        : 'Close. Revisit the rules of engagement, C2 and OPSEC slides, then give it another run.';
+      if (pass) toast('Knowledge check passed — Operations 101 complete.');
+      if (state.bestQuiz == null || score > state.bestQuiz) { state.bestQuiz = score; save(); }
+    }
+    nextBtn.addEventListener('click', () => {
+      if (qi < data.length - 1) { qi++; render(); }
+      else finish();
+    });
+    $('#quizRetake').addEventListener('click', () => { qi = 0; score = 0; render(); });
+    $('#quizFinish').addEventListener('click', () => go(total - 1));
+    function reset() { qi = 0; score = 0; render(); }
+    render();
+    resets.push(reset);
+    return { reset };
+  })();
+
+  /* ── slide 14: finish ─────────────────────────────────────────── */
+  hooks.enter[13] = () => {
+    const mins = state.startedAt ? Math.max(1, Math.round((Date.now() - state.startedAt) / 60000)) : 0;
+    $('#finTime').textContent = mins ? `${mins} min` : '—';
+    $('#finQuiz').textContent = state.bestQuiz == null ? '—' : `${state.bestQuiz} / 5`;
+    $('#finSlides').textContent = String(total);
+  };
+
+  /* ── boot ─────────────────────────────────────────────────────── */
+  buildChrome();
+  resizeBg();
+  startBg();
+  $('#prevBtn').addEventListener('click', prev);
+  $('#nextBtn').addEventListener('click', next);
+  $('#overviewBtn').addEventListener('click', openOverview);
+  $('#overviewClose').addEventListener('click', closeOverview);
+  overview.addEventListener('click', e => { if (e.target === overview) closeOverview(); });
+  $('#restartBtn').addEventListener('click', restart);
+  $('#restartCourse').addEventListener('click', restart);
+  $('#startBtn').addEventListener('click', () => go(1));
+  $('#resumeBtn').addEventListener('click', () => { if (state.slide > 0) go(state.slide); });
+
+  window.addEventListener('hashchange', () => {
+    const hm = /^#(\d+)$/.exec(location.hash || '');
+    if (!hm) return;
+    const n = Number(hm[1]) - 1;
+    if (n >= 0 && n < total && n !== index) go(n);
+  });
+
+  let startAt = 0;
+  const m = /^#(\d+)$/.exec(location.hash || '');
+  if (m) {
+    const n = Number(m[1]) - 1;
+    if (n >= 0 && n < total) startAt = n;
+  }
+  go(startAt);
+})();
+</script>
+</body>
+</html>

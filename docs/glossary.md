@@ -7,7 +7,7 @@ Terms used across the DRACCULA codebase, docs, UI, and release media.
 | Term | Meaning |
 |---|---|
 | **DRACCULA** | The project: a multiplayer command-and-control teamserver and beacon suite written in Blood. |
-| **Clot** | The DRACCULA pixel-hacker mascot. A red-hoodie, visor-wearing hacker with a laptop; named for a blood clot. Appears in the release films, favicon, and reference sheets. |
+| **Clot** | The DRACCULA pixel-hacker mascot. A red-hoodie, visor-wearing hacker with a laptop; named for a blood clot. Appears in the release films, favicon, reference sheets, and across the Operations 101 slides in several poses. |
 | **Hemostat** | Optional name for the teamserver/control plane. A hemostat is a surgical clamp used to control bleeding — a blood-and-control pun. Not a required component name; “teamserver” is the neutral technical term. |
 
 ## Architecture
@@ -82,8 +82,10 @@ Terms used across the DRACCULA codebase, docs, UI, and release media.
 | **Native UI** | The Blood `pkg/ui` desktop operator console in `native-ui/`. |
 | **Web UI** | The browser operator console in `web/index.html`, served by the teamserver. |
 | **Landing page** | The public GitHub Pages site at the repository root (`index.html` + `media/`). |
+| **Operations 101** | Interactive 14-slide training course for beginning red team operators (`operations-101.html`): rules of engagement, lifecycle, kill chain, recon, C2/beaconing, OPSEC, detection, reporting, and a knowledge check. |
 | **Release film** | Generated marketing videos: `media/release-0.0.2.mp4` (PIC release), `media/release-0.0.3.mp4` (chunked transport), and `media/release-0.0.4.mp4` (DRACCULA rebrand, Blood PIC emitter, modular process injection, heavy-metal score). |
 | **Clot reference sheet** | `media/clot/clot-reference-sheet.png` — front-view mascot reference with palette and callouts. |
 | **Clot pose sheet** | `media/clot/clot-poses.png` — stand, sit, jump, cheer, land, and blink poses. |
 | **Clot portrait** | `media/clot/clot-portrait.png` — 1024×1024 mascot portrait. |
 | **Clot GIF** | `media/clot/clot.gif` — looping animation: idle, blink, jump, sit/type, cheer, land. |
+| **Clot pose sprites** | `media/clot/clot-{stand,sit,jump,cheer,land,think,point,stop,sneak,scan,read,wave}.png` — 256×304 pixel-art sprites rendered from `marketing/legacy/make_sprite.py` by `make_clot_poses.py` and sprinkled across the Operations 101 course slides. |

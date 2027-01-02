@@ -64,6 +64,10 @@ pre .c { color:var(--muted); } pre .g { color:var(--ok); } pre .b { color:var(--
 .feat { margin:10px 0 0; padding-left:18px; color:var(--muted); font-size:14px; }
 .feat li { margin:4px 0; }
 .feat b { color:var(--fg); }
+.course-cta { display:flex; align-items:center; justify-content:space-between; gap:18px; flex-wrap:wrap; }
+.course-cta > div { flex:1; min-width:260px; }
+.btn { display:inline-flex; align-items:center; gap:8px; border:1px solid #ff7d70; background:linear-gradient(180deg,#ff5d55,#d93a3a); color:#1a0709; font-weight:600; font-size:14px; border-radius:10px; padding:10px 18px; text-decoration:none; white-space:nowrap; box-shadow:0 8px 26px rgba(255,77,77,.28); transition:transform .15s ease, box-shadow .2s; }
+.btn:hover { text-decoration:none; transform:translateY(-1px); box-shadow:0 10px 32px rgba(255,77,77,.42); }
 footer { color:var(--muted); font-size:13px; border-top:1px solid var(--border); padding:24px 0 40px; text-align:center; }
 @media (max-width:820px){ .grid,.arch,.cols{grid-template-columns:1fr;} h1{font-size:38px;} }
 </style>
@@ -84,7 +88,7 @@ footer { color:var(--muted); font-size:13px; border-top:1px solid var(--border);
       <span class="pill"><b>485 KB</b> ELF · <b>578 KB</b> PE</span>
       <span class="pill"><b>Blood 0.0.30</b></span>
     </div>
-    <p class="links"><a href="https://github.com/syndrowm/draccula">GitHub</a> · <a href="https://x.com/syndrowm">@syndrowm on X</a></p>
+    <p class="links"><a href="operations-101.html">Operations 101 training</a> · <a href="https://github.com/syndrowm/draccula">GitHub</a> · <a href="https://x.com/syndrowm">@syndrowm on X</a></p>
   </header>
 
   <div class="video-card">
@@ -109,6 +113,17 @@ footer { color:var(--muted); font-size:13px; border-top:1px solid var(--border);
         <video class="shot" src="media/release-0.0.6.mp4" poster="media/release-0.0.6.png" controls loop playsinline preload="metadata"></video>
         <p class="muted" style="font-size:12px;margin:8px 0 0">0.0.6 release film — 30.0 s, 1080p60, 96 BPM: harvest-now/decrypt-later, the hybrid X25519 + ML-KEM-768 handshake, the FIPS 203 lattice, a live session log, and Clot hopping across the ledge.</p>
       </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Training</h2>
+    <div class="card course-cta">
+      <div>
+        <h3>Operations 101 — interactive course for new red team operators</h3>
+        <p>Fourteen animated slides: rules of engagement, engagement lifecycle, kill chain, recon, beaconing and C2, OPSEC, detection, reporting and a knowledge check.</p>
+      </div>
+      <a class="btn" href="operations-101.html">Start the course →</a>
     </div>
   </section>
 

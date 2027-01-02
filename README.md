@@ -40,6 +40,12 @@
 - **0.0.3 release film** — 20.6 s, 1920×1080, 30 fps. Chunked transport overview (1.2 MB → 64 KiB CHUNK frames → KCP → reassembled), operator upload/download with SHA-256 match, 540,515-byte exec result, Clot mascot, and the 140 BPM London drill/grime score. Source: [`marketing/legacy/make_release_video_003.py`](marketing/legacy/make_release_video_003.py) and [`marketing/bloodshot/draccula_drill_grime.bloodsrc`](marketing/bloodshot/draccula_drill_grime.bloodsrc).
 - **0.0.2 release film** — 20.6 s, 1920×1080, 30 fps. Original-style animated intro, memory-only payload overview, hello-world Blood editor (the pixel hacker jumps line to line), PIC build/emit, and a real operator CLI PIC run that lingers and zooms in on the output; heavy-bass 140 BPM dubstep with two drops (blood-sound score). Source: [`marketing/legacy/make_release_video.py`](marketing/legacy/make_release_video.py) and [`marketing/bloodshot/draccula_dubstep.bloodsrc`](marketing/bloodshot/draccula_dubstep.bloodsrc).
 
+## Training
+
+[![Operations 101 — interactive course](media/operations-101.png)](operations-101.html)
+
+**Operations 101** is a 14-slide interactive course for beginning red team operators at [www.draccula.com/operations-101.html](https://www.draccula.com/operations-101.html) (source: [`operations-101.html`](operations-101.html)). It covers rules of engagement (interactive gate), the engagement lifecycle, kill chain and ATT&CK, recon, initial access scenarios, beaconing and C2 with an animated hybrid handshake and sleep/jitter lab, the operator terminal, an OPSEC exposure meter, a detection radar, a reporting builder, and a five-question knowledge check — with Clot the mascot popping up across the slides in thinking, pointing, stop, sneaking, scanning, reading, typing and cheering poses, plus keyboard/swipe navigation, an overview grid, and saved progress.
+
 ## PIC release (0.0.2)
 
 DRACCULA 0.0.2 compiles Blood source to **raw position-independent code (PIC)** for Linux x86_64 and Windows x86_64. The output is a flat raw blob with its entry point at offset 0, using the C ABI:
@@ -101,13 +107,14 @@ alpha ❯ pic <beacon_id> payload-linux.bin
 | `pic/` | PIC emitter (`pic/emit.blood`): Blood source → raw flat x86_64 PIC blob, with linker script, freestanding runtime (`pic_rt.c`, `pic_inject.c`), `examples/` for simple payloads, `modules/` for included modules (`modules/inject`), and tests. |
 | `abi/` | Shared PIC ABI contract: raw flat blob, entry at offset 0, `int32_t pic_entry(uint8_t *out_ptr, size_t out_len, const uint8_t *in_ptr, size_t in_len)`. |
 | `web/index.html` | Browser UI served by the teamserver. |
+| `index.html`, `operations-101.html` | Public GitHub Pages landing page and the **Operations 101** interactive training course (self-contained HTML/CSS/JS; uses relative `media/` paths). |
 | `native-ui/` | Native Blood `pkg/ui` desktop operator console source. |
 | `scripts/build-windows.sh` | Windows cross-compile helper. |
 | `ops.txt` | Operator accounts as `name:argon2id$...` hashes (lab defaults: `admin`/`redteam`, `alpha`/`alphapass`, `bravo`/`bravopass`). Generate a hash with `./bin/server --hash-password <pass>`; plaintext entries are rejected. |
-| `media/` | Demo videos and GIF (`draccula-005.gif` social spot, `draccula-com-demo.mp4` and `draccula-blood-in-the-wire.mp4` Bloodshot films), `release-0.0.2.mp4`, `release-0.0.3.mp4`, `release-0.0.4.mp4`, and `release-0.0.6.mp4` (+ `release-0.0.6.png` poster) release films, poster/title cards, release cards, and bundled OFL fonts. |
+| `media/` | Demo videos and GIF (`draccula-005.gif` social spot, `draccula-com-demo.mp4` and `draccula-blood-in-the-wire.mp4` Bloodshot films), `release-0.0.2.mp4`, `release-0.0.3.mp4`, `release-0.0.4.mp4`, and `release-0.0.6.mp4` (+ `release-0.0.6.png` poster) release films, the `operations-101.png` course card, poster/title cards, release cards, and bundled OFL fonts. |
 | `marketing/` | `bloodshot/` code-first film sources (`draccula_006_film/`, `draccula_com_film/`, `draccula_film/`, `draccula_005_film/`), shared sprite/font/audio assets (`bloodshot/assets/`), legacy Python media generators (`legacy/`), and launch-post draft. |
 | `docs/` | Project glossary and roadmap (0.0.6 Hybrid PQC). |
-| `media/clot/` | Clot mascot reference sheet, pose sheet, portrait, and looping GIF. |
+| `media/clot/` | Clot mascot reference sheet, pose sheet, portrait, looping GIF, and web pose sprites (`clot-{stand,sit,jump,cheer,land,think,point,stop,sneak,scan,read,wave}.png`, exported by `marketing/legacy/make_clot_poses.py`). |
 
 Build outputs go to `bin/` (`server`, `beacon`, `beacon.exe`, `operator`, `pic-emit`, `inject-linux.bin`, `inject-win.bin`, `c2ui`) and are not committed; build them with the commands below.
 
@@ -247,6 +254,7 @@ Cross-compiled from Linux with `x86_64-pc-windows-msvc`:
 
 - [`docs/glossary.md`](docs/glossary.md) — project, protocol, payload, and mascot terminology.
 - [`docs/roadmap.md`](docs/roadmap.md) — 0.0.6 Hybrid PQC checklist, release history, and follow-ups.
+- [`operations-101.html`](operations-101.html) — Operations 101 interactive training course for beginning red team operators.
 
 ## License
 
