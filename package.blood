@@ -1,6 +1,6 @@
 Package {
     name: "c2"
-    version: "0.0.4"
+    version: "0.0.5"
     toolchain: "0.0.30"
     entry: "c2.server.main"
     ffi: Ffi { symbols: ["@indirect", "mmap", "mprotect", "munmap", "VirtualAlloc", "VirtualProtect", "VirtualFree", "c2_beacon_main"] }

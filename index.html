@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DRACCULA 0.0.4-dev — Engagement operations — multiplayer command &amp; control in Blood</title>
-<meta name="description" content="DRACCULA 0.0.4-dev: multiplayer command &amp; control written in Blood. DRACCULA rebrand, Blood PIC emitter, modular process injection, chunked KCP transport, Linux + Windows beacons, operator CLI, web UI, and native GPU console.">
+<title>DRACCULA 0.0.5 — Hardened sessions — multiplayer command &amp; control in Blood</title>
+<meta name="description" content="DRACCULA 0.0.5: multiplayer command &amp; control written in Blood. Argon2id operator auth, X25519 per-beacon session keys with replay protection, persistent state and audit log, Blood PIC emitter, modular process injection, chunked KCP transport, Linux + Windows beacons, operator CLI, web UI, and native GPU console.">
 <meta name="theme-color" content="#0d0a0b">
 <meta property="og:type" content="website">
-<meta property="og:title" content="DRACCULA 0.0.4-dev — Engagement operations">
-<meta property="og:description" content="DRACCULA rebrand, Blood PIC emitter, modular process injection, and chunked transport: 64 KiB CHUNK frames, 1.2 MB roundtrip verified, 540 KB exec output. KCP-over-UDP teamserver, ChaCha20-Poly1305, and a native Blood operator UI.">
+<meta property="og:title" content="DRACCULA 0.0.5 — Hardened sessions">
+<meta property="og:description" content="DRACCULA 0.0.5 Hardened Sessions: Argon2id operator auth, X25519 per-beacon session keys with replay protection, persistent state and audit log, Blood PIC emitter, modular process injection, and chunked KCP transport.">
 <meta property="og:image" content="media/poster.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="media/poster.png">
@@ -65,7 +65,7 @@ footer { color:var(--muted); font-size:13px; border-top:1px solid var(--border);
     <h1>DRA<span>CC</span>ULA</h1>
     <p class="tag">Multiplayer command &amp; control written in <span class="blood">Blood</span>. KCP over UDP, ChaCha20-Poly1305, Linux + Windows beacons, native GPU operator UI, raw position-independent payloads, modular process injection, and chunked large-message transport.</p>
     <div class="badges">
-      <span class="pill"><b>0.0.4-dev</b> engagement operations</span>
+      <span class="pill"><b>0.0.5</b> hardened sessions</span>
       <span class="pill"><b>CHUNK</b> 64 KiB frames</span>
       <span class="pill"><b>BLOOD → PIC</b> raw x86_64</span>
       <span class="pill"><b>process injection</b> remote PID</span>
@@ -91,6 +91,27 @@ footer { color:var(--muted); font-size:13px; border-top:1px solid var(--border);
   <div class="video-card">
     <video src="media/demo.mp4" poster="media/demo-poster.png" controls autoplay muted loop playsinline preload="metadata"></video>
   </div>
+
+  <section>
+    <h2>New in 0.0.5 · Hardened sessions</h2>
+    <div class="cols">
+      <div class="card">
+        <h3>Operator auth, per-beacon keys, durable state</h3>
+        <p>DRACCULA 0.0.5 hardens the teamserver and beacon protocol and makes state survive restarts.</p>
+        <ul class="feat">
+          <li><b>Argon2id passwords</b> — <code>ops.txt</code> stores hashes; plaintext entries are rejected; <code>--hash-password</code> helper</li>
+          <li><b>Bearer tokens with TTL</b> — <code>Authorization: Bearer</code> only, <code>--token-ttl</code>, 5-failure 30 s account lockout</li>
+          <li><b>Loopback by default</b> — operator/web bind <code>127.0.0.1</code>; <code>--bind</code> to expose behind a tunnel</li>
+          <li><b>X25519 session keys</b> — PSK only for enrollment, per-beacon key exchange, counter nonces with 64-packet replay window</li>
+          <li><b>Persistent state + audit</b> — durable snapshot and task blobs under <code>--state</code>, in-flight tasks re-queued, rotating <code>audit.log</code>, <code>--max-tasks</code> retention</li>
+        </ul>
+      </div>
+      <div class="card">
+        <video class="shot" src="media/release-0.0.4.mp4" poster="media/release-0.0.4.png" controls loop playsinline preload="metadata"></video>
+        <p class="muted" style="font-size:12px;margin:8px 0 0">0.0.4 release film — DRACCULA rebrand, Blood PIC emitter, modular process injection, and an original 140 BPM industrial groove-metal score rendered with blood-sound.</p>
+      </div>
+    </div>
+  </section>
 
   <section>
     <h2>New in 0.0.4 · Engagement operations</h2>
@@ -242,7 +263,7 @@ arch: x86_64
 id: uid=0(root) gid=0(root) groups=0(root)</pre>
   </section>
 
-  <footer>DRACCULA 0.0.4-dev · built with Blood 0.0.30 · <a href="https://github.com/syndrowm/draccula#readme">README</a> · <a href="https://x.com/syndrowm">@syndrowm</a> · for authorized red-team use only</footer>
+  <footer>DRACCULA 0.0.5 · built with Blood 0.0.30 · <a href="https://github.com/syndrowm/draccula#readme">README</a> · <a href="https://x.com/syndrowm">@syndrowm</a> · for authorized red-team use only</footer>
 </div>
 </body>
 </html>

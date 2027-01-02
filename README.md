@@ -1,8 +1,8 @@
-# DRACCULA 0.0.4-dev
+# DRACCULA 0.0.5
 
 **Multiplayer command & control written in [Blood](https://blood-lang.org/) 0.0.30 — KCP over UDP, ChaCha20-Poly1305, Linux + Windows beacons, raw Blood PIC payloads, operator CLI, web UI, and a native GPU operator console.**
 
-![DRACCULA 0.0.4-dev](https://img.shields.io/badge/DRACCULA-0.0.4%20dev-ff4d4d)
+![DRACCULA 0.0.5](https://img.shields.io/badge/DRACCULA-0.0.5-ff4d4d)
 ![Blood PIC](https://img.shields.io/badge/payloads-Blood%20PIC-ff4d4d)
 ![Blood 0.0.30](https://img.shields.io/badge/Blood-0.0.30-ff4d4d)
 ![Linux + Windows](https://img.shields.io/badge/beacons-Linux%20%2B%20Windows-ff4d4d)
@@ -14,7 +14,7 @@
 
 > **For authorized red-team engagements, CTFs, and isolated lab use only.** The default PSK and demo accounts are lab defaults; rebuild and rotate them before real use.
 
-> **0.0.4 in development:** the DRACCULA rebrand, Blood PIC emitter, and modular process injection have landed on top of 0.0.3 chunked transport; see [`docs/roadmap.md`](docs/roadmap.md) for the remaining Engagement Operations work.
+> **0.0.5 — Hardened Sessions:** Argon2id operator passwords, bearer tokens with TTL, login lockout, and loopback-default operator/web listeners; X25519 per-beacon session keys with counter nonces and a 64-packet replay window; persistent teamserver state, rotating `audit.log`, and task retention. See [`docs/roadmap.md`](docs/roadmap.md) for remaining work.
 
 ## Demo
 
@@ -100,7 +100,7 @@ alpha ❯ pic <beacon_id> payload-linux.bin
 | `ops.txt` | Operator accounts as `name:argon2id$...` hashes (lab defaults: `admin`/`redteam`, `alpha`/`alphapass`, `bravo`/`bravopass`). Generate a hash with `./bin/server --hash-password <pass>`; plaintext entries are rejected. |
 | `media/` | Demo videos, `draccula-com-demo.mp4` and `draccula-blood-in-the-wire.mp4` (Bloodshot films), `release-0.0.2.mp4`, `release-0.0.3.mp4`, and `release-0.0.4.mp4` release films, poster/title cards, release cards, and bundled OFL fonts. |
 | `marketing/` | `bloodshot/` code-first film sources (`draccula_film/`, `draccula_com_film/`), shared sprite/font/audio assets (`bloodshot/assets/`), legacy Python media generators (`legacy/`), and launch-post draft. |
-| `docs/` | Project glossary and 0.0.4 roadmap. |
+| `docs/` | Project glossary and roadmap (0.0.5 Hardened Sessions). |
 | `media/clot/` | Clot mascot reference sheet, pose sheet, portrait, and looping GIF. |
 
 Build outputs go to `bin/` (`server`, `beacon`, `beacon.exe`, `operator`, `pic-emit`, `inject-linux.bin`, `inject-win.bin`, `c2ui`) and are not committed; build them with the commands below.
@@ -239,7 +239,7 @@ Cross-compiled from Linux with `x86_64-pc-windows-msvc`:
 ## Documentation
 
 - [`docs/glossary.md`](docs/glossary.md) — project, protocol, payload, and mascot terminology.
-- [`docs/roadmap.md`](docs/roadmap.md) — 0.0.4 Engagement Operations checklist and follow-ups.
+- [`docs/roadmap.md`](docs/roadmap.md) — 0.0.5 Hardened Sessions checklist, release history, and follow-ups.
 
 ## License
 

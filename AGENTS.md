@@ -4,7 +4,7 @@ Developer notes for working in the DRACCULA repository. Keep this file free of d
 
 ## Project
 
-DRACCULA is a multiplayer command-and-control teamserver and beacon suite written in **Blood 0.0.30**. Current release: **0.0.4 "Engagement Operations"** (the DRACCULA rebrand, Blood PIC emitter, and modular process injection on top of 0.0.3; see `docs/roadmap.md`).
+DRACCULA is a multiplayer command-and-control teamserver and beacon suite written in **Blood 0.0.30**. Current release: **0.0.5 "Hardened Sessions"** (Argon2id operator auth, bearer tokens with TTL, X25519 per-beacon session keys with replay protection, persistent teamserver state and audit log, on top of 0.0.4's DRACCULA rebrand, Blood PIC emitter, and modular process injection; see `docs/roadmap.md`).
 
 - **Teamserver:** KCP over UDP for beacons, TCP line protocol for operators, HTTP JSON API + web UI. Operator/web listeners bind `127.0.0.1` by default (`--bind`), state persists in `state/` (`--state`), and `audit.log` records logins, tasks, results and beacon transitions.
 - **Beacons:** static Linux x86_64 musl ELF and Windows x86_64 MSVC PE; same KCP/wire protocol, plus an in-memory raw PIC loader.
@@ -41,7 +41,7 @@ The repo is intentionally small and dependency-light. Keep changes boring, cross
 | `ops.txt` | Operator accounts as `name:argon2id$...` hashes; plaintext lines are rejected. |
 | `index.html`, `media/`, `favicon.*` | Public landing page and assets. |
 | `marketing/` | Bloodshot film sources (`bloodshot/`), shared film assets (`bloodshot/assets/`), and legacy Python media generators (`legacy/`), including `legacy/make_pic_card.py` → `media/pic-release.png`, `legacy/make_clot_refs.py` → `media/clot/*.png`, and `legacy/make_clot_gif.py` → `media/clot/clot.gif`. |
-| `docs/` | `glossary.md` (project/protocol/payload/mascot terms) and `roadmap.md` (0.0.4 checklist). |
+| `docs/` | `glossary.md` (project/protocol/payload/mascot terms) and `roadmap.md` (0.0.5 checklist and release history). |
 | `media/clot/` | Clot mascot reference sheet, pose sheet, portrait, and looping GIF. |
 
 ## Build and test
